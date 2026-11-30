@@ -95,6 +95,18 @@ Herhangi bir sürüme eklenebilir.
 - [ ] **Seri sekmesinin adı "Seri Kanal" olsun**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
   - *Not:* Sekme adı, ipuçları, tur ve kılavuz birlikte güncellenir.
+- [ ] **Klasör silme / taşıma / yeniden adlandırmada EFI taramasını kaldırmak**
+  - *Kaynak:* Kullanıcı geri bildirimi · 30.11.2026
+  - *Sorun:* Klasörü içindekilerle silmek, hızlı olması gerekirken uzun sürüyor; bu sırada şeritte sürekli
+    "EFI denetimi · ll …" yazıyor. Vision işlemden önce klasör ağacındaki her alt klasör için karta ayrı bir `ll`
+    gönderip içinde `EFI` arıyor (`FindProtectedInsideCoreAsync`, en fazla 300 klasör; daha büyükse işlem reddediliyor).
+    Çoklu silmede her klasör için ayrı tarama yapılıyor.
+  - *Karar:* Kartta tek bir EFI var ve o da cihazın kökünde (ör. `/ata0a/EFI`). Onu içerebilecek tek klasör cihazın
+    kendisi; cihazlar zaten silinemiyor / taşınamıyor. EFI ve içindekiler yol kontrolüyle (`IsProtectedPath`, karta
+    komut gönderilmeden) korunmaya devam eder. Derin tarama gereksiz.
+  - *Yapılacak:* `CheckProtectedAsync` çağrılarından tarama kaldırılır (silme, taşıma, yeniden adlandırma);
+    `DeleteManyAsync`'teki tarama kaldırılır; `FindProtectedInside*` silinir. G21.3 ve kılavuzdaki "Vision silmeden /
+    taşımadan önce klasörün içini tarar" ifadesi güncellenir.
 
 ---
 
