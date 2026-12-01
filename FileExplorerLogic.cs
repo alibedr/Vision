@@ -916,67 +916,17 @@ namespace Vision
             return e != null && e.Kind != FsKind.Device && (IsProtectedName(e.Name) || IsProtectedPath(e.FullPath));
         }
 
-        /// <summary>
-        /// Klasörün içinde (alt klasörler dahil) EFI var mı? Silme (xdelete) ve taşıma öncesi denetlenir: klasörler listeleme
-        /// komutuyla tek tek açılır. Bulunursa yolunu, bulunamazsa null döndürür; çok büyük ağaçta denetim tamamlanamazsa
-        /// güvenli tarafta kalınır ("denetlenemedi" metni döner).
-        /// </summary>
-        private async Task<string> FindProtectedInsideAsync(string folder)
-        {
-            BeginWork("EFI denetimi  ·  " + _listCommand + " " + FsPath.Quote(folder));
-            try { return await FindProtectedInsideCoreAsync(folder); }
-            finally { EndWork(); }
-        }
-
-        /// <summary>FindProtectedInsideAsync'in işi (çağıranın süren işi içinde; BeginWork / EndWork yapmaz).</summary>
-        private async Task<string> FindProtectedInsideCoreAsync(string folder)
-        {
-            const int MaxFolders = 300;
-            var queue = new Queue<string>();
-            queue.Enqueue(folder);
-            int visited = 0;
-            {
-                while (queue.Count > 0)
-                {
-                    if (++visited > MaxFolders) return "(" + MaxFolders + " klasörden fazlası var, EFI denetimi tamamlanamadı)";
-                    string dir = queue.Dequeue();
-                    string cmd = _listCommand + " " + FsPath.Quote(dir);
-                    PendingCommand = "EFI denetimi  ·  " + cmd;
-                    Raise();
-                    ShellResponse r = await Exec(cmd, ShortTimeoutSec);
-                    if (r.Failure != null || !r.IsSuccess) continue;   // açılamayan klasör: içinde ne olduğu bilinemez, atlanır
-                    foreach (FsEntry child in LsParser.Parse(r.OutputLines, dir))
-                    {
-                        if (IsProtectedName(child.Name)) return child.FullPath;
-                        if (child.Kind == FsKind.Folder) queue.Enqueue(child.FullPath);
-                    }
-                }
-                return null;
-            }
-        }
-
-        /// <summary>Öğe ya da (klasörse) içindekiler korumalıysa reddeder; değilse null.</summary>
-        private async Task<OpResult> CheckProtectedAsync(FsEntry entry, bool scanInside)
-        {
-            if (IsProtected(entry)) return Reject(ProtectedMessage(entry.Name));
-            if (scanInside && entry.Kind != FsKind.File)
-            {
-                if (Busy) return Reject("Başka bir işlem sürüyor.");
-                string found = await FindProtectedInsideAsync(entry.FullPath);
-                if (found != null)
-                    return Reject("\"" + entry.Name + "\" silinemez / taşınamaz: içinde " + found + " var. " +
-                                  "\"" + ProtectedName + "\" kartın çalışması (açılışı) için gereklidir.");
-            }
-            return null;
-        }
+        // Klasörlerin içi EFI için taranmaz (1.11): kartta tek EFI vardır ve cihazın kökündedir (ör. /ata0a/EFI). Onu
+        // içerebilecek tek klasör cihazın kendisidir; cihazlar zaten silinemez / taşınamaz / yeniden adlandırılamaz.
+        // EFI'nin kendisi ve içindekiler yoldan tanınır (IsProtected), karta komut gönderilmez. Eskiden xdelete / mv
+        // öncesi her alt klasör için ayrı "ll" gönderiliyordu; içindekilerle silme bu yüzden çok yavaştı.
 
         /// <param name="recursive">Klasör içindekilerle birlikte silinsin (xdelete). false: yalnız boş klasör (rmdir).</param>
         public async Task<OpResult> DeleteAsync(FsEntry entry, bool recursive)
         {
             if (entry.Kind == FsKind.Device) return Reject("Cihazlar silinemez.");
-            // EFI korumalı: kendisi, içindekiler ve EFI içeren klasörler (xdelete) silinemez. rmdir yalnız boş klasörü siler.
-            OpResult blocked = await CheckProtectedAsync(entry, recursive);
-            if (blocked != null) return blocked;
+            // EFI korumalı: kendisi ve içindekiler silinemez (yoldan tanınır, karta komut gönderilmez)
+            if (IsProtected(entry)) return Reject(ProtectedMessage(entry.Name));
             string cmd;
             int timeout = ShortTimeoutSec;
             if (entry.Kind == FsKind.File) cmd = "rm " + FsPath.Quote(entry.FullPath);
@@ -991,8 +941,8 @@ namespace Vision
         }
 
         /// <summary>
-        /// Birden çok öğeyi siler (G47, çoklu seçim). Her öğe için tek silmedeki kurallar geçerli (EFI korumalı öğe ve
-        /// EFI içeren klasör atlanır; klasörler recursive ise xdelete, değilse rmdir). Liste ve boş alan bir kez, en sonda
+        /// Birden çok öğeyi siler (G47, çoklu seçim). Her öğe için tek silmedeki kurallar geçerli (EFI korumalı öğe
+        /// atlanır; klasörler recursive ise xdelete, değilse rmdir). Liste ve boş alan bir kez, en sonda
         /// yenilenir. Bağlantı koparsa kalanlar denenmez. Sonuç şeritte: kaç öğe silindi, hangileri silinemedi (neden).
         /// </summary>
         public async Task<OpResult> DeleteManyAsync(IList<FsEntry> entries, bool recursive)
@@ -1011,12 +961,6 @@ namespace Vision
                     PendingCommand = "Siliniyor (" + (i + 1) + "/" + targets.Count + ")  ·  " + e.FullPath;
                     Raise();
                     if (IsProtected(e)) { failed.Add(e.Name + " (korumalı)"); continue; }
-                    if (recursive && e.Kind != FsKind.File)
-                    {
-                        // EFI içeren klasör xdelete ile silinmez (tek silmedeki denetimle aynı)
-                        string found = await FindProtectedInsideCoreAsync(e.FullPath);
-                        if (found != null) { failed.Add(e.Name + " (içinde " + ProtectedName + " var ya da denetlenemedi)"); continue; }
-                    }
                     string cmd;
                     int timeout = ShortTimeoutSec;
                     if (e.Kind == FsKind.File) cmd = "rm " + FsPath.Quote(e.FullPath);
@@ -1063,12 +1007,6 @@ namespace Vision
             if (newName == entry.Name) return Reject("Yeni ad eskisiyle aynı.");
             if (Entries.Any(e => e != entry && string.Equals(e.Name, newName, StringComparison.OrdinalIgnoreCase)))
                 return Reject("\"" + newName + "\" adında bir öğe zaten var.");
-            // EFI içeren bir klasörün adı değişirse EFI'nin yolu da değişir: o da engellenir
-            if (entry.Kind != FsKind.File)
-            {
-                OpResult blocked = await CheckProtectedAsync(entry, true);
-                if (blocked != null) return blocked;
-            }
             string dst = FsPath.Join(ParentOf(entry), newName);
             return await RunAsync("mv " + FsPath.Quote(entry.FullPath) + ", " + FsPath.Quote(dst), ShortTimeoutSec,
                 "\"" + entry.Name + "\" yeniden adlandırılamadı", "\"" + entry.Name + "\" → \"" + newName + "\"");
@@ -1097,9 +1035,8 @@ namespace Vision
                 return Reject("Bir klasör kendi içine taşınamaz / kopyalanamaz.");
             if (!copy)
             {
-                // EFI taşınırsa (yerinden çıkarsa) kart açılamaz: kendisi, içindekiler ve EFI içeren klasörler taşınamaz
-                OpResult blocked = await CheckProtectedAsync(entry, true);
-                if (blocked != null) return blocked;
+                // EFI taşınırsa (yerinden çıkarsa) kart açılamaz: kendisi ve içindekiler taşınamaz
+                if (IsProtected(entry)) return Reject(ProtectedMessage(entry.Name));
             }
 
             string dst = FsPath.Join(destDir, entry.Name);

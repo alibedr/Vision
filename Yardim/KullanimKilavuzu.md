@@ -546,7 +546,7 @@ Bir klasörün içindeyken araç çubuğu, sağ tık menüsü ve klavye kısayol
 | Sil | Sağ tık → Sil / Delete | dosya: `rm` · boş klasör: `rmdir` · içindekilerle: `xdelete` |
 
 - Öğeleri yol çubuğundaki (breadcrumb) bir bölümün üzerine bırakarak üst klasörlere de taşıyabilirsiniz.
-- **`EFI` korumalıdır:** Adı `EFI` olan dosya ya da klasör (büyük / küçük harf fark etmez) kartın çalışması (açılışı) için gereklidir; **silinemez, taşınamaz, yeniden adlandırılamaz**. İçindeki öğeler de korunur. İçinde `EFI` bulunan bir klasör de içindekilerle birlikte silinemez ve taşınamaz (Vision silmeden / taşımadan önce klasörün içini tarar). Menüde bu işlemler pasif görünür; Delete ya da F2'ye basılırsa karta hiçbir komut gönderilmez, uyarı şeritte gösterilir. Kopyalamak serbesttir.
+- **`EFI` korumalıdır:** Adı `EFI` olan dosya ya da klasör (büyük / küçük harf fark etmez) kartın çalışması (açılışı) için gereklidir; **silinemez, taşınamaz, yeniden adlandırılamaz**. İçindeki öğeler de korunur. Diğer klasörler silinirken ya da taşınırken içleri taranmaz; işlem hemen başlar. Menüde bu işlemler pasif görünür; Delete ya da F2'ye basılırsa karta hiçbir komut gönderilmez, uyarı şeritte gösterilir. Kopyalamak serbesttir.
 - Silme her zaman onay ister. Klasörlerde **Yalnız boşsa sil** (`rmdir`, klasör doluysa hiçbir şey silmez) ve **İçindekilerle birlikte sil** (`xdelete`) seçenekleri vardır.
 - Her işlemden sonra dönüş değeri kontrol edilir: **0** başarılıdır ve liste yenilenir; **0 dışı** değerde kırmızı hata şeridi çıkar.
 - Görüntüleyicide satır kaydırma ve **Bilgisayara kaydet…** vardır. 1 MB'tan büyük dosyalar ve metin olmayan (ikili) dosyalar için önce onay istenir. Telnet bağlantısı ASCII karakterleri taşıdığı için Türkçe karakterler `?` olarak görünebilir.
