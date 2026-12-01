@@ -46,6 +46,7 @@ namespace Vision
         private readonly TextBox _input = new TextBox { BorderStyle = BorderStyle.None, Font = Theme.Mono };
         private readonly IconButton _sendBtn = new IconButton(IconKind.Send, IconTone.Primary);
         private InputAutoComplete _autoComplete;
+        private TerminalSearch _search;
         // Yukarıdayken gelen çıktı: ekran yerinde kalır, gösterge çıkar (Telnet'teki gibi)
         private readonly PillButton _newLinesPill = new PillButton { Visible = false };
         private readonly NewLinesIndicator _indicator = new NewLinesIndicator();
@@ -286,7 +287,7 @@ namespace Vision
             bool screen = mode == SerialViewMode.Screen;
             _screenView.Visible = screen;
             _output.Visible = !screen;
-            if (screen) { _newLinesPill.Visible = false; _screenView.BringToFront(); _toast.BringToFront(); }
+            if (screen) { _newLinesPill.Visible = false; _screenView.BringToFront(); _toast.BringToFront(); if (_search != null) _search.Close(); }
             else SyncPill();
             _viewBtn.Icon = screen ? IconKind.Book : IconKind.Terminal;
             _viewBtn.SetTip(_tips, screen ? "Günlük görünümüne dön — akan çıktı ve geçmiş"
@@ -659,6 +660,18 @@ namespace Vision
 
         private void Input_KeyDown(object sender, KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.F && e.Control && !e.Alt && !e.Shift && _shownMode != SerialViewMode.Screen)
+            {
+                e.SuppressKeyPress = e.Handled = true;   // port kapalıyken de eski çıktıda aranabilir
+                _search.Open();
+                return;
+            }
+            if (e.KeyCode == Keys.F3 && !e.Control && !e.Alt && _search.IsOpen)
+            {
+                e.SuppressKeyPress = e.Handled = true;
+                _search.FindNext(!e.Shift);
+                return;
+            }
             if (Session.State != SerialState.Open)
             {
                 if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Up || e.KeyCode == Keys.Down) e.SuppressKeyPress = true;
@@ -723,6 +736,9 @@ namespace Vision
 
         private void BuildOverlays()
         {
+            // Ctrl+F (komut satırında): terminalde arama (G61.5). Terminale doğrudan yazarken Ctrl+F karta gider.
+            _search = new TerminalSearch(_output, _outputHost);
+            _search.Closed += () => _input.Focus();
             _newLinesPill.Click += (s, e) => { ScrollToEnd(); _indicator.OnClick(); SyncPill(); _output.Focus(); };
             // Yalnız kullanıcının kaydırması göstergeyi kapatır (program eklerken gelen kaymalar sayılmaz)
             _output.VScroll += (s, e) => CheckReachedBottom();
@@ -849,6 +865,7 @@ namespace Vision
             {
                 _timer.Dispose();
                 _toastTimer.Dispose();
+                if (_search != null) _search.Dispose();
                 Session.StateChanged -= OnSessionStateChanged;
                 _tips.Dispose();
                 _menu.Dispose();

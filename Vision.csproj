@@ -61,6 +61,7 @@
     <Compile Include="CardSession.cs" />
     <Compile Include="ConnectionMonitor.cs" />
     <Compile Include="SelectionLogic.cs" />
+    <Compile Include="TerminalSearch.cs" />
     <Compile Include="TerminalText.cs" />
     <Compile Include="InputAutoComplete.cs" />
     <Compile Include="CommandHistoryStore.cs" />
