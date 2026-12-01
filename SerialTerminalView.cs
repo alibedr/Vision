@@ -104,6 +104,9 @@ namespace Vision
 
         public SerialSession Session { get; private set; }
 
+        /// <summary>Bu portun komut geçmişi (önce bu portta yazılanlar, sonra tüm portların ortak geçmişi — G61.2).</summary>
+        private CommandHistory History { get { return SerialHistoryStore.For(Session.Profile.PortName); } }
+
         public event Action<SerialTerminalView> CloseRequested;
         public event Action<SerialTerminalView> MaximizeToggled;
         public event Action<SerialTerminalView> Activated;
@@ -591,10 +594,10 @@ namespace Vision
         {
             bool sendNow;
             string query = _input.SelectionLength > 0 ? _input.SelectedText : _input.Text;
-            string cmd = CommandHistoryDialog.Pick(FindForm(), SerialHistoryStore.History, query, "Seri — " + Session.Profile.Label,
+            string cmd = CommandHistoryDialog.Pick(FindForm(), History, query, "Seri — " + Session.Profile.Label,
                                                    "Komut satırına yaz", out sendNow);
             if (cmd == null || Session.State != SerialState.Open) { _input.Focus(); return; }
-            SerialHistoryStore.History.ResetNavigation();
+            History.ResetNavigation();
             if (sendNow) SendLine(cmd);
             else SetInput(cmd);
             _input.Focus();
@@ -634,9 +637,9 @@ namespace Vision
 
             _input.KeyDown += Input_KeyDown;
             HistoryWheel.Attach(_input, () => Session.State == SerialState.Open,
-                () => { string prev = SerialHistoryStore.History.Previous(_input.Text); if (prev != null) SetInput(prev); },
-                () => { string next = SerialHistoryStore.History.Next(); if (next != null) SetInput(next); });
-            _autoComplete = new InputAutoComplete(_input, () => SerialHistoryStore.History);
+                () => { string prev = History.Previous(_input.Text); if (prev != null) SetInput(prev); },
+                () => { string next = History.Next(); if (next != null) SetInput(next); });
+            _autoComplete = new InputAutoComplete(_input, () => History);
             _sendBtn.Click += (s, e) => { SendInput(); _input.Focus(); };
             _field.Click += (s, e) => _input.Focus();
         }
@@ -670,13 +673,13 @@ namespace Vision
             else if (e.KeyCode == Keys.Up && !e.Control && !e.Alt)
             {
                 e.SuppressKeyPress = true;
-                string prev = SerialHistoryStore.History.Previous(_input.Text);
+                string prev = History.Previous(_input.Text);
                 if (prev != null) SetInput(prev);
             }
             else if (e.KeyCode == Keys.Down && !e.Control && !e.Alt)
             {
                 e.SuppressKeyPress = true;
-                string next = SerialHistoryStore.History.Next();
+                string next = History.Next();
                 if (next != null) SetInput(next);
             }
             else if (e.KeyCode == Keys.R && e.Control && !e.Alt)
@@ -697,7 +700,7 @@ namespace Vision
             if (Session.State != SerialState.Open) return;
             string cmd = _input.Text;
             SetInput("");
-            SerialHistoryStore.History.ResetNavigation();
+            History.ResetNavigation();
             SendLine(cmd);
         }
 

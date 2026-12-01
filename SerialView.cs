@@ -227,7 +227,7 @@ namespace Vision
                     _save();
                 }
                 session = new SerialSession(pr);
-                session.LineEntered += line => SerialHistoryStore.History.Add(line);
+                session.LineEntered += line => SerialHistoryStore.For(port).Add(line);   // port önceliği (G61.2)
                 string key = port;
                 session.StateChanged += () =>
                 {

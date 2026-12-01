@@ -661,30 +661,37 @@ namespace Vision
         }
     }
 
-    /// <summary>Seri komut geçmişi: %APPDATA%\TelnetCards\SeriKomutGecmisi.txt (telnet geçmişinden ayrı dosya).</summary>
+    /// <summary>
+    /// Seri komut geçmişi: %APPDATA%\TelnetCards\SeriKomutGecmisi.txt (telnet geçmişinden ayrı dosya, tüm portların ortak
+    /// geçmişi). 1.11'den beri (G61.2) her portta yazılanlar ayrıca SeriPortKomutGecmisi.txt'de tutulur; öneri, ↑ / ↓ ve
+    /// arama önce o portun komutlarını kullanır.
+    /// </summary>
     public static class SerialHistoryStore
     {
         public const string FileName = "SeriKomutGecmisi.txt";
 
+        /// <summary>Port başına geçmiş (anahtar: port adı, ör. COM3).</summary>
+        public static readonly KeyedHistoryStore PerPort = new KeyedHistoryStore("SeriPortKomutGecmisi.txt", "seri port komut geçmişi");
+
         private static List<string> _items;
-        private static CommandHistory _history;
+        private static readonly Dictionary<string, CommandHistory> _byPort = new Dictionary<string, CommandHistory>(StringComparer.OrdinalIgnoreCase);
         private static bool _saveErrorLogged;
 
         public static string FilePath =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.DataFolder, FileName);
 
-        /// <summary>Tüm seri portların ortak geçmişi.</summary>
-        public static CommandHistory History
+        /// <summary>Portun geçmişi: tüm portların ortak listesi + bu portun kendi geçmişi. ↑ / ↓ konumu porta özeldir.</summary>
+        public static CommandHistory For(string portName)
         {
-            get
+            if (_items == null) _items = CommandHistoryStore.Load(FilePath);
+            string key = KeyedHistoryStore.NormalizeKey(portName) ?? "";
+            CommandHistory h;
+            if (!_byPort.TryGetValue(key, out h))
             {
-                if (_history == null)
-                {
-                    _items = CommandHistoryStore.Load(FilePath);
-                    _history = new CommandHistory(_items, Save);
-                }
-                return _history;
+                h = new CommandHistory(_items, Save, PerPort, () => key);
+                _byPort[key] = h;
             }
+            return h;
         }
 
         private static void Save()

@@ -82,9 +82,10 @@ Serial is the only feature that does not use `CardSession`.
 
 | | |
 |---|---|
-| Files | `GlobalCommandBar.cs`, `SelectionLogic.cs` (`CommandBroadcaster`, `BroadcastResult`, `RepeatGuard`), `CommandResponses.cs` (`ResponseSplitter`), `CommandHistoryStore.cs`, `CommandHistoryDialog.cs`, `InputAutoComplete.cs` (`InputAutoComplete`, `GhostText`, `HistoryWheel`), `QuickCommands.cs` |
+| Files | `GlobalCommandBar.cs`, `SelectionLogic.cs` (`CommandBroadcaster`, `BroadcastResult`, `RepeatGuard`), `CommandResponses.cs` (`ResponseSplitter`), `CommandHistoryStore.cs` (`CommandHistoryStore`, `KeyedHistoryStore`), `CommandHistoryDialog.cs`, `InputAutoComplete.cs` (`InputAutoComplete`, `CompletionCycle`, `GhostText`, `HistoryWheel`), `QuickCommands.cs` |
 | Key members | `GlobalCommandBar.BroadcastAsync`; `CommandBroadcaster.SendToAllAsync` (parallel, skips busy cards); `ResponseSplitter` (return values panel); `CardSession.IsRebootCommand` |
-| History | G19, G45, G46, G58 |
+| Notes | History is shared by all cards; each card (by IP) and each serial port also keeps its own history. `CommandHistory.Ordered` (own → shared) drives suggestions, Tab cycling, ↑ / ↓ and search; the global command bar uses the shared history only (G61.2). |
+| History | G19, G45, G46, G58, G61 |
 
 ## Command Library
 

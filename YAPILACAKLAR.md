@@ -54,28 +54,8 @@ durur.
 
 ### Terminalde kolaylık
 
-Üçü de komut satırı / terminal kullanımını hızlandırıyor; birlikte yapılabilir. Kart öncelikli tamamlama ile
-kütüphaneden tamamlama aynı öneri sırasına dokunduğu için birlikte tasarlanmalı; yanlış karta yanlış komut gitme riski
-taşıdığı için grubun ilk işi kart öncelikli tamamlamadır.
-
-- [ ] **Otomatik tamamlama ve ↑ / ↓ önce o kartın geçmişinden**
-  - *Kaynak:* Kullanıcı geri bildirimi · 01.12.2026
-  - *Sorun:* Aynı komutu iki kartta farklı sonla yazan kişi (ör. A'da `ifShow "gei0"`, B'de `ifShow "gei1"`) A'da
-    `ifShow` yazıp Tab'a basınca B'de en son yazılanı alıyor; kontrol etmezse yanlış komut gidiyor. Nedeni: tüm
-    kartlar ve genel komut çubuğu tek ortak geçmişi (`KomutGecmisi.txt`) kullanıyor, komutun hangi karta yazıldığı
-    tutulmuyor; `CommandHistory.Suggest` yazılanla başlayan en son komutu döndürüyor. ↑ / ↓ de aynı listede geziyor.
-  - *Karar (Ali, 01.12.2026):*
-    - Her komutun gönderildiği kart da saklanır; kart **IP** ile tanınır (ad değişebilir).
-    - Kart başına geçmiş **kalıcıdır** (uygulama kapanıp açılınca korunur). Dosya biçimi geriye uyumlu genişletilir;
-      eski `KomutGecmisi.txt` sorunsuz okunur.
-    - Öneri sırası: **bu kartın geçmişi → ortak geçmiş → Komut Kütüphanesi.** Başka kartta yazılan komut yine
-      önerilir ama o kartın kendi komutu her zaman önce gelir.
-    - **Tab'a yeniden basınca sıradaki eşleşme** (aynı kartta birden çok varyant varsa, aynı sırayla).
-    - **↑ / ↓ de kart önceliklidir:** önce bu kartta yazılanlar, sonra ortak geçmiş.
-    - Genel komut çubuğu birden çok karta gönderdiği için ortak geçmişi kullanmaya devam eder.
-    - **Seri** tarafında aynı mantık **port başına** uygulanır (seri geçmişi zaten ayrı).
-  - *Not:* Önerinin başka karttan geldiğini gösteren işaret şimdilik yok (az öğe); 1. ve 2. madde çoğu durumu
-    çözüyor. Geçmiş penceresi (Ctrl+R) ve silme işlemleri kart bilgisiyle tutarlı kalmalı.
+İkisi de komut satırı / terminal kullanımını hızlandırıyor; birlikte yapılabilir. Kart öncelikli tamamlama 1.11'de
+yapıldı (G61.2); kütüphaneden tamamlama onun öneri sırasının son halkası.
 
 - [ ] **Terminalde arama (Ctrl+F)**
   - *Kaynak:* Ali · 20.11.2026
@@ -89,7 +69,8 @@ taşıdığı için grubun ilk işi kart öncelikli tamamlamadır.
   - *İstek:* Otomatik tamamlama bugün yalnız komut geçmişinden öneriyor; Vision'ı yeni kullanan birinin geçmişi boş
     olduğu için hiç öneri çıkmıyor. Kütüphanedeki komutlar (yazılışlarıyla) da önerilsin; yeni başlayan biri komut
     yazmaya başlayınca kütüphaneden tamamlansın.
-  - *Not:* Öneri sırası: bu kartın geçmişi → ortak geçmiş → kütüphane (kart öncelikli tamamlamayla birlikte).
+  - *Not:* Öneri sırası: bu kartın geçmişi → ortak geçmiş → kütüphane (kart öncelikli kısım 1.11'de yapıldı, G61.2;
+    kütüphane adayları `CommandHistory.Candidates` sırasının sonuna eklenir, Tab ile onlara da geçilir).
     Kütüphane önerisi soluk metinde ayırt edilebilir olmalı (ör. yanında kısa açıklama). Seri komut satırında da
     geçerli olsun mu, karar verilecek.
 

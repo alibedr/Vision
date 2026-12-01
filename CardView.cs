@@ -300,7 +300,8 @@ namespace Vision
             HistoryWheel.Attach(_input, () => Session.State == CardState.Connected && !Session.BootInputLocked,
                 () => { string prev = Session.CommandHistory.Previous(_input.Text); if (prev != null) SetInput(prev); },
                 () => { string next = Session.CommandHistory.Next(); if (next != null) SetInput(next); });
-            // Ortak, kalıcı komut geçmişinden otomatik tamamlama (Tab / ↓ / → ile kabul; çalıştırmaz)
+            // Kalıcı komut geçmişinden otomatik tamamlama: önce bu kartınkiler, sonra ortak (G61.2). Tab / ↓ / → kabul
+            // (çalıştırmaz); Tab yeniden / Shift+Tab: sıradaki / önceki eşleşme
             _autoComplete = new InputAutoComplete(_input, () => Session.CommandHistory);
             _sendBtn.Click += async (s, e) => await SendCurrentAsync();
             field.Click += (s, e) => _input.Focus();

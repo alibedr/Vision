@@ -111,7 +111,7 @@ Notes:
 | What | Where | Owner |
 |---|---|---|
 | Groups, cards, serial ports, boot records, theme, monitor settings | `%APPDATA%\TelnetCards\config.xml` | `ConfigStore.Save` (`XmlSerializer` → `config.xml.tmp`, then delete old file and move) |
-| Command history | `%APPDATA%\TelnetCards\KomutGecmisi.txt`, `SeriKomutGecmisi.txt` | `CommandHistoryStore`, `SerialHistoryStore` |
+| Command history | `%APPDATA%\TelnetCards\KomutGecmisi.txt`, `SeriKomutGecmisi.txt` (shared); `KartKomutGecmisi.txt` (per card IP), `SeriPortKomutGecmisi.txt` (per serial port) — G61.2 | `CommandHistoryStore` (+ `PerCard`), `SerialHistoryStore` (+ `PerPort`, `For(port)`), `KeyedHistoryStore` |
 | Per-card event log | `<exe>\logs\olaylar\<ip>.log` (TSV, 5 MB cap) | `CardEventLog` |
 | Technical errors | `<exe>\logs\hatalar.log` (+ `.1`) | `ErrorText` |
 | Terminal snapshots | `<exe>\logs\TelnetLoglari`, `<exe>\logs\SeriKanalLoglari` | `TerminalSnapshot` |
