@@ -15,7 +15,7 @@ Vision ilk açıldığında **uygulama turu** başlar: ekran kararır, anlatıla
 5. **Renklendirme ve sağ tık menüsü:** terminalde bir kelime seçip sağ tık → Renklendir ile bir renk seçmeniz istenir; ardından aynı menüdeki **Boot ayarı kayıtları…** (kaydet, karşılaştır, geri yükle) ve **Olay günlüğü…** (kartın zaman çizelgesi) ayrı adımlarda anlatılır; ikisinin Kart Gezgini'nde karta sağ tıklayınca da açıldığı söylenir.
 6. Terminal ayarları ve genel komut çubuğu (genel bspBootChange penceresi dahil).
 7. **Kart Dosya Gezgini** bağlandığınız kartla açılır: kart seçimi, adres çubuğu / Geri / Yenile, cihaz listesi ve disk alanı, Yeni klasör, Yükle, FTP ayarları, Ham cevap; bir öğeye sağ tıklamanız istenir ve **Yeniden adlandır / Sil / Bilgisayara kaydet** anlatılır; karta ve bilgisayara sürükle-bırak, klasör yüklemede yüklenemeyen dosyaların atlanıp sonda listelenmesi açıklanır.
-8. **Seri:** soldaki seri port listesi, Aç / Ayarlar… ve seri pencereleri (doğrudan yazma, kopyala / yapıştır, seri komut geçmişi) anlatılır.
+8. **Seri Kanal:** soldaki seri port listesi, Aç / Ayarlar… ve seri pencereleri (doğrudan yazma, kopyala / yapıştır, seri komut geçmişi) anlatılır.
 9. **Sentinel:** kartınızdaki güncel imajın **Voltran** olup olmadığı sorulur. **Evet** derseniz nabız düğmesiyle Sentinel web sunucusunu başlatmanız istenir ve Sentinel sekmesi (kartlar, sayfa çubuğu, sayfa) kendi kartınızın sayfasıyla anlatılır; **Hayır** derseniz Sentinel genel hatlarıyla anlatılır.
 10. **Komut Kütüphanesi:** liste, arama, komut sayfası ve Karta aktar.
 11. Temalar, yardım ve kısayollar.
@@ -31,8 +31,8 @@ Vision ilk açıldığında **uygulama turu** başlar: ekran kararır, anlatıla
 
 | Bölüm | Konum | Ne işe yarar |
 |---|---|---|
-| Sol menü | Sol kenar | **Sekmeye göre değişir:** Telnet ve Kart Dosya Gezgini'nde **Kart Gezgini** (grupları ve kartları listeler; kart ekleme, seçme, bağlanma ve gösterme buradan yapılır), Seri'de **seri portlar**, Sentinel'de **bağlı kartlar** listesi, Komut Kütüphanesi'nde **arama ve modül / komut listesi**. Sekme şeridinin en solundaki kenar çubuğu düğmesi (Ctrl+B) o sekmenin menüsünü gizler / gösterir; açık / kapalı durumu **her sekme için ayrı** hatırlanır (Vision kapanıp açılınca da). Genişlik bütün sekmelerde aynıdır. |
-| Sekmeler | Sağ alanın üstü | **Telnet** (kart terminalleri), **Kart Dosya Gezgini**, **Seri** (COM portundan bağlantı), **Sentinel** ve **Komut Kütüphanesi** arasında geçiş (Ctrl+1 / 2 / 3 / 4 / 5). Aynı şeridin en sağında **Yardım** (Kullanım Kılavuzu, Uygulama turu, Log klasörünü aç, Olay günlükleri klasörünü aç, Hakkında) ve **Temalar** menüsü (hazır temalar ve özelleştirme; aşağıya bakın) bulunur. |
+| Sol menü | Sol kenar | **Sekmeye göre değişir:** Telnet ve Kart Dosya Gezgini'nde **Kart Gezgini** (grupları ve kartları listeler; kart ekleme, seçme, bağlanma ve gösterme buradan yapılır), Seri Kanal'da **seri portlar**, Sentinel'de **bağlı kartlar** listesi, Komut Kütüphanesi'nde **arama ve modül / komut listesi**. Sekme şeridinin en solundaki kenar çubuğu düğmesi (Ctrl+B) o sekmenin menüsünü gizler / gösterir; açık / kapalı durumu **her sekme için ayrı** hatırlanır (Vision kapanıp açılınca da). Genişlik bütün sekmelerde aynıdır. |
+| Sekmeler | Sağ alanın üstü | **Telnet** (kart terminalleri), **Kart Dosya Gezgini**, **Seri Kanal** (COM portundan bağlantı), **Sentinel** ve **Komut Kütüphanesi** arasında geçiş (Ctrl+1 / 2 / 3 / 4 / 5). Aynı şeridin en sağında **Yardım** (Kullanım Kılavuzu, Uygulama turu, Log klasörünü aç, Olay günlükleri klasörünü aç, Hakkında) ve **Temalar** menüsü (hazır temalar ve özelleştirme; aşağıya bakın) bulunur. |
 | Telnet sekmesi | Sağ alan | Seçilen kartların terminal pencereleri ızgara düzeninde görünür (en fazla 24 kart). |
 | Terminal ayarları | Telnet sekmesinin üst çubuğu | Satır sonu, yerel eko, zaman damgası, dosyaya kaydet, satır sınırı ve "Tümünü kapat". |
 | Genel komut çubuğu | Telnet sekmesinin altı | Bir komutu ekrandaki tüm kartlara aynı anda gönderir. |
@@ -695,9 +695,9 @@ Bağlantı başarılı olsa da yazma izni yoksa ya da kartın gördüğü yol FT
 
 > Dosya Gezgini ayrı bağlantı açmaz; kartın mevcut bağlantısını kullanır. Kart bağlı değilse bu belirtilir ve **Bağlantı Kur** düğmesi gösterilir. Gezginin komutları ve cevapları terminale yazılmaz; terminal komutlarıyla sırayla çalışır, cevaplar birbirine karışmaz.
 
-## Seri
+## Seri Kanal
 
-**Seri** sekmesi (**Ctrl+3**), kartlara Telnet'in yanında **COM portundan** (USB-seri çevirici ile) bağlanmanızı sağlar; TeraTerm açmanıza gerek kalmaz. Telnet'ten tamamen bağımsızdır: kartın ağı yokken, açılış sırasında ya da bootrom'dayken de çalışır.
+**Seri Kanal** sekmesi (**Ctrl+3**), kartlara Telnet'in yanında **COM portundan** (USB-seri çevirici ile) bağlanmanızı sağlar; TeraTerm açmanıza gerek kalmaz. Telnet'ten tamamen bağımsızdır: kartın ağı yokken, açılış sırasında ya da bootrom'dayken de çalışır.
 
 - **Solda** (sol menü) bilgisayarda görünen seri portlar Windows'taki adlarıyla listelenir (ör. *COM7 · USB Serial Port · 115200 8N1 · kapalı*). Nokta: yeşil açık, kırmızı hata, gri kapalı. Ad verdiğiniz bir port şu an takılı değilse "takılı değil" olarak listede kalır. Liste USB çevirici takılıp çıkarıldıkça kendiliğinden güncellenir.
 - **Porta çift tıklayın** ya da seçip **Aç**'a basın: sağda port penceresi açılır ve port açılır. Sağ tık: Aç ve bağlan / Kapat / Ayarlar….
@@ -724,7 +724,7 @@ Seri pencereye **iki yoldan** yazılır:
 
 - **Alttaki komut satırı (Telnet'teki gibi):** komutu yazın, gerekirse düzeltin, **Enter** (ya da Gönder) satırı karta gönderir (sonunda Enter). Kart yazılanı geri yansıttığı için komut ekranda da görünür. Komut satırı boşken Enter yalnız Enter gönderir (ör. "Press [Enter] to directly boot"). **↑ / ↓** ya da komut satırının üzerinde **fare tekerleği** geçmişte gezinir; yazarken geçmişten öneri çıkar (Tab / → ile kabul); **Ctrl+R** ya da komut satırının sağındaki saat düğmesi seri komut geçmişini açar: seçilen komut komut satırına yazılır, çift tık hemen gönderir. Seçim yokken **Ctrl+C** karta kesme gönderir.
 - **Doğrudan yazma (TeraTerm gibi):** terminale tıklayıp yazın; her tuş anında karta gider ve ekrana kartın yankısı gelir. Enter (CR), **Backspace** (BS), **Delete** (DEL), Tab, Esc, oklar, **F1–F12**, Home / End / PgUp / PgDn / Insert ve **Ctrl+harf** karta gönderilir; kodlar TeraTerm'in varsayılan ayarlarıyla aynıdır. Bir tuşun kodu ("Transmit delay" açık olsa da) tek seferde gider. Böylece kart açılırken çıkan "Press [F2/Del] to enter setup", "Press [F10] to show boot menu" menülerine girilebilir. Terminal odaktayken F1 yardımı değil karta gider (yardım Yardım menüsünden açılır). Ekranı klavyeyle kaydırmak için **Shift + PgUp / PgDn / Home / End**.
-- Seri sekmesinde Ctrl+harf uygulama kısayolları (Ctrl+N, Ctrl+G, Ctrl+B …) çalışmaz; yalnız sekme geçişi (Ctrl+1…5) çalışır. Sol menüyü bu sekmede ◀ düğmesiyle gizleyin.
+- Seri Kanal sekmesinde Ctrl+harf uygulama kısayolları (Ctrl+N, Ctrl+G, Ctrl+B …) çalışmaz; yalnız sekme geçişi (Ctrl+1…5) çalışır. Sol menüyü bu sekmede ◀ düğmesiyle gizleyin.
 - **Kopyalama:** fareyle seçtiğiniz metin kendiliğinden panoya kopyalanır; **Ctrl+C** de seçili metni kopyalar (seçim varken karta kesme gitmez; seçim yoksa Ctrl+C karta kesme gönderir). Sağ tık → Kopyala.
 - **Yapıştırma:** **Ctrl+V**, **Shift+Insert** ya da sağ tık → Yapıştır; satır sonları CR olarak gönderilir.
 - **Seri komut geçmişi:** iki yoldan Enter ile gönderdiğiniz satırlar Telnet geçmişinden **ayrı** bir dosyada saklanır. Telnet'teki gibi her **portun** kendi geçmişi de tutulur: otomatik tamamlama, Tab ile eşleşmeler arasında gezinme, ↑ / ↓ ve geçmiş penceresi önce o portta yazılanları, sonra diğer portlarınkileri kullanır.
@@ -857,9 +857,9 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 |---|---|
 | Ctrl+N | Kart ekle |
 | Ctrl+G | Genel komut çubuğuna odaklan (Telnet sekmesine geçer) |
-| Ctrl+1 / 2 / 3 / 4 / 5 | Telnet / Kart Dosya Gezgini / Seri / Sentinel / Komut Kütüphanesi sekmesi |
+| Ctrl+1 / 2 / 3 / 4 / 5 | Telnet / Kart Dosya Gezgini / Seri Kanal / Sentinel / Komut Kütüphanesi sekmesi |
 | F5 | Sentinel sekmesinde sayfayı yenile |
-| Ctrl+B | O sekmenin sol menüsünü (Kart Gezgini, Sentinel kart listesi, Komut Kütüphanesi listesi) gizle / göster; Seri sekmesinde Ctrl+B karta gider, menü ◀ düğmesiyle gizlenir |
+| Ctrl+B | O sekmenin sol menüsünü (Kart Gezgini, Sentinel kart listesi, Komut Kütüphanesi listesi) gizle / göster; Seri Kanal sekmesinde Ctrl+B karta gider, menü ◀ düğmesiyle gizlenir |
 | Seri terminalde: tuşlar, F1–F12, Ctrl+harf | Doğrudan karta gönderilir (Backspace = BS, Delete = DEL — TeraTerm gibi; seçim yokken Ctrl+C = kesme) |
 | Seri terminalde: Ctrl+C (seçim varken) | Seçili metni kopyala (karta gitmez) |
 | Seri terminalde: Ctrl+V · Shift+Insert | Panodaki metni karta yapıştır |
@@ -898,7 +898,7 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | `%APPDATA%\TelnetCards\config.xml` | Gruplar, kartlar (adları, hızlı komutları, reboot seçimleri, boot ayarı kayıtları), seri port ayarları ve adları, sol menülerin açık / kapalı durumu, terminal, yakınlaştırma, izleme ve ortak FTP ayarları (otomatik kaydedilir; Dosya Gezgini'nin FTP parolası dosyada tutulmaz — yalnız kullanıcının kaydettiği boot ayarı kayıtlarında kartın `pw` alanı da bulunur). |
 | `%APPDATA%\TelnetCards\KartKomutGecmisi.txt` | Her kartın kendi komut geçmişi (kartın IP'sine göre; satır başına `IP<sekme>komut`; kart başına en fazla 500, en fazla 64 kart). Otomatik tamamlama ve ↑ / ↓ önce bunu kullanır. |
 | `%APPDATA%\TelnetCards\SeriPortKomutGecmisi.txt` | Her seri portun kendi komut geçmişi (aynı biçim, anahtar port adı). |
-| `%APPDATA%\TelnetCards\SeriKomutGecmisi.txt` | Seri sekmesinin komut geçmişi: Telnet geçmişinden ayrı, aynı biçimde (satır başına bir komut, en fazla 5.000). |
+| `%APPDATA%\TelnetCards\SeriKomutGecmisi.txt` | Seri Kanal sekmesinin komut geçmişi: Telnet geçmişinden ayrı, aynı biçimde (satır başına bir komut, en fazla 5.000). |
 | `%APPDATA%\TelnetCards\KomutGecmisi.txt` | Komut geçmişi: yazılan tüm komutlar, satır başına bir komut, eskiden yeniye (en fazla 5.000; tüm kartlar ve genel çubuk ortak; otomatik kaydedilir). Silinirse geçmiş boş başlar. |
 | `logs\TelnetLoglari\GrupAdı_IP_anlik_tarih_saat.log` | Telnet kart pencerelerinin "Dosyaya kaydet" ile alınan anlık görüntüleri (her tıklama ayrı dosya). 1.10'dan önceki kayıtlar doğrudan `logs` içinde kalır. |
 | `logs\SeriKanalLoglari\Port_anlik_tarih_saat.log` | Seri pencerelerin "Dosyaya kaydet" kayıtları. |

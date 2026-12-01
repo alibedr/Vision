@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// Seri sekmesindeki bir COM portu penceresi. İki yoldan yazılır (1.10):
+    /// Seri Kanal sekmesindeki bir COM portu penceresi. İki yoldan yazılır (1.10):
     ///  • Alttaki komut satırı (Telnet'teki gibi): komut yazılıp düzenlenir, Enter ile satır karta gider; ↑ / ↓,
     ///    fare tekerleği, Ctrl+R ile seri komut geçmişi, yazarken öneri.
     ///  • Terminale tıklayıp doğrudan (TeraTerm gibi): her tuş anında porta gider (Enter = CR, Backspace, Tab, Esc, oklar,
@@ -594,7 +594,7 @@ namespace Vision
         {
             bool sendNow;
             string query = _input.SelectionLength > 0 ? _input.SelectedText : _input.Text;
-            string cmd = CommandHistoryDialog.Pick(FindForm(), History, query, "Seri — " + Session.Profile.Label,
+            string cmd = CommandHistoryDialog.Pick(FindForm(), History, query, "Seri Kanal — " + Session.Profile.Label,
                                                    "Komut satırına yaz", out sendNow);
             if (cmd == null || Session.State != SerialState.Open) { _input.Focus(); return; }
             History.ResetNavigation();

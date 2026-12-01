@@ -86,9 +86,7 @@ tamamlama seri komut satırında da olsun mu (karar bekliyor).
 
 Herhangi bir sürüme eklenebilir.
 
-- [ ] **Seri sekmesinin adı "Seri Kanal" olsun**
-  - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Not:* Sekme adı, ipuçları, tur ve kılavuz birlikte güncellenir.
+Şu an bekleyen küçük iş yok.
 
 ---
 
