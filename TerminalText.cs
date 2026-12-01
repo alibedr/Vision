@@ -142,6 +142,12 @@ namespace Vision
             _sourceKey = sourceKey;
         }
 
+        /// <summary>
+        /// Kütüphane adayları (G61.3): verilirse otomatik tamamlama ve Tab, geçmişteki eşleşmelerden SONRA bunları da
+        /// önerir. ↑ / ↓ ve geçmiş penceresi kütüphaneyi kullanmaz (orada yalnız yazılmış komutlar). null: kütüphane yok.
+        /// </summary>
+        public Func<IList<LibraryCompletion>> Library { get; set; }
+
         /// <summary>Bu kaynağın komutları (eskiden yeniye); kaynak yoksa boş.</summary>
         public IList<string> OwnItems
         {
@@ -240,12 +246,43 @@ namespace Vision
 
         /// <summary>
         /// Otomatik tamamlama adayları: yazılanla başlayan (büyük/küçük harf duyarsız), ondan uzun komutlar; önce bu
-        /// kaynağınkiler, sonra ortak geçmiş, her grupta en son kullanılan önce. Tab bu sırayla dolaşır.
+        /// kaynağınkiler, sonra ortak geçmiş (her grupta en son kullanılan önce), en sonda Komut Kütüphanesi (alfabetik,
+        /// geçmiştekiler tekrarlanmaz). Tab bu sırayla dolaşır.
         /// </summary>
         public List<string> Candidates(string typed)
         {
             if (string.IsNullOrEmpty(typed)) return new List<string>();
-            return Ordered().Where(c => c.Length > typed.Length && c.StartsWith(typed, StringComparison.OrdinalIgnoreCase)).ToList();
+            Func<string, bool> match = c => c.Length > typed.Length && c.StartsWith(typed, StringComparison.OrdinalIgnoreCase);
+            List<string> result = Ordered().Where(match).ToList();
+            IList<LibraryCompletion> lib = LibraryItems();
+            if (lib.Count > 0)
+            {
+                var seen = new HashSet<string>(result, StringComparer.Ordinal);
+                foreach (LibraryCompletion l in lib)
+                    if (match(l.Text) && seen.Add(l.Text)) result.Add(l.Text);
+            }
+            return result;
+        }
+
+        private IList<LibraryCompletion> LibraryItems()
+        {
+            Func<IList<LibraryCompletion>> f = Library;
+            IList<LibraryCompletion> lib = f != null ? f() : null;
+            return lib ?? new List<LibraryCompletion>();
+        }
+
+        /// <summary>
+        /// Aday kütüphaneden geliyorsa (geçmişte yoksa) soluk öneride yanında gösterilecek kısa açıklama; geçmişteki bir
+        /// komutsa ya da açıklaması yoksa null. Açıklaması olmayan kütüphane adayı için boş metin döner.
+        /// </summary>
+        public string LibraryHint(string candidate)
+        {
+            if (string.IsNullOrEmpty(candidate)) return null;
+            IList<LibraryCompletion> lib = LibraryItems();
+            if (lib.Count == 0) return null;
+            LibraryCompletion hit = lib.FirstOrDefault(l => l.Text == candidate);
+            if (hit == null || Ordered().Contains(candidate)) return null;
+            return hit.Hint ?? "";
         }
 
         /// <summary>Otomatik tamamlama önerisi: ilk aday (bu kaynağın en son kullanılanı, yoksa ortak geçmişinki). Yoksa null.</summary>

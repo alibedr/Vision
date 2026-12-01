@@ -7,8 +7,9 @@ namespace Vision
 {
     /// <summary>
     /// Komut satırına geçmişe dayalı otomatik tamamlama ekler. Mevcut CommandHistory kullanılır (ayrı geçmiş tutulmaz).
-    /// Yazılanla başlayan ilk adayın (önce bu kartın / portun en son kullanılanı, sonra ortak geçmiş — G61.2) eksik kısmı,
-    /// metnin hemen sağında soluk renkle gösterilir:
+    /// Yazılanla başlayan ilk adayın (önce bu kartın / portun en son kullanılanı, sonra ortak geçmiş — G61.2, en sonda
+    /// Komut Kütüphanesi — G61.3; kütüphaneden gelen önerinin yanında "· Kütüphane: açıklama") eksik kısmı, metnin hemen
+    /// sağında soluk renkle gösterilir:
     ///   Tab  ·  ↓ (geçmişte gezinilmiyorsa)  ·  → (imleç sondaysa)  → öneri kabul edilir (komut ÇALIŞTIRILMAZ)
     ///   Tab'a yeniden basmak sıradaki adaya, Shift+Tab öncekine geçer (sonda başa sarar); sağda soluk "2/3" gösterilir.
     ///   Esc  → öneri gizlenir (adaylar arasında gezinirken yazılan metne döner);  yazmaya devam etmek öneriyi
@@ -178,8 +179,10 @@ namespace Vision
                 s = h.Suggest(typed);
             _suggestion = s;
 
-            string ghost = s != null ? s.Substring(typed.Length)
-                         : _cycle.Active && _cycle.Count > 1 && atEnd ? "   " + (_cycle.Position + 1) + "/" + _cycle.Count : null;
+            string ghost = s != null ? s.Substring(typed.Length) + LibraryNote(h, s)
+                         : _cycle.Active && atEnd && (_cycle.Count > 1 || LibraryNote(h, typed).Length > 0)
+                           ? (_cycle.Count > 1 ? "   " + (_cycle.Position + 1) + "/" + _cycle.Count : "") + LibraryNote(h, typed)
+                           : null;
             if (ghost == null || typed.Length == 0)
             {
                 if (_ghost.Visible) _ghost.Visible = false;
@@ -198,6 +201,14 @@ namespace Vision
             _ghost.Bounds = new Rectangle(x, Math.Max(0, p.Y), Math.Min(size.Width + 2, _box.ClientSize.Width - x), Math.Max(size.Height, _box.ClientSize.Height - Math.Max(0, p.Y)));
             _ghost.Invalidate();
             if (!_ghost.Visible) _ghost.Visible = true;
+        }
+
+        /// <summary>Aday Komut Kütüphanesi'nden geliyorsa soluk metnin sonuna eklenen not (G61.3); değilse boş.</summary>
+        private static string LibraryNote(CommandHistory h, string candidate)
+        {
+            string hint = h != null ? h.LibraryHint(candidate) : null;
+            if (hint == null) return "";
+            return "   · Kütüphane" + (hint.Length > 0 ? ": " + hint : "");
         }
 
         /// <summary>Kenar boşluğu olmadan metin çizen hafif denetim (Label'ın iç boşluğu hizayı bozardı).</summary>

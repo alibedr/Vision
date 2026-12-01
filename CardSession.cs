@@ -77,6 +77,7 @@ namespace Vision
             // Ortak geçmiş + bu kartın geçmişi (IP'ye göre; IP sonradan değişirse yeni IP'nin geçmişi kullanılır) — G61.2
             _commandHistory = new CommandHistory(CommandHistoryStore.SharedItems, CommandHistoryStore.Save,
                                                  CommandHistoryStore.PerCard, () => Card.Ip);
+            _commandHistory.Library = LibraryCompletions.All;   // geçmişte yoksa Komut Kütüphanesi'nden (G61.3)
             _client.DataReceived += OnData;
             _client.Disconnected += OnClientDisconnected;
             Sentinel.Changed += OnSentinelChanged;

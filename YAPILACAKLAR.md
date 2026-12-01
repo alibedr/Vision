@@ -54,8 +54,8 @@ durur.
 
 ### Terminalde kolaylık
 
-İkisi de komut satırı / terminal kullanımını hızlandırıyor; birlikte yapılabilir. Kart öncelikli tamamlama 1.11'de
-yapıldı (G61.2); kütüphaneden tamamlama onun öneri sırasının son halkası.
+Kart öncelikli tamamlama (G61.2) ve kütüphaneden tamamlama (G61.3) 1.11'de yapıldı. Açık kalan: kütüphaneden
+tamamlama seri komut satırında da olsun mu (karar bekliyor).
 
 - [ ] **Terminalde arama (Ctrl+F)**
   - *Kaynak:* Ali · 20.11.2026
@@ -64,15 +64,6 @@ yapıldı (G61.2); kütüphaneden tamamlama onun öneri sırasının son halkas�
   - *Not:* Ctrl+F terminal odaktayken terminalde, Komut Kütüphanesi'ndeyken orada aramalı. Seri pencerede Ctrl+F karta
     da gidebilir (TeraTerm'de yok, kartta anlamı yok); seri tarafta arama kısayolu ayrıca düşünülmeli. Ekran (BIOS)
     görünümünde arama gerekmez.
-- [ ] **Komut Kütüphanesi'ndeki komutlar otomatik tamamlamada**
-  - *Kaynak:* Ali · 20.11.2026
-  - *İstek:* Otomatik tamamlama bugün yalnız komut geçmişinden öneriyor; Vision'ı yeni kullanan birinin geçmişi boş
-    olduğu için hiç öneri çıkmıyor. Kütüphanedeki komutlar (yazılışlarıyla) da önerilsin; yeni başlayan biri komut
-    yazmaya başlayınca kütüphaneden tamamlansın.
-  - *Not:* Öneri sırası: bu kartın geçmişi → ortak geçmiş → kütüphane (kart öncelikli kısım 1.11'de yapıldı, G61.2;
-    kütüphane adayları `CommandHistory.Candidates` sırasının sonuna eklenir, Tab ile onlara da geçilir).
-    Kütüphane önerisi soluk metinde ayırt edilebilir olmalı (ör. yanında kısa açıklama). Seri komut satırında da
-    geçerli olsun mu, karar verilecek.
 
 ### Altyapı
 

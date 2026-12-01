@@ -196,6 +196,67 @@ namespace VisionTests
             finally { Cleanup(file); }
         }
 
+        // ---------- Komut Kütüphanesi'nden tamamlama (G61.3) ----------
+
+        private static List<LibraryCompletion> Lib()
+        {
+            return LibraryCompletions.Build(new[]
+            {
+                new CommandDoc { Name = "moduleShow", Description = "Yüklü modülleri gösterir: ad, kimlik. Ayrıntı.", Usage = "moduleShow\nmoduleShow \"app.out\"   // yalnız bu modül" },
+                new CommandDoc { Name = "devs", Description = "Cihazları listeler.", Usage = "" },
+                new CommandDoc { Name = "copy", Description = "Kopyalar.", Usage = "moduleShow\n\n  copy \"a\", \"b\"" },
+            });
+        }
+
+        [Test]
+        public void Kutuphane_SatirlarAciklamalarVeTekrar()
+        {
+            List<LibraryCompletion> l = Lib();
+            Check.Equal("copy \"a\", \"b\"|devs|moduleShow|moduleShow \"app.out\"", string.Join("|", l.Select(x => x.Text)),
+                        "yazılış satırları, açıklama kısmı atılmış, tekrarsız, alfabetik; yazılışı olmayanın adı");
+            Check.Equal("yalnız bu modül", l.First(x => x.Text == "moduleShow \"app.out\"").Hint, "satırın açıklaması");
+            Check.Equal("Yüklü modülleri gösterir: ad, kimlik", l.First(x => x.Text == "moduleShow").Hint, "komutun ilk cümlesi (ilk geçtiği komuttan)");
+            Check.Equal("Cihazları listeler", l.First(x => x.Text == "devs").Hint, "yazılışsız komut");
+            string longHint = LibraryCompletions.ShortHint(new string('a', 80));
+            Check.Equal(LibraryCompletions.MaxHintLength, longHint.Length, "uzun açıklama kısaltılır");
+            Check.True(longHint.EndsWith("…"), "… ile");
+        }
+
+        [Test]
+        public void Kutuphane_GecmistenSonraGelir()
+        {
+            string file = TempFile();
+            try
+            {
+                CommandHistory a, b; List<string> shared;
+                TwoCards(file, out a, out b, out shared);
+                a.Library = Lib;
+                b.Library = Lib;
+                Check.Equal("moduleShow", a.Suggest("mod"), "geçmiş boşken kütüphaneden önerilir");
+                Check.Equal("Yüklü modülleri gösterir: ad, kimlik", a.LibraryHint("moduleShow"), "kütüphane önerisinin açıklaması");
+                b.Add("moduleShow 0x1234");
+                a.Add("moduleShow \"app.out\"");
+                Check.Equal("moduleShow \"app.out\"|moduleShow 0x1234|moduleShow", string.Join("|", a.Candidates("mod")),
+                            "önce bu kart, sonra ortak geçmiş, en sonda kütüphane; tekrar yok");
+                Check.Null(a.LibraryHint("moduleShow \"app.out\""), "geçmişteki komut kütüphane diye işaretlenmez");
+                Check.True(!a.Search("").Contains("moduleShow"), "geçmiş penceresinde kütüphane yok");
+                Check.Equal("moduleShow \"app.out\"", a.Previous(""), "↑ kütüphaneyi kullanmaz");
+                Check.Equal("moduleShow 0x1234", a.Previous(""), "↑");
+                Check.Null(a.Previous(""), "↑ kütüphaneye geçmez");
+            }
+            finally { Cleanup(file); }
+        }
+
+        [Test]
+        public void Kutuphane_GomuluListe()
+        {
+            IList<LibraryCompletion> all = LibraryCompletions.All();
+            Check.True(all.Count > 100, "gömülü kütüphaneden aday: " + all.Count);
+            Check.True(all.Any(x => x.Text == "devs"), "devs var");
+            Check.True(all.Any(x => x.Text == "moduleShow \"app.out\""), "örnek yazılış satırı var");
+            Check.True(!all.Any(x => x.Text.Contains(" //") || x.Text.Length == 0), "açıklama kısmı ve boş satır yok");
+        }
+
         [Test]
         public void TabDongusu_IleriGeriVeBasaSarma()
         {

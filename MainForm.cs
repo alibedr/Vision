@@ -1445,7 +1445,7 @@ namespace Vision
                  "silgi listeyi temizler (terminale dokunmaz).",
                  v => v.TourResponses);
             card("Komut satırı",
-                 "Komutu yazıp Enter. ↑ / ↓ ya da komut satırının üzerinde fare tekerleği önceki komutlar; yazarken otomatik tamamlama önerir (önce bu kartta yazdıklarınız; Tab'a yeniden basınca sıradaki). Ctrl+R komut geçmişinde geriye arar.",
+                 "Komutu yazıp Enter. ↑ / ↓ ya da komut satırının üzerinde fare tekerleği önceki komutlar; yazarken otomatik tamamlama önerir (önce bu kartta yazdıklarınız, sonra Komut Kütüphanesi; Tab'a yeniden basınca sıradaki). Ctrl+R komut geçmişinde geriye arar.",
                  v => new[] { v.TourInput });
             card("Komut geçmişi",
                  "Bu kartta yazılan tüm komutlar (uygulama kapansa da saklanır). Arayıp seçtiğiniz komut komut satırına yazılır, gönderilmez.",
