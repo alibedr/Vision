@@ -329,6 +329,16 @@ Komut alanının sağındaki **saat simgesine** tıklayın ya da komut satırın
 - **Esc** ya da **Kapat** komut satırına dokunmadan kapatır.
 - Kart bağlı değilken kartın geçmiş düğmesi pasiftir (komut satırı yazılamaz).
 
+### Terminalde arama (Ctrl+F)
+
+Kart penceresinin çıktısında bir metni bulmak için komut satırında ya da çıktıda **Ctrl+F**'ye basın; çıktının sağ üstünde küçük bir arama kutusu açılır. Çıktıda kısa bir metin seçiliyse o aranır.
+
+- Yazdıkça çıktıdaki **tüm eşleşmeler çerçeveyle** işaretlenir, ekranın üstünden itibaren ilk eşleşme seçilip gösterilir. Büyük / küçük harf fark etmez.
+- **Enter** ya da **F3** sonraki, **Shift+Enter** ya da **Shift+F3** önceki eşleşmeye gider (sonda başa döner); kutudaki ok düğmeleri de aynı işi yapar. Kutunun yanında kaçıncı eşleşmede olduğunuz görünür (ör. `3 / 12`); yoksa **Bulunamadı** yazar.
+- **Esc** ya da ✕ aramayı kapatır, odak komut satırına döner.
+- Arama açıkken gelen yeni çıktı da kısa aralıkla taranır; sayaç güncellenir. Bir eşleşmeye gidince ekran oraya kayar ve akış izlenmez (yeni satırlar ekranı kaydırmaz; en alta inince akış yeniden izlenir).
+- Kart bağlı değilken de çıktıda arama yapılabilir. Renklendirmeler (aşağıda) aramadan etkilenmez.
+
 ### Kart ekranında renklendirme
 
 Akan loglar arasında bir kelimeyi (ör. `error`) kolayca görmek için:
@@ -727,6 +737,7 @@ Seri pencereye **iki yoldan** yazılır:
 - Seri Kanal sekmesinde Ctrl+harf uygulama kısayolları (Ctrl+N, Ctrl+G, Ctrl+B …) çalışmaz; yalnız sekme geçişi (Ctrl+1…5) çalışır. Sol menüyü bu sekmede ◀ düğmesiyle gizleyin.
 - **Kopyalama:** fareyle seçtiğiniz metin kendiliğinden panoya kopyalanır; **Ctrl+C** de seçili metni kopyalar (seçim varken karta kesme gitmez; seçim yoksa Ctrl+C karta kesme gönderir). Sağ tık → Kopyala.
 - **Yapıştırma:** **Ctrl+V**, **Shift+Insert** ya da sağ tık → Yapıştır; satır sonları CR olarak gönderilir.
+- **Arama (Ctrl+F):** alttaki **komut satırındayken** **Ctrl+F** çıktıda arama kutusunu açar (Telnet'teki gibi: tüm eşleşmeler çerçeveli, Enter / F3 sonraki, Shift+Enter / Shift+F3 önceki, Esc kapatır). Terminale doğrudan yazarken Ctrl+F karta gider; önce komut satırına tıklayın. Ekran görünümünde arama yoktur.
 - **Seri komut geçmişi:** iki yoldan Enter ile gönderdiğiniz satırlar Telnet geçmişinden **ayrı** bir dosyada saklanır. Telnet'teki gibi her **portun** kendi geçmişi de tutulur: otomatik tamamlama, Tab ile eşleşmeler arasında gezinme, ↑ / ↓ ve geçmiş penceresi önce o portta yazılanları, sonra diğer portlarınkileri kullanır.
 - **Dosyaya kaydet:** ekrandaki çıktıyı sormadan `logs\SeriKanalLoglari` klasörüne kaydeder (klasör yoksa oluşur; ad: `Port[_Ad]_anlik_yyyyMMdd_HHmmss_fff.log`, ör. `COM7_Kart_3_anlik_…`). Kayıttan sonra çıkan bildirime tıklayınca dosya Windows Gezgini'nde seçili açılır. **Temizle** ekranı temizler; seri çıktı sürekli kaydedilmediğinden silinen ekran geri gelmez, bu yüzden önce sorar.
 - **Ekran görünümü (BIOS / boot menüsü):** Kartın BIOS'u, kurulum ekranı ya da boot manager'ı gibi **tam ekran** çizen gösterimler, TeraTerm'deki gibi terminal olarak gösterilir (seçili satır, renkler, çerçeveler, imleç). Ekran görünümü günlükle **tek sayfa** gibidir: aynı yazı tipi ve boyutu, sol üstten başlar, pencerenin tamamını kaplar (BIOS kendi 80×25 alanına çizer); yazı yalnız pencere 80×25'e yetmeyecek kadar küçükse küçülür. Renkler **temaya** çevrilir: kartın siyah zemini temanın terminal zemini, gri / beyaz yazı temanın yazısı, seçili satır temanın seçim rengi; mavi, kırmızı, sarı gibi renkler temanın vurgu, hata ve uyarı tonlarıyla görünür. Kart ekranı temizleyip tam ekran çizmeye başlayınca pencere **kendiliğinden** Ekran görünümüne geçer; günlüğe yalnız bir bilgi satırı düşer ("Kart tam ekran çizmeye başladı"). Kart yeniden akan yazıya dönünce (ör. işletim sistemi açılırken, 25 satır gelince) kendiliğinden günlüğe döner: **ekranın son hâli** (menüden çıkarken BIOS ekranı temizlediyse temizlenmeden önceki ekran da) metin olarak günlüğe eklenir, altına akan satırlar gelir; böylece sayfa değişmiş gibi olmaz ve yukarı kaydırınca BIOS'ta ne seçildiği görünür. Başlıktaki **ekran / kitap** düğmesiyle iki görünüm arasında elle de geçilir. Ekran görünümünde de tuşlar (oklar, Enter, Esc, F tuşları, Del) karta gider; **Dosyaya kaydet** o anki ekranı kaydeder; sağ tık → Ekranı kopyala.
@@ -873,7 +884,8 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | F1 | Kullanım Kılavuzu (ayrıca sekme şeridinin sağındaki **Yardım** düğmesi) |
 | Enter / F2 / Ctrl+D / Esc | Boot ayarları penceresinde: gönder (boşsa değiştirmeden geç) / kartın değerini düzenle / çık / kapat |
 | Ctrl+S / Esc | Komut Kütüphanesi'nde kaydet / iptal |
-| Ctrl+F | Komut Kütüphanesi'nde ara |
+| Ctrl+F | Komut Kütüphanesi'nde ara · kart penceresinde (komut satırı ya da çıktı) ve seri komut satırında: terminalde ara |
+| Enter / F3 · Shift+Enter / Shift+F3 | Terminal aramasında sonraki / önceki eşleşme (Esc kapatır) |
 | Enter | Komut gönder · Kart Gezgini'nde seçili kartı göster · Dosya Gezgini'nde aç |
 | ↑ / ↓ · fare tekerleği (komut satırının üzerinde) | Komut geçmişi |
 | Ctrl+R | Komut satırında: komut geçmişi penceresi ve geriye doğru arama · pencerede: sonraki eşleşme |

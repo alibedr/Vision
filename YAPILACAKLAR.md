@@ -54,16 +54,13 @@ durur.
 
 ### Terminalde kolaylık
 
-Kart öncelikli tamamlama (G61.2) ve kütüphaneden tamamlama (G61.3) 1.11'de yapıldı. Açık kalan: kütüphaneden
-tamamlama seri komut satırında da olsun mu (karar bekliyor).
+Kart öncelikli tamamlama (G61.2), kütüphaneden tamamlama (G61.3) ve terminalde arama (G61.5) 1.11'de yapıldı.
 
-- [ ] **Terminalde arama (Ctrl+F)**
-  - *Kaynak:* Ali · 20.11.2026
-  - *İstek:* Telnet ve seri terminalde metin arama: eşleşenler vurgulansın, Enter / F3 ile sonrakine, Shift+F3 ile
-    öncekine gidilsin. Bugün Ctrl+F yalnız Komut Kütüphanesi'nde arıyor.
-  - *Not:* Ctrl+F terminal odaktayken terminalde, Komut Kütüphanesi'ndeyken orada aramalı. Seri pencerede Ctrl+F karta
-    da gidebilir (TeraTerm'de yok, kartta anlamı yok); seri tarafta arama kısayolu ayrıca düşünülmeli. Ekran (BIOS)
-    görünümünde arama gerekmez.
+- [ ] **Kütüphaneden tamamlama seri komut satırında da olsun mu?**
+  - *Kaynak:* 1.11 çalışması · 01.12.2026
+  - *Not:* Şimdilik yalnız Telnet (kart komut satırı ve genel komut çubuğu). Seri port çoğunlukla BIOS / boot için
+    kullanılıyorsa öneriler yanıltabilir; kart açıldıktan sonra seriden VxWorks komutu yazılıyorsa işe yarar. Karar
+    verilince `SerialHistoryStore.For` içinde `Library` atanır.
 
 ### Altyapı
 

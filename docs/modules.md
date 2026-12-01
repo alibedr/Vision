@@ -63,7 +63,7 @@ Serial is the only feature that does not use `CardSession`.
 
 | | |
 |---|---|
-| Files | `CardSession.cs`, `TelnetClient.cs`, `ConnectionMonitor.cs`, `TerminalText.cs` (`LineNormalizer`, `EchoFilter`, `CommandHistory`, `LineBudget`) |
+| Files | `CardSession.cs`, `TelnetClient.cs`, `ConnectionMonitor.cs`, `TerminalText.cs` (`LineNormalizer`, `EchoFilter`, `CommandHistory`, `LineBudget`), `TerminalSearch.cs` (`TerminalSearch`, `TerminalSearchLogic` — Ctrl+F in card and serial output, frames drawn after RichEdit paint, G61.5) |
 | Key members | `CardSession.ConnectAsync`, `Disconnect`, `MonitorTick`, `TryRecoverAsync`, `SendCommandAsync`, `ExecuteAsync`, `SendInputLineAsync`, `SendRawAsync`, `State`, `StateChanged`, `BeginTransfer` / `TransferActive`, `AddCleanup` / `RemoveCleanup`, `InteractiveInputActive`, `BootInputLocked`; `TelnetClient.ConnectAsync`, `ReadLoopAsync`, `KeepAliveOptions`; `CardState` enum |
 | Notes | One socket per card. Telnet options are all refused. Reconnect timings are `internal static` so tests can shorten them. See [execution-flow.md](execution-flow.md#connection-and-reconnect). |
 | Tests | `ConnectionTests` (uses a real `TcpListener` fake server) |
