@@ -225,10 +225,9 @@ namespace VisionTests
             {
                 string folder;
                 CardSession s = Session(server.Port, out folder);
-                BackgroundBootConsole c = await BackgroundBootConsole.OpenAsync(s);
+                BackgroundBootConsole c = await BackgroundBootConsole.AcquireAsync(s);   // pencere bağlantıyı tutuyor
                 try
                 {
-                    c.Share();
                     Task<BootRunResult> first = c.UseAsync(x => BootChangeRunner.ReadAsync(x, "bspBootChange", CancellationToken.None));
                     Check.True(BackgroundBootConsole.IsBusy(s), "okuma sürerken meşgul");
                     string msg = null;
@@ -242,7 +241,33 @@ namespace VisionTests
                     Check.True(r2.Ok, "pencerenin bağlantısı paylaşılır");
                     Check.Equal(1, server.Connections, "üçüncü bağlantı açılmadı");
                 }
-                finally { await c.CloseAsync(); s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
+                finally { c.Release(); s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
+            }
+        }
+
+        [Test]
+        public async Task ArkaBaglanti_SonKullananBirakincaKapanir()
+        {
+            using (var server = new BootServer())
+            {
+                string folder;
+                CardSession s = Session(server.Port, out folder);
+                try
+                {
+                    BackgroundBootConsole a = await BackgroundBootConsole.AcquireAsync(s);   // boot penceresi
+                    BackgroundBootConsole b = await BackgroundBootConsole.AcquireAsync(s);   // kayıtlar penceresi
+                    Check.True(a == b, "aynı bağlantı");
+                    b.Release();
+                    await Task.Delay(300);
+                    Check.True(a.Connected, "biri hâlâ kullanıyor: açık");
+                    a.Release();
+                    await WaitFor(() => { lock (server.Lines) return server.Lines.Contains("logout"); }, 3000, "son bırakınca logout");
+                    BackgroundBootConsole c = await BackgroundBootConsole.AcquireAsync(s);
+                    Check.True(c != a && c.Connected, "yeniden alınınca yeni bağlantı");
+                    c.Release();
+                    Check.Equal(2, server.Connections, "toplam iki bağlantı");
+                }
+                finally { s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
             }
         }
     }

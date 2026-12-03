@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Xml.Serialization;
 
@@ -475,24 +476,117 @@ namespace Vision
             return null;
         }
 
-        public static AppConfig Load(string path)
+        /// <summary>Günlük yedeklerin sayısı (config.xml.yedek-yyyy-MM-dd); fazlası silinir (G62.3).</summary>
+        public const int DailyBackupCount = 5;
+        public const string PreviousSuffix = ".onceki";
+        public const string DailyPrefix = ".yedek-";
+
+        /// <summary>
+        /// Günün ilk açılışında config.xml'in yedeği alınır (config.xml.yedek-2026-12-03); en yeni 5 yedek saklanır.
+        /// Ayarlar bir gün kaybolursa önceki günlerden geri getirilebilir (G62.3).
+        /// </summary>
+        public static void BackupDaily(string path, DateTime today)
         {
-            AppConfig cfg = null;
             try
             {
-                if (File.Exists(path))
+                if (!File.Exists(path) || new FileInfo(path).Length == 0) return;
+                string target = path + DailyPrefix + today.ToString("yyyy-MM-dd");
+                if (!File.Exists(target)) File.Copy(path, target);
+                List<string> daily = DailyBackups(path);
+                for (int i = DailyBackupCount; i < daily.Count; i++) { try { File.Delete(daily[i]); } catch { } }
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("yapılandırma günlük yedeği", ex); }
+        }
+
+        /// <summary>Günlük yedekler, en yeniden eskiye.</summary>
+        public static List<string> DailyBackups(string path)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(path), name = Path.GetFileName(path) + DailyPrefix;
+                if (!Directory.Exists(dir)) return new List<string>();
+                return Directory.GetFiles(dir, name + "*").OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).ToList();
+            }
+            catch { return new List<string>(); }
+        }
+
+        /// <summary>Kurtarmada denenecek dosyalar: önce bir önceki kayıt (.onceki), sonra günlük yedekler (yeniden eskiye).</summary>
+        public static List<string> RecoveryCandidates(string path)
+        {
+            var list = new List<string> { path + PreviousSuffix };
+            list.AddRange(DailyBackups(path));
+            return list;
+        }
+
+        public static AppConfig Load(string path)
+        {
+            string from;
+            bool failed;
+            return LoadSafe(path, out from, out failed);
+        }
+
+        /// <summary>
+        /// config.xml'i okur (G62.3). Dosya başka bir süreç tarafından o an yazılıyorsa kısa aralıklarla yeniden dener.
+        /// Dosya yoksa ya da okunamıyorsa (bozuk dosya .bozuk olarak saklanır) boş ayarla devam etmeden önce yedekler
+        /// denenir: bir önceki kayıt (.onceki) ve günlük yedekler; okunan ilk yedek kullanılır (recoveredFrom).
+        /// failed: config.xml okunamadı (yoksa false). Hiçbiri yoksa boş yapılandırma döner.
+        /// </summary>
+        public static AppConfig LoadSafe(string path, out string recoveredFrom, out bool failed)
+        {
+            recoveredFrom = null;
+            failed = false;
+            bool exists;
+            AppConfig cfg = TryRead(path, true, out exists);
+            if (cfg == null && exists) failed = true;
+            if (cfg == null)
+            {
+                foreach (string b in RecoveryCandidates(path))
                 {
-                    using (var fs = File.OpenRead(path))
-                        cfg = (AppConfig)new XmlSerializer(typeof(AppConfig)).Deserialize(fs);
+                    bool e2;
+                    AppConfig c = TryRead(b, false, out e2);
+                    if (c == null) continue;
+                    // Yeni kurulum (hiç dosya ve kart yok) yedekten geri gelmesin diye yalnız gerçekten içeriği olan yedek alınır
+                    if (!exists && (c.Groups == null || c.Groups.Count == 0)) continue;
+                    cfg = c;
+                    recoveredFrom = b;
+                    ErrorText.LogDetail("yapılandırma: " + path + (exists ? " okunamadı" : " bulunamadı") + "; yedekten geri yüklendi: " + b, null);
+                    break;
                 }
             }
-            catch
-            {
-                // Bozuk dosya: yedekle, boş yapılandırmayla devam et
-                try { File.Copy(path, path + ".bozuk", true); } catch { }
-            }
+            return Prepare(cfg ?? new AppConfig());
+        }
 
-            if (cfg == null) cfg = new AppConfig();
+        private static AppConfig TryRead(string path, bool keepBroken, out bool exists)
+        {
+            exists = false;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                try
+                {
+                    // Başka bir Vision o an kaydediyorsa (sil + taşı) dosya kısa süre yok görünebilir
+                    if (!File.Exists(path))
+                    {
+                        if (attempt < 3 && File.Exists(path + ".tmp")) { System.Threading.Thread.Sleep(150); continue; }
+                        return null;
+                    }
+                    exists = true;
+                    using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                        return (AppConfig)new XmlSerializer(typeof(AppConfig)).Deserialize(fs);
+                }
+                catch (IOException) { System.Threading.Thread.Sleep(150); }   // dosya o an kilitli: yeniden dene
+                catch (Exception ex)
+                {
+                    // Bozuk dosya: saklanır (üzerine yazılmaz), yedekler denenir
+                    ErrorText.LogTechnical("yapılandırma okunamadı " + path, ex);
+                    if (keepBroken) { try { File.Copy(path, path + ".bozuk", true); } catch { } }
+                    return null;
+                }
+            }
+            return null;
+        }
+
+        private static AppConfig Prepare(AppConfig cfg)
+        {
             if (cfg.Settings == null) cfg.Settings = new AppSettings();
             if (cfg.Settings.Monitor == null) cfg.Settings.Monitor = new ConnectionMonitorOptions();
             if (cfg.Settings.Transfer == null) cfg.Settings.Transfer = new TransferSettings();
@@ -507,13 +601,18 @@ namespace Vision
             return cfg;
         }
 
+        /// <summary>Kaydeder: önce geçici dosyaya, sonra yerine; bir önceki kayıt config.xml.onceki olarak saklanır (G62.3).</summary>
         public static void Save(AppConfig cfg, string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string tmp = path + ".tmp";
             using (var fs = File.Create(tmp))
                 new XmlSerializer(typeof(AppConfig)).Serialize(fs, cfg);
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+            {
+                try { File.Copy(path, path + PreviousSuffix, true); } catch (Exception ex) { ErrorText.LogTechnical("yapılandırma önceki kopya", ex); }
+                File.Delete(path);
+            }
             File.Move(tmp, path);
         }
     }

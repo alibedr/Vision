@@ -280,7 +280,9 @@ namespace Vision
                         if (prompting) { try { await console.SendQuitAsync().ConfigureAwait(false); } catch { } }
                         break;
                     }
-                    await Task.Delay(timing != null ? 10 : 25).ConfigureAwait(false);
+                    // Arka bağlantıda veri gelir gelmez devam edilir (yoklama gecikmesi yok); ana oturumda yoklanır
+                    if (timing != null) await timing.WaitForDataAsync(p.AwaitingInput && p.PromptSerial != answered ? Math.Max(1, settleMs) : 50).ConfigureAwait(false);
+                    else await Task.Delay(25).ConfigureAwait(false);
                 }
             }
             finally

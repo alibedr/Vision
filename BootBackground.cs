@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Vision
@@ -8,6 +9,8 @@ namespace Vision
     public interface IBootConsoleTiming
     {
         int SettleMs { get; }
+        /// <summary>Yeni veri gelene kadar (en fazla ms) bekler; veri gelir gelmez döner (yoklama gecikmesi olmasın).</summary>
+        Task WaitForDataAsync(int ms);
     }
 
     /// <summary>
@@ -19,18 +22,20 @@ namespace Vision
     /// </summary>
     public sealed class BackgroundBootConsole : IBootConsole, IBootConsoleTiming, IDisposable
     {
-        /// <summary>Bağlanınca kartın karşılama metninin bitmesi için beklenen sessizlik.</summary>
-        public const int BannerSettleMs = 250;
+        /// <summary>Bağlanınca kartın karşılama metninin bitmesi için beklenen sessizlik (kabuk istemi "->" görülürse beklenmez).</summary>
+        public const int BannerSettleMs = 150;
         public const int BannerMaxMs = 3000;
         /// <summary>İstem görülünce cevap vermeden önce beklenen süre (temiz bağlantı: değer istemle aynı parçada gelir).</summary>
-        public const int FastSettleMs = 40;
+        public const int FastSettleMs = 10;
 
         private readonly CardSession _session;
         private readonly TelnetClient _client = new TelnetClient();
         private readonly List<TerminalTap.Chunk> _chunks = new List<TerminalTap.Chunk>();
         private readonly object _lock = new object();
         private DateTime _lastDataUtc;
+        private string _lastText = "";
         private bool _disposed;
+        private readonly SemaphoreSlim _signal = new SemaphoreSlim(0, 1);
 
         private BackgroundBootConsole(CardSession session)
         {
@@ -48,9 +53,17 @@ namespace Vision
             lock (_lock)
             {
                 _lastDataUtc = DateTime.UtcNow;
+                _lastText = (_lastText + text);
+                if (_lastText.Length > 64) _lastText = _lastText.Substring(_lastText.Length - 64);
                 _chunks.Add(new TerminalTap.Chunk { Text = text, Utc = _lastDataUtc });
                 if (_chunks.Count > 5000) _chunks.RemoveRange(0, _chunks.Count - 5000);
             }
+            try { if (_signal.CurrentCount == 0) _signal.Release(); } catch { }
+        }
+
+        public async Task WaitForDataAsync(int ms)
+        {
+            try { await _signal.WaitAsync(ms).ConfigureAwait(false); } catch { }
         }
 
         /// <summary>
@@ -77,10 +90,12 @@ namespace Vision
             DateTime start = DateTime.UtcNow;
             while ((DateTime.UtcNow - start).TotalMilliseconds < BannerMaxMs)
             {
-                await Task.Delay(50).ConfigureAwait(false);
+                await c.WaitForDataAsync(50).ConfigureAwait(false);
                 DateTime last;
                 bool any;
-                lock (c._lock) { last = c._lastDataUtc; any = c._chunks.Count > 0 || last != DateTime.MinValue; }
+                string tail;
+                lock (c._lock) { last = c._lastDataUtc; any = c._chunks.Count > 0 || last != DateTime.MinValue; tail = c._lastText; }
+                if (any && tail.TrimEnd().EndsWith("->") && tail.EndsWith(" ")) break;   // kabuk istemi geldi: hazır
                 if (any && (DateTime.UtcNow - last).TotalMilliseconds >= BannerSettleMs) break;
                 if (!c._client.IsConnected) break;
             }
@@ -148,7 +163,6 @@ namespace Vision
         {
             if (_disposed) return;
             _disposed = true;
-            Unshare();
             _client.DataReceived -= OnData;
             try { _client.Disconnect(); } catch { }
             _client.Dispose();
@@ -156,21 +170,72 @@ namespace Vision
 
         // ---------- Paylaşım ve meşguliyet ----------
 
-        // Boot ayarları penceresinin açık tuttuğu bağlantılar: boot ayarı kayıtları aynı karta üçüncü bağlantı açmaz
-        private static readonly Dictionary<CardSession, BackgroundBootConsole> Shared = new Dictionary<CardSession, BackgroundBootConsole>();
+        // Kart başına tek arka bağlantı: Boot ayarları penceresi ve boot ayarı kayıtları aynı bağlantıyı kullanır; son
+        // kullanan bırakınca kapatılır (kartta üçüncü oturum açılmaz, açık pencere varken yeniden bağlanılmaz).
+        private sealed class Entry { public Task<BackgroundBootConsole> Opening; public int Refs; }
+        private static readonly Dictionary<CardSession, Entry> Pool = new Dictionary<CardSession, Entry>();
+
+        /// <summary>Kartın arka bağlantısını alır (açık değilse açar); işi bitince <see cref="Release"/> çağrılmalı.</summary>
+        public static async Task<BackgroundBootConsole> AcquireAsync(CardSession session)
+        {
+            Task<BackgroundBootConsole> t = null;
+            BackgroundBootConsole stale = null;
+            lock (Pool)
+            {
+                Entry e;
+                if (Pool.TryGetValue(session, out e))
+                {
+                    bool dead = e.Opening.IsCompleted && (e.Opening.Status != TaskStatus.RanToCompletion || !e.Opening.Result.Connected);
+                    if (dead)
+                    {
+                        Pool.Remove(session);
+                        if (e.Opening.Status == TaskStatus.RanToCompletion) stale = e.Opening.Result;
+                    }
+                    else { e.Refs++; t = e.Opening; }
+                }
+                if (t == null)
+                {
+                    e = new Entry { Opening = OpenAsync(session), Refs = 1 };
+                    Pool[session] = e;
+                    t = e.Opening;
+                }
+            }
+            if (stale != null) stale.Dispose();
+            try { return await t.ConfigureAwait(false); }
+            catch
+            {
+                lock (Pool) { Entry e; if (Pool.TryGetValue(session, out e) && e.Opening == t) Pool.Remove(session); }
+                throw;
+            }
+        }
+
+        /// <summary>Bağlantıyı bırakır; son kullanan bırakınca (sürmekte olan iş bitince) logout ile kapatılır.</summary>
+        public void Release()
+        {
+            bool close;
+            lock (Pool)
+            {
+                Entry e;
+                bool mine = Pool.TryGetValue(_session, out e) && e.Opening.Status == TaskStatus.RanToCompletion && e.Opening.Result == this;
+                if (mine) { e.Refs--; close = e.Refs <= 0; if (close) Pool.Remove(_session); }
+                else close = true;
+            }
+            if (close) { var t = CloseWhenIdleAsync(); }
+        }
+
+        private async Task CloseWhenIdleAsync()
+        {
+            for (int i = 0; i < 100 && Busy; i++) await Task.Delay(50).ConfigureAwait(false);
+            await CloseAsync().ConfigureAwait(false);
+        }
 
         /// <summary>Bu bağlantıda şu an bir boot komutu çalışıyor (okuma / yazma).</summary>
         public bool Busy { get; private set; }
 
-        /// <summary>Pencere bağlantıyı açık tutarken kaydeder (kayıtlar penceresi de onu kullanır).</summary>
-        public void Share() { lock (Shared) Shared[_session] = this; }
-
-        public void Unshare() { lock (Shared) { BackgroundBootConsole c; if (Shared.TryGetValue(_session, out c) && c == this) Shared.Remove(_session); } }
-
         /// <summary>Kartta arka bağlantıdan bir boot komutu çalışıyor mu (pencere ya da kayıtlar)?</summary>
         public static bool IsBusy(CardSession session)
         {
-            lock (Shared) lock (Running) return Running.Contains(session);
+            lock (Running) return Running.Contains(session);
         }
 
         private static readonly HashSet<CardSession> Running = new HashSet<CardSession>();
@@ -188,18 +253,12 @@ namespace Vision
             finally { Busy = false; lock (Running) Running.Remove(_session); }
         }
 
-        /// <summary>
-        /// Boot ayarı kayıtları için: kartın boot ayarları penceresi açıksa onun bağlantısı kullanılır; değilse arka
-        /// bağlantı açılır, iş yapılır, bağlantı kapatılır.
-        /// </summary>
+        /// <summary>Kartın arka bağlantısında tek bir iş yapar (bağlantı başkası kullanmıyorsa sonra kapatılır).</summary>
         public static async Task<T> RunAsync<T>(CardSession session, Func<IBootConsole, Task<T>> work)
         {
-            BackgroundBootConsole shared;
-            lock (Shared) Shared.TryGetValue(session, out shared);
-            if (shared != null && shared.Connected) return await shared.UseAsync(work).ConfigureAwait(false);
-            BackgroundBootConsole c = await OpenAsync(session).ConfigureAwait(false);
+            BackgroundBootConsole c = await AcquireAsync(session).ConfigureAwait(false);
             try { return await c.UseAsync(work).ConfigureAwait(false); }
-            finally { await c.CloseAsync().ConfigureAwait(false); }
+            finally { c.Release(); }
         }
     }
 }

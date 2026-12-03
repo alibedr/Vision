@@ -243,14 +243,13 @@ namespace Vision
         private async Task<bool> EnsureConsoleAsync()
         {
             if (_console != null && _console.Connected) return true;
-            if (_console != null) { _console.Dispose(); _console = null; }
+            if (_console != null) { _console.Release(); _console = null; }
             SetStage(Stage.Connecting, "Karta boot ayarları için arka bağlantı açılıyor…", Theme.Accent);
             try
             {
-                BackgroundBootConsole c = await BackgroundBootConsole.OpenAsync(_session);
-                if (_detached) { await c.CloseAsync(); return false; }
+                BackgroundBootConsole c = await BackgroundBootConsole.AcquireAsync(_session);   // kayıtlar penceresiyle ortak
+                if (_detached) { c.Release(); return false; }
                 _console = c;
-                _console.Share();
                 return true;
             }
             catch (Exception ex)
@@ -526,16 +525,9 @@ namespace Vision
             try { if (_cts != null) _cts.Cancel(); } catch { }
             BackgroundBootConsole c = _console;
             _console = null;
-            if (c != null) { var t = CloseLaterAsync(c); }
+            if (c != null) c.Release();   // son kullanansa sürmekte olan iş bitince logout ile kapanır
             BootChangePanel p;
             if (Active.TryGetValue(_session, out p) && p == this) Active.Remove(_session);
-        }
-
-        private static async Task CloseLaterAsync(BackgroundBootConsole c)
-        {
-            // Sürmekte olan komut iptal edilince (en fazla birkaç sn) logout gönderilir
-            for (int i = 0; i < 60 && c.Busy; i++) await Task.Delay(50);
-            await c.CloseAsync();
         }
 
         protected override void Dispose(bool disposing)

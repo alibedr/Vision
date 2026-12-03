@@ -184,7 +184,13 @@ namespace Vision
                 e.Cancel = true;
                 SetMessage("İşlem sürüyor; bitmesini bekleyin ya da Durdur'a basın.", Theme.Warning);
             };
-            FormClosed += (s, e) => { _timer.Stop(); BootRecordsDialog d; if (Open.TryGetValue(_card, out d) && d == this) Open.Remove(_card); };
+            FormClosed += (s, e) =>
+            {
+                _timer.Stop();
+                if (_bg != null) { _bg.Release(); _bg = null; }   // son kullanansa logout ile kapanır
+                BootRecordsDialog d;
+                if (Open.TryGetValue(_card, out d) && d == this) Open.Remove(_card);
+            };
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape && _cts == null) Close(); };
 
             FillRecords(null);
@@ -253,6 +259,18 @@ namespace Vision
         }
 
         private CardSession Session { get { return SessionOf != null ? SessionOf(_card) : null; } }
+
+        // Pencere açık kaldıkça karta açılan arka bağlantı (Boot ayarları penceresiyle ortak; her okumada yeniden açılmaz, G62)
+        private BackgroundBootConsole _bg;
+
+        private async Task<BackgroundBootConsole> Background()
+        {
+            CardSession s = Session;
+            if (_bg != null && _bg.Connected && _bg.Session == s) return _bg;
+            if (_bg != null) { _bg.Release(); _bg = null; }
+            _bg = await BackgroundBootConsole.AcquireAsync(s);
+            return _bg;
+        }
         private string Command { get { return (string)_command.SelectedItem ?? BootRecordLogic.Commands[0]; } }
         private bool Busy { get { return _cts != null; } }
 
@@ -375,7 +393,7 @@ namespace Vision
             try
             {
                 CancellationToken tk = _cts.Token;
-                BootRunResult r = await BackgroundBootConsole.RunAsync(Session, c => BootChangeRunner.ReadAsync(c, Command, tk));   // arka bağlantı (G62)
+                BootRunResult r = await (await Background()).UseAsync(c => BootChangeRunner.ReadAsync(c, Command, tk));   // arka bağlantı (G62)
                 if (r.Ok)
                 {
                     _current = r.Fields;
@@ -534,7 +552,7 @@ namespace Vision
             try
             {
                 CancellationToken tk = _cts.Token;
-                res = await BackgroundBootConsole.RunAsync(Session, c => BootChangeRunner.ApplyAsync(c, rec, Command, other, tk));   // arka bağlantı (G62)
+                res = await (await Background()).UseAsync(c => BootChangeRunner.ApplyAsync(c, rec, Command, other, tk));   // arka bağlantı (G62)
             }
             catch (Exception ex)
             {

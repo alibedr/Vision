@@ -91,7 +91,16 @@ namespace Vision
             bool fallback;
             _configPath = ConfigStore.ResolvePath(out fallback);
             ConfigStore.MigrateIfMissing(_configPath);   // exe yanındaki eski Konfig\config.xml ilk açılışta %APPDATA%'ya kopyalanır
-            _config = ConfigStore.Load(_configPath);
+            string recoveredFrom;
+            bool readFailed;
+            _config = ConfigStore.LoadSafe(_configPath, out recoveredFrom, out readFailed);
+            if (recoveredFrom != null)
+            {
+                // config.xml okunamadı / yoktu: yedekten geri gelindi, hemen kaydedilir (G62.3)
+                _configNote = "Ayarlar okunamadı; yedekten geri yüklendi (" + System.IO.Path.GetFileName(recoveredFrom) + ")";
+                try { ConfigStore.Save(_config, _configPath); } catch (Exception ex) { ErrorText.LogTechnical("yedekten geri yükleme kaydı", ex); }
+            }
+            else if (readFailed) _configNote = "Ayarlar okunamadı (config.xml.bozuk olarak saklandı) ve yedek bulunamadı";
             if (fallback) _configNote = "Ayarlar kaydedilemiyor (%APPDATA%\\" + AppInfo.DataFolder + " klasörüne yazılamadı)";
             // FTP bilgisi artık her karttan otomatik alınır: eski sürümlerde elle girilmiş parola dosyada tutulmaz
             if (_config.Settings.Transfer != null) _config.Settings.Transfer.ClearLegacyCredentials();
@@ -1182,6 +1191,8 @@ namespace Vision
                 t.Tick += (s, a) => { t.Stop(); t.Dispose(); if (!IsDisposed && WindowState != FormWindowState.Minimized) StartTour(); };
                 t.Start();
             }
+            // Yeni sürüm (G62.4): pencere açıldıktan sonra arka planda bakılır; varsa önde bir pencere sorar
+            AppUpdater.CheckAfterShown(this, _config.Settings.UpdateFolder ?? AppUpdater.DefaultFolder);
         }
 
         /// <summary>Denetimlerin ekrandaki birleşik alanı (görünmeyenler atlanır); hiçbiri görünmüyorsa null.</summary>
