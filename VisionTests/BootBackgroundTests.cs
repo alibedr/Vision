@@ -43,6 +43,8 @@ namespace VisionTests
             /// <summary>Boot dışı komutun cevabı (istem dahil); null: yalnız istem, <see cref="Hang"/>: hiç cevap yok.</summary>
             public Func<string, string> Exec;
             public const string Hang = "<takıl>";
+            /// <summary>Cevabın içinde: burada 300 ms beklenir.</summary>
+            public const string Pause = "<bekle>";
             private volatile bool _stop;
 
             public BootServer()
@@ -110,7 +112,8 @@ namespace VisionTests
                             {
                                 string reply = Exec != null ? Exec(t) : null;
                                 if (reply == Hang) continue;
-                                send(reply ?? "\r\n-> ");
+                                string[] parts = (reply ?? "\r\n-> ").Split(new[] { Pause }, StringSplitOptions.None);
+                                for (int i = 0; i < parts.Length; i++) { if (i > 0) Thread.Sleep(300); send(parts[i]); }
                             }
                             continue;
                         }
@@ -330,6 +333,26 @@ namespace VisionTests
                     Check.NotNull(r2, "sonraki cihaz denetlenebildi");
                     Check.Equal(0, r2.ReturnCode ?? 99, "dönüş değeri");
                     Check.Equal(2, server.Connections, "ikinci bağlantı");
+                }
+                finally { c.Release(); s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
+            }
+        }
+
+        [Test]
+        public async Task ArkaBaglanti_ArayaGirenIstemCevabinSonuSayilmaz()
+        {
+            using (var server = new BootServer())
+            {
+                // Gerçek kartta görülen: komuttan önce geç gelen boş bir istem, ardından asıl cevap (hata ve dönüş değeri)
+                server.Exec = t => "\r\n-> " + BootServer.Pause + Ll(t, -1, "ll: Can't open \"/bozuk\".\r\n");
+                string folder;
+                CardSession s = Session(server.Port, out folder);
+                BackgroundBootConsole c = await BackgroundBootConsole.AcquireAsync(s);
+                try
+                {
+                    ShellResponse r = await c.UseAsync(x => c.ExecAsync("ll \"/bozuk\"", 3000));
+                    Check.NotNull(r, "cevap geldi");
+                    Check.Equal(-1, r.ReturnCode ?? 99, "dönüş değeri istemden sonra gelse de okunur");
                 }
                 finally { c.Release(); s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
             }

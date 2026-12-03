@@ -180,16 +180,22 @@ namespace Vision
             Take();
             await SendCommandAsync(command).ConfigureAwait(false);
             var sb = new System.Text.StringBuilder();
-            DateTime end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            DateTime start = DateTime.UtcNow, last = start, end = start.AddMilliseconds(timeoutMs);
+            DateTime? valueSeenAt = null;
             while (DateTime.UtcNow < end && Connected)
             {
                 await WaitForDataAsync(50).ConfigureAwait(false);
                 List<TerminalTap.Chunk> l = Take();
-                if (l != null) foreach (TerminalTap.Chunk ch in l) sb.Append(ch.Text);
+                DateTime now = DateTime.UtcNow;
+                if (l != null && l.Count > 0) { foreach (TerminalTap.Chunk ch in l) sb.Append(ch.Text); last = now; }
                 string text = sb.ToString();
-                int nl = text.IndexOf('\n');
-                // Komutun ekosundan sonra çıktı gelmiş ve kabuk yeniden istem basmışsa bitti
-                if (nl >= 0 && text.Substring(nl).TrimEnd(' ').EndsWith("->")) return ShellResponse.Parse(command, text);
+                // Ana oturumdaki gibi (CardSession.ExecuteAsync): bitiş "value = …" satırı ya da kabuk hatasıdır. Yalnız
+                // istem yetmez; bağlantı açılışından geç gelen bir "-> " cevabın sonu sanılıp dönüş değeri okunamıyordu.
+                if (valueSeenAt == null && (ShellResponse.HasReturnValue(text) || ShellResponse.HasShellError(text))) valueSeenAt = now;
+                if (valueSeenAt == null && ShellResponse.EndsAtPrompt(text) && (now - last).TotalMilliseconds >= 500) valueSeenAt = now;
+                if (valueSeenAt != null && (ShellResponse.EndsAtPrompt(text) || (now - last).TotalMilliseconds >= 150 ||
+                                            (now - valueSeenAt.Value).TotalMilliseconds >= 600))
+                    return ShellResponse.Parse(command, text);
             }
             _broken = true;
             Dispose();   // kabuk komutta takılı kaldı: bu bağlantı bir daha kullanılmaz
