@@ -552,6 +552,7 @@ namespace Vision
         internal Control TourList { get { return _list; } }
         internal Control TourLogs { get { return _status; } }
         internal Control[] TourRecords { get { return new Control[] { _records, _saveRecord }; } }
+        internal Control TourClose { get { return _close; } }
 
         // =====================================================================
 
