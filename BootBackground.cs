@@ -45,7 +45,7 @@ namespace Vision
 
         public CardSession Session { get { return _session; } }
         public int SettleMs { get { return FastSettleMs; } }
-        public bool Connected { get { return !_disposed && _client.IsConnected; } }
+        public bool Connected { get { return !_disposed && !_broken && _client.IsConnected; } }
 
         private void OnData(string text)
         {
@@ -167,6 +167,36 @@ namespace Vision
             try { _client.Disconnect(); } catch { }
             _client.Dispose();
         }
+
+        // ---------- Tek komut (Dosya Gezgini'nde cihaz denetimi, G62.5) ----------
+
+        /// <summary>
+        /// Bu bağlantıda bir kabuk komutu çalıştırır ve kabuk istemi ("-> ") gelene kadar çıktıyı toplar. Zaman aşımında
+        /// null döner ve bağlantı bozuk sayılır (kart komutu hâlâ çalıştırıyor olabilir; bir sonraki alan yeni bağlantı açar).
+        /// <see cref="UseAsync"/> içinden çağrılmalıdır.
+        /// </summary>
+        public async Task<ShellResponse> ExecAsync(string command, int timeoutMs)
+        {
+            Take();
+            await SendCommandAsync(command).ConfigureAwait(false);
+            var sb = new System.Text.StringBuilder();
+            DateTime end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            while (DateTime.UtcNow < end && Connected)
+            {
+                await WaitForDataAsync(50).ConfigureAwait(false);
+                List<TerminalTap.Chunk> l = Take();
+                if (l != null) foreach (TerminalTap.Chunk ch in l) sb.Append(ch.Text);
+                string text = sb.ToString();
+                int nl = text.IndexOf('\n');
+                // Komutun ekosundan sonra çıktı gelmiş ve kabuk yeniden istem basmışsa bitti
+                if (nl >= 0 && text.Substring(nl).TrimEnd(' ').EndsWith("->")) return ShellResponse.Parse(command, text);
+            }
+            _broken = true;
+            Dispose();   // kabuk komutta takılı kaldı: bu bağlantı bir daha kullanılmaz
+            return null;
+        }
+
+        private bool _broken;
 
         // ---------- Paylaşım ve meşguliyet ----------
 

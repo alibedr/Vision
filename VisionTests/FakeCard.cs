@@ -28,6 +28,8 @@ namespace VisionTests
             FtpFiles = sharedFtp ?? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         }
         public readonly List<string> Commands = new List<string>();
+        /// <summary>"devs" komutunun döndürdüğü cihazlar.</summary>
+        public readonly List<string> Devices = new List<string>();
         /// <summary>Hedefi bu metinle biten copy -1 döndürür (kartta kopyalanamayan dosya).</summary>
         public readonly List<string> FailCopyOf = new List<string>();
         /// <summary>Hedefi bu metinle biten copy dosyayı bir bayt eksik yazar (boyut doğrulaması testi).</summary>
@@ -124,6 +126,12 @@ namespace VisionTests
             List<string> s = Strings(c);
             Match m;
 
+            if (c == "devs")
+            {
+                var sb = new System.Text.StringBuilder("drv refs name\n");
+                for (int i = 0; i < Devices.Count; i++) sb.Append("  " + (i + 1) + " [ 1] " + Devices[i] + "\n");
+                return Reply(cmd, 0, sb.ToString());
+            }
             if (c.StartsWith("open "))
             {
                 string path = s[0];

@@ -601,7 +601,7 @@ namespace Vision
 
         public Task<bool> LoadDevicesAsync()
         {
-            if (!Busy) { _notEnterable.Clear(); ClearSpace(); }   // kart yeniden seçildi / bağlandı: işaretler ve boyutlar sıfırlanır
+            if (!Busy) { _notEnterable.Clear(); ClearSpace(); ResetDeviceProbe(); }   // kart yeniden seçildi / bağlandı: işaretler, boyutlar ve cihaz denetimi sıfırlanır
             return NavigateAsync(FsLocation.Root, true, null);
         }
 
@@ -629,7 +629,7 @@ namespace Vision
 
         public Task<bool> RefreshAsync()
         {
-            if (Current.IsRoot && !Busy) { _notEnterable.Clear(); ClearSpace(); }   // Cihazlar'da Yenile: işaretler ve boyutlar yeniden
+            if (Current.IsRoot && !Busy) { _notEnterable.Clear(); ClearSpace(); ResetDeviceProbe(); }   // Cihazlar'da Yenile: işaretler, boyutlar ve cihaz denetimi yeniden
             return NavigateAsync(Current, false, null);
         }
 
@@ -689,7 +689,8 @@ namespace Vision
                 // Cihazlar önceden denetlenmez: hepsi gösterilir, girilip girilemeyeceği içine girilirken anlaşılır (G27).
                 List<string> devices = DevsParser.Parse(resp.OutputLines);
                 LastResponse = resp;
-                _lastListing = devices.Select(d => DeviceEntry(d)).ToList();
+                // Arka plandaki denetimde erişilemediği anlaşılan cihazlar gösterilmez (G62.5; F5 yeniden denetler)
+                _lastListing = devices.Where(d => !_hiddenDevices.Contains(d)).Select(d => DeviceEntry(d)).ToList();
                 if (devices.Count == 0)
                     return new OpResult { Ok = true, Message = "Kart \"devs\" komutuna cihaz döndürmedi." };
                 return new OpResult { Ok = true };
@@ -853,6 +854,56 @@ namespace Vision
                 catch (Exception ex) { ErrorText.LogTechnical("dosFsShow " + dev, ex); }
             }
             if (devices.Count > 0) Raise();
+        }
+
+        // ---------- Cihazları arka planda denetleme (G62.5) ----------
+
+        private readonly HashSet<string> _hiddenDevices = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _probedDevices = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Denetim sıfırlandıkça artar (süren eski denetim sonuçlarını bırakır).</summary>
+        public int ProbeGeneration { get; private set; }
+
+        /// <summary>Erişilemediği için listeden kaldırılan cihazlar.</summary>
+        public List<string> HiddenDevices { get { return _hiddenDevices.OrderBy(d => d, StringComparer.Ordinal).ToList(); } }
+
+        /// <summary>Cihazlar listesinde henüz denetlenmemiş cihazlar (cihazlar listesinde değilse boş).</summary>
+        public List<string> DevicesToProbe()
+        {
+            if (!_loaded || !Current.IsRoot) return new List<string>();
+            return Entries.Where(e => e.Kind == FsKind.Device && !_probedDevices.Contains(e.FullPath)).Select(e => e.FullPath).ToList();
+        }
+
+        /// <summary>Yenile / kart yeniden yüklendi: gizlenen cihazlar yeniden gösterilir ve yeniden denetlenir.</summary>
+        public void ResetDeviceProbe()
+        {
+            _hiddenDevices.Clear();
+            _probedDevices.Clear();
+            ProbeGeneration++;
+        }
+
+        /// <summary>
+        /// Arka plan denetiminin sonucu: erişilemeyen cihaz listeden kaldırılır (cihazlar listesindeyse hemen) ve bu kart
+        /// için hatırlanır. Erişilebilen ya da sonucu belirsiz olan cihaz listede kalır.
+        /// </summary>
+        public void ReportDeviceProbe(int generation, string device, bool accessible)
+        {
+            if (generation != ProbeGeneration || string.IsNullOrEmpty(device)) return;
+            _probedDevices.Add(device);
+            if (accessible || !_hiddenDevices.Add(device)) return;
+            if (_loaded && Current.IsRoot && Entries.Any(e => e.FullPath == device))
+            {
+                Entries = Entries.Where(e => e.FullPath != device).ToList();
+                Raise();
+            }
+        }
+
+        /// <summary>Adından dosya sistemi olmadığı belli cihazlar (denetlenmeden gizlenir): /null, /tyCo/…, /pty…, /vio, /tgtsvr.</summary>
+        public static bool IsKnownNonFileSystem(string device)
+        {
+            if (string.IsNullOrEmpty(device)) return false;
+            string d = device.ToLowerInvariant();
+            return d == "/null" || d.StartsWith("/tyco") || d.StartsWith("/pty") || d.StartsWith("/vio") || d.StartsWith("/tgtsvr");
         }
 
         private FsEntry DeviceEntry(string device)

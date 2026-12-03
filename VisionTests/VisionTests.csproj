@@ -52,6 +52,7 @@
     <Compile Include="UpdateTests.cs" />
     <Compile Include="BootBackgroundTests.cs" />
     <Compile Include="ConfigBackupTests.cs" />
+    <Compile Include="DeviceProbeTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

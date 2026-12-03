@@ -176,5 +176,66 @@ namespace Vision
             int x = host.ClientSize.Width - _findBar.Width - SystemInformation.VerticalScrollBarWidth - 10;
             _findBar.Location = new Point(Math.Max(4, x), 34);   // sütun başlıklarının altında
         }
+
+        // ---------- Cihazları arka planda denetleme (G62.5) ----------
+
+        private readonly HashSet<FileBrowser> _probing = new HashSet<FileBrowser>();
+        /// <summary>Bir cihaz için en fazla bekleme; aşılırsa denetim durur, kalanlar listede kalır.</summary>
+        private const int ProbeTimeoutMs = 8000;
+
+        /// <summary>
+        /// Cihazlar listesi gelince: adından dosya sistemi olmadığı belli olanlar hemen, diğerleri karta açılan ikinci
+        /// (görünmeyen) bağlantıdan tek tek "ll" ile denenip erişilemeyenler listeden kaldırılır. Ana bağlantı ve kullanıcı
+        /// beklemez (Dosya Gezgini'nin komutları kartın kendi oturumundan gitmeye devam eder). Sonuç kart için hatırlanır;
+        /// Yenile (F5) yeniden denetler. İkinci bağlantı açılamazsa liste olduğu gibi kalır.
+        /// </summary>
+        private async void StartDeviceProbe(FileBrowser b)
+        {
+            if (b == null || _card == null || _probing.Contains(b)) return;
+            List<string> todo = b.DevicesToProbe();
+            if (todo.Count == 0) return;
+            int gen = b.ProbeGeneration;
+            foreach (string d in todo.Where(FileBrowser.IsKnownNonFileSystem).ToList())
+            {
+                b.ReportDeviceProbe(gen, d, false);
+                todo.Remove(d);
+            }
+            if (todo.Count == 0) return;
+            CardSession session = _sessionOf(_card);
+            if (session == null || session.State != CardState.Connected) return;
+            _probing.Add(b);
+            BackgroundBootConsole c = null;
+            try
+            {
+                c = await BackgroundBootConsole.AcquireAsync(session);
+                string list = b.ListCommand;
+                foreach (string dev in todo)
+                {
+                    if (IsDisposed || gen != b.ProbeGeneration) break;
+                    string cmd = list + " " + FsPath.Quote(dev);
+                    ShellResponse r = await c.UseAsync(x => ((BackgroundBootConsole)x).ExecAsync(cmd, ProbeTimeoutMs));
+                    if (r == null) { ErrorText.LogDetail("cihaz denetimi: " + session.Card.DisplayName + " " + cmd + " cevap vermedi; denetim durdu", null); break; }
+                    if (r.UndefinedSymbol != null && list == "ll")
+                    {
+                        list = "ls";
+                        cmd = list + " " + FsPath.Quote(dev);
+                        r = await c.UseAsync(x => ((BackgroundBootConsole)x).ExecAsync(cmd, ProbeTimeoutMs));
+                        if (r == null) break;
+                    }
+                    if (r.UndefinedSymbol != null) break;   // kartta listeleme komutu yok: süzülmez
+                    if (!IsDisposed) b.ReportDeviceProbe(gen, dev, !(r.ReturnCode.HasValue && r.ReturnCode.Value != 0));   // dönüş değeri okunamadıysa listede kalır
+                }
+            }
+            catch (Exception ex)
+            {
+                // İkinci bağlantı açılamadı ya da boot ayarları o an çalışıyor: liste olduğu gibi kalır
+                ErrorText.LogDetail("cihaz denetimi yapılamadı (" + session.Card.DisplayName + "): " + ex.Message, null);
+            }
+            finally
+            {
+                if (c != null) c.Release();
+                _probing.Remove(b);
+            }
+        }
     }
 }

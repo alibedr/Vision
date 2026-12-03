@@ -498,6 +498,7 @@ namespace Vision
             if (selectFirst && _list.Items.Count > 0) { _list.Items[0].Selected = true; _list.Items[0].Focused = true; }
             FitLastColumn();
             OnListFilled(b);
+            StartDeviceProbe(b);   // cihazlar listesindeyse erişilemeyenler arka planda ayıklanır (G62.5)
         }
 
         /// <summary>
