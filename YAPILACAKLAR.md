@@ -18,14 +18,18 @@ durur.
 
 - [ ] **Kart Dosya Gezgini'nde bazı .txt dosyaları çift tıklayınca açılmıyor**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Nasıl çalışıyor:* Çift tık → dosya kartta geçici bir adla (`_tkt_xxxxxxxx_<ad>`) FTP klasörüne kopyalanır → bilgisayara
-    indirilir → boyutu doğrulanır → salt okunur kopya Windows'un varsayılan uygulamasıyla açılır. Hangi adımda takıldığı
-    henüz bilinmiyor.
-  - *Muhtemel nedenler:* Dosya adı (uzun ad — geçici ad önüne 14 karakter ekliyor —, boşluk, Türkçe / özel karakter);
-    kartın `ll` çıktısında dosyanın boyutu ya da türü yanlış okunması (boyut doğrulaması başarısız olur ya da klasör
-    sanılır); 0 baytlık dosya; FTP bilgisi alınamayınca "Metin olarak aç" yoluna düşülmesi.
-  - *Gereken bilgi:* Açılmayan dosyanın adı, kartta bulunduğu klasör ve boyutu; çift tıklayınca ne olduğu (hiçbir şey mi,
-    şeritte bir hata mı — metni); `logs\hatalar.log`; mümkünse o klasörde kartta `ll` çıktısı.
+  - *Nasıl çalışıyor:* **Çift tık / Enter** dosyayı telnet üzerinden okur (`copy "dosya"`) ve Vision'ın metin penceresinde
+    gösterir. **Birlikte aç (Ctrl+Enter, sağ tık)** ise dosyayı kartta geçici adla (`_tkt_xxxxxxxx_<ad>`) FTP klasörüne
+    kopyalar → indirir → boyutunu doğrular → salt okunur kopyayı Windows uygulamasıyla açar. Kullanıcının hangisini
+    kastettiği ve hangi adımda takıldığı henüz bilinmiyor.
+  - *Muhtemel nedenler:* 1 MB'tan büyük dosyada "yine de görüntülensin mi?" sorusu; telnet okumasında zaman aşımı; ad
+    (Türkçe / özel karakter, boşluk, uzun ad) kartta farklı görünüp `copy`'nin başarısız olması; içerikte çok kontrol
+    karakteri (renk kodlu log, UTF-16 metin) → "İkili dosya" uyarısında İptal; FTP bilgisi alınamaması.
+  - *1.11'de eklenen:* Dosya açılamadığında `logs\hatalar.log`'a "DOSYA AÇILAMADI" kaydı yazılıyor (dosya yolu, boyut,
+    tür, adda ASCII dışı karakter, komut, dönüş değeri, zaman aşımı, kartın cevabının ilk satırları; ikili dosya
+    uyarısında vazgeçme ve FTP bilgisi alınamaması da). `FileBrowser.LogOpenFailure`.
+  - *Gereken bilgi:* Kullanıcı 1.11 ile aynı dosyayı yeniden açmayı denesin; `logs\hatalar.log`'u ve dosyayı nasıl açmaya
+    çalıştığını (çift tık mı, Birlikte aç mı) göndersin.
   - *Öncelik:* Hata — gruplanmayı beklemeden, bilgi gelince düzeltilir.
 
 ---

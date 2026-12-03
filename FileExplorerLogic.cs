@@ -1191,6 +1191,34 @@ namespace Vision
         /// Metin dosyasının içeriğini okur: tek argümanlı "copy" dosyayı kabuğun çıktısına basar.
         /// Dönüş: Ok ise Message = içerik.
         /// </summary>
+        /// <summary>
+        /// Dosya açılamadı (görüntüle / birlikte aç / bilgisayara al): neden bulunabilsin diye ayrıntı hatalar.log'a yazılır —
+        /// dosyanın adı, yolu, boyutu, türü, komut, dönüş değeri ve kartın cevabının ilk satırları (YAPILACAKLAR: açılmayan .txt).
+        /// </summary>
+        public static void LogOpenFailure(string step, FsEntry entry, string cmd, ShellResponse resp, string message)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("  dosya: ").Append(entry != null ? entry.FullPath : "?")
+              .Append("  ·  ad uzunluğu: ").Append(entry != null && entry.Name != null ? entry.Name.Length : 0)
+              .Append("  ·  ASCII dışı karakter: ").Append(entry != null && entry.Name != null && entry.Name.Any(c => c > 126) ? "var" : "yok")
+              .Append("  ·  boyut: ").Append(entry != null && entry.Size.HasValue ? entry.Size.Value + " bayt" : "bilinmiyor")
+              .Append("  ·  tür: ").Append(entry != null ? entry.Kind.ToString() : "?").AppendLine();
+            sb.Append("  komut: ").Append(cmd ?? "").AppendLine();
+            sb.Append("  sonuç: ").Append(message ?? "").AppendLine();
+            if (resp != null)
+            {
+                sb.Append("  dönüş: ").Append(resp.ReturnCode.HasValue ? resp.ReturnCode.Value + " (" + resp.ReturnHex + ")" : "yok")
+                  .Append(resp.TimedOut ? "  ·  ZAMAN AŞIMI" : "")
+                  .Append(resp.Failure != null ? "  ·  " + resp.Failure : "").AppendLine();
+                string raw = resp.Raw ?? "";
+                string[] lines = raw.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                sb.Append("  kartın cevabı (ilk satırlar):").AppendLine();
+                foreach (string l in lines.Take(12)) sb.Append("    | ").Append(l.Length > 200 ? l.Substring(0, 200) + "…" : l).AppendLine();
+                if (lines.Length > 12) sb.Append("    | … (").Append(lines.Length - 12).Append(" satır daha)").AppendLine();
+            }
+            ErrorText.LogDetail("DOSYA AÇILAMADI (" + step + ")", sb.ToString().TrimEnd());
+        }
+
         public async Task<OpResult> ReadTextAsync(FsEntry entry)
         {
             if (entry.Kind != FsKind.File && entry.Kind != FsKind.Unknown) return Reject("Yalnız dosyalar görüntülenebilir.");
@@ -1201,7 +1229,7 @@ namespace Vision
             {
                 ShellResponse resp = await Exec(cmd, LongTimeoutSec);
                 OpResult bad = CheckReturn(resp, "\"" + entry.Name + "\" okunamadı", null);
-                if (bad != null) { SetError(bad); return bad; }
+                if (bad != null) { LogOpenFailure("görüntüle", entry, cmd, resp, bad.Message); SetError(bad); return bad; }
                 // Dosya içeriği: istem gibi görünen satırlar da korunur
                 ShellResponse raw = ShellResponse.Parse(cmd, resp.Raw, false);
                 return new OpResult { Ok = true, Message = string.Join("\n", raw.OutputLines), Response = resp };
@@ -1541,7 +1569,7 @@ namespace Vision
                 if (_tp != null) _tp.StartCard("Kartta FTP'ye kopyalanıyor", entryBytes);
                 ShellResponse resp = await Exec(cmd, CopyTimeoutSec(entryBytes));
                 OpResult bad = CheckReturn(resp, "\"" + entry.Name + "\" FTP konumuna kopyalanamadı", null);
-                if (bad != null) { SetError(bad); return bad; }
+                if (bad != null) { LogOpenFailure("FTP'ye kopyala", entry, cmd, resp, bad.Message); SetError(bad); return bad; }
                 onFtp = true;
                 if (_tp != null) _tp.EndCard();
 
@@ -1572,6 +1600,7 @@ namespace Vision
                     try { System.IO.File.Delete(localPath); } catch { }
                     var sz = OpResult.Fail("\"" + entry.Name + "\" doğrulama başarısız: kartta " + DeviceSpace.FormatBytes(entry.Size.Value) +
                                            ", bilgisayara gelen " + DeviceSpace.FormatBytes(got) + ". Dosya silindi; yeniden deneyin.");
+                    LogOpenFailure("boyut doğrulama", entry, cmd, resp, sz.Message);
                     SetError(sz);
                     return sz;
                 }

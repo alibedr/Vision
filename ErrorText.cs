@@ -104,6 +104,12 @@ namespace Vision
             WriteLog(source + "  " + Technical(ex));
         }
 
+        /// <summary>İstisna olmayan bir sorunun ayrıntısını logs\\hatalar.log dosyasına yazar (ör. dosya açılamadı — kartın cevabı).</summary>
+        public static void LogDetail(string source, string details)
+        {
+            WriteLog(source + (string.IsNullOrEmpty(details) ? "" : Environment.NewLine + details));
+        }
+
         /// <summary>Beklenmeyen hata: yığın izi dahil tüm ayrıntı log'a yazılır (G43).</summary>
         public static void LogCrash(string source, Exception ex)
         {

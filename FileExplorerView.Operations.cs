@@ -264,7 +264,12 @@ namespace Vision
             {
                 int c = ChoiceDialog.Ask(FindForm(), "İkili dosya", "\"" + e.Name + "\" bir metin dosyası gibi görünmüyor.",
                     "İçerik okunaksız görünebilir.", new[] { "İptal", "Yine de göster" }, 1, -1);
-                if (c != 1) return;
+                if (c != 1)
+                {
+                    FileBrowser.LogOpenFailure("görüntüle: ikili dosya uyarısında vazgeçildi", e, null, r.Response,
+                                               r.Message.Length + " karakter okundu");
+                    return;
+                }
             }
             using (var v = new TextViewerDialog(e.FullPath, r.Message)) v.ShowDialog(FindForm());
         }
@@ -289,6 +294,7 @@ namespace Vision
             bool viaFtp = creds != null;
             if (!viaFtp)
             {
+                FileBrowser.LogOpenFailure("birlikte aç: FTP bilgisi alınamadı", e, null, null, b.Error);
                 int c = ChoiceDialog.Ask(FindForm(), "Birlikte aç (salt okunur)",
                     "Kartın FTP bilgisi alınamadı; dosya FTP ile bozulmadan alınamıyor.",
                     (b.Error ?? "") + "\n\n\"Metin olarak aç\" içeriği telnet üzerinden okur: .txt, .xml, .cfg gibi metin dosyalarında çalışır, " +
