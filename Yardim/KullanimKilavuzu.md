@@ -897,13 +897,12 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 
 ## Otomatik güncelleme
 
-Vision her açılışta, pencere açılmadan önce paylaşılan güncelleme klasörüne (`\\18.210.6.81\Vision\`) bakar. Orada kullandığınızdan yeni bir sürüm varsa kendiliğinden güncellenir:
+Vision açıldıktan sonra arka planda paylaşılan güncelleme klasörüne (`\\18.210.6.81\Vision\`) bakar. Orada kullandığınızdan yeni bir sürüm varsa önde bir pencere sorar: **"Vision 1.13 hazır (kullandığınız sürüm 1.12). Şimdi güncellensin mi?"**
 
-1. "Vision 1.12 yükleniyor" penceresi açılır; yeni sürüm Vision'ın klasörüne kopyalanır.
-2. Bitince yalnız **Yeniden başlat** düğmesi vardır; Vision yeni sürümle açılır. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
-3. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez.
+- **Güncelle**: ilerleme çubuğuyla yeni sürüm yüklenir; bitince Vision ayarlarını kaydedip kapanır ve yeni sürümle kendiliğinden yeniden açılır. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
+- **Şimdi değil**: kullandığınız sürümle devam edersiniz; Vision bir sonraki açılışta yine sorar.
 
-Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) Vision birkaç saniye içinde her zamanki gibi açılır; durum `logs\hatalar.log`'a yazılır. Güncelleme yarıda kalırsa her şey eski haline döner, Vision kullandığınız sürümle açılır ve bir sonraki açılışta yeniden dener. Vision'ın bulunduğu klasöre yazma izni yoksa (ör. Program Files) güncelleme yapılamaz; Vision'ı kendi klasörünüze (ör. Masaüstü ya da `C:\Araclar\Vision`) kopyalayın. Vision'ı paylaşılan klasörün içinden doğrudan çalıştırmayın; o durumda güncelleme yapılmaz.
+Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) hiçbir şey sorulmaz; durum `logs\hatalar.log`'a yazılır. Güncelleme yarıda kalırsa her şey eski haline döner ve Vision kullandığınız sürümle devam eder. Vision'ın bulunduğu klasöre yazma izni yoksa (ör. Program Files) güncelleme yapılamaz; Vision'ı kendi klasörünüze (ör. Masaüstü ya da `C:\Araclar\Vision`) kopyalayın. Vision'ı paylaşılan klasörün içinden doğrudan çalıştırmayın; o durumda güncelleme yapılmaz. (1.11, 1.12'ye geçerken sormadan güncellenir; sormak 1.12 ile geldi.)
 
 **Güncelleme klasörü** ayarlar penceresinde yoktur; `%APPDATA%\TelnetCards\config.xml` içindeki `<GuncellemeKlasoru>` satırındadır (yoksa ilk açılışta eklenir). Satırı boş bırakmak (`<GuncellemeKlasoru />`) güncellemeyi kapatır.
 
@@ -920,6 +919,7 @@ Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) Vision birkaç saniye içinde her
 
 | Konum | İçerik |
 |---|---|
+| `%APPDATA%\TelnetCards\config.xml.onceki`, `config.xml.yedek-YYYY-AA-GG` | Ayarların yedekleri: her kayıtta bir önceki hali ve günün ilk açılışında günlük yedek (son 5 gün). `config.xml` okunamazsa ya da kaybolursa Vision bunlardan kendiliğinden geri yükler ve durum çubuğunda bildirir; elle geri dönmek için Vision kapalıyken bir yedeğin adını `config.xml` yapın. |
 | `%APPDATA%\TelnetCards\config.xml` | Gruplar, kartlar (adları, hızlı komutları, reboot seçimleri, boot ayarı kayıtları), seri port ayarları ve adları, sol menülerin açık / kapalı durumu, terminal, yakınlaştırma, izleme ve ortak FTP ayarları (otomatik kaydedilir; Dosya Gezgini'nin FTP parolası dosyada tutulmaz — yalnız kullanıcının kaydettiği boot ayarı kayıtlarında kartın `pw` alanı da bulunur). |
 | `%APPDATA%\TelnetCards\KartKomutGecmisi.txt` | Her kartın kendi komut geçmişi (kartın IP'sine göre; satır başına `IP<sekme>komut`; kart başına en fazla 500, en fazla 64 kart). Otomatik tamamlama ve ↑ / ↓ önce bunu kullanır. |
 | `%APPDATA%\TelnetCards\SeriPortKomutGecmisi.txt` | Her seri portun kendi komut geçmişi (aynı biçim, anahtar port adı). |
