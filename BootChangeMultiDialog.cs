@@ -7,7 +7,8 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// Genel komut çubuğundan birden çok karta bspBootChange / bootChange gönderilince açılan tek pencere (1.9, beta geri
+    /// Genel komut çubuğunda bspBootChange / bootChange yazılınca açılan tek pencere (1.11'den beri komut kartların
+    /// terminaline gönderilmez; her kart kendi arka bağlantısında okunur ve kaydedilir — G62). (1.9, beta geri
     /// bildirimi: her kart için ayrı pencere açılıyordu). Komut bütün kartlara aynı anda gider. Solda kartlar ızgaradaki
     /// sırayla (grup, sonra IP) durumlarıyla listelenir; sağda seçilen kartın boot ekranı (<see cref="BootChangePanel"/>,
     /// tek kart penceresiyle aynı) görünür. Bir kart bitince sıradaki bitmemiş karta geçilir. Pencere yarıda kapatılırsa
@@ -189,14 +190,7 @@ namespace Vision
         {
             _list.InvalidatePanel(p);
             RefreshSummary();
-            if (_closing) { CheckCloseWhenDone(); return; }
-            if (p != _selected) return;
-            int i = _panels.IndexOf(p);
-            for (int k = 1; k < _panels.Count; k++)
-            {
-                BootChangePanel next = _panels[(i + k) % _panels.Count];
-                if (!next.IsOver) { BeginInvoke(new Action(() => ShowPanel(next, ContainsFocus))); return; }
-            }
+            if (_closing) CheckCloseWhenDone();
         }
 
         private void RefreshTitle()
@@ -206,19 +200,18 @@ namespace Vision
 
         private void RefreshSummary()
         {
-            int done = _panels.Count(p => p.Succeeded);
-            int quit = _panels.Count(p => p.QuitByUser);
-            int failed = _panels.Count(p => p.IsOver && !p.Succeeded && !p.QuitByUser);
-            int waiting = _panels.Count(p => !p.IsOver && p.AwaitingUser);
-            int running = _panels.Count - done - quit - failed - waiting;
-            var parts = new List<string> { _panels.Count + " kart", done + " tamamlandı" };
-            if (quit > 0) parts.Add(quit + " çıkıldı");
-            if (waiting > 0) parts.Add(waiting + " giriş bekliyor");
+            int saved = _panels.Count(p => p.Succeeded);
+            int pending = _panels.Count(p => p.AwaitingUser);
+            int running = _panels.Count(p => !p.IsOver);
+            int failed = _panels.Count(p => p.Failed);
+            var parts = new List<string> { _panels.Count + " kart" };
             if (running > 0) parts.Add(running + " sürüyor");
+            if (pending > 0) parts.Add(pending + " kaydedilmemiş");
+            if (saved > 0) parts.Add(saved + " kaydedildi");
             if (failed > 0) parts.Add(failed + " yapılamadı");
             _summary.Text = string.Join("  ·  ", parts) + "\n" +
-                            (_closing ? "Kalan alanlar değiştirilmeden geçiliyor; bitince pencere kapanır…"
-                                      : "Bir karta tıklayıp ona geçin. Biten kartın ardından sıradakine geçilir.");
+                            (_closing ? "Değişiklikler karta kaydediliyor; bitince pencere kapanır…"
+                                      : "Bir karta tıklayıp ayarlarını görün; değişiklikleri her kartta \"Karta kaydet\" ile yazın.");
             _summary.ForeColor = _closing ? Theme.Warning : Theme.TextMuted;
         }
 
@@ -228,19 +221,19 @@ namespace Vision
         {
             if (e.CloseReason != CloseReason.UserClosing || _forceClose) return;   // uygulama kapanıyor / bitirildi
             if (_closing) { e.Cancel = true; return; }                             // kalanlar geçiliyor: bitince kapanır
-            List<BootChangePanel> unfinished = _panels.Where(p => p.IsUnfinished).ToList();
-            if (unfinished.Count == 0) return;
-            string names = string.Join(", ", unfinished.Take(6).Select(p => p.Session.Card.Label)) + (unfinished.Count > 6 ? " …" : "");
-            int c = ChoiceDialog.Ask(this, "Boot ayarları sürüyor",
-                (unfinished.Count == 1 ? "1 kartta" : unfinished.Count + " kartta") + " boot ayarları bitmedi.",
-                names + "\n\nBu kartlarda kalan alanlar değiştirilmeden geçilip komut bitirilir; o ana kadar gönderdiğiniz değerler " +
-                "kaydedilir. Böylece hiçbir kart boot ekranında beklemez. Bitince pencere kendiliğinden kapanır.",
-                new[] { "Kalanları değiştirmeden bitir ve kapat", "Vazgeç" }, 0, -1);
+            List<BootChangePanel> unsaved = _panels.Where(p => p.NeedsCloseConfirm).ToList();
+            if (unsaved.Count == 0) return;
+            string names = string.Join(", ", unsaved.Take(6).Select(p => p.Session.Card.Label)) + (unsaved.Count > 6 ? " …" : "");
+            int c = ChoiceDialog.Ask(this, "Kaydedilmemiş değişiklik",
+                (unsaved.Count == 1 ? "1 kartta" : unsaved.Count + " kartta") + " değişiklikler karta kaydedilmedi.",
+                names + "\n\nKarta kaydedip kapatabilir (bitince pencere kendiliğinden kapanır) ya da değişiklikleri bırakıp kapatabilirsiniz.",
+                new[] { "Karta kaydet ve kapat", "Kaydetmeden kapat", "Vazgeç" }, 0, 2);
+            if (c == 1) return;
             e.Cancel = true;
             if (c != 0) return;
             _closing = true;
             _closeDeadlineUtc = DateTime.UtcNow.AddSeconds(CloseWaitSeconds);
-            foreach (BootChangePanel p in unfinished) p.FinishRest();
+            foreach (BootChangePanel p in unsaved) p.FinishRest();
             RefreshSummary();
             _closeTimer.Start();
         }
@@ -249,7 +242,7 @@ namespace Vision
         private void CheckCloseWhenDone()
         {
             if (!_closing || IsDisposed) return;
-            if (_panels.Any(p => p.IsUnfinished) && DateTime.UtcNow < _closeDeadlineUtc) return;
+            if (_panels.Any(p => !p.IsOver) && DateTime.UtcNow < _closeDeadlineUtc) return;   // kaydetme sürüyor
             _closeTimer.Stop();
             _forceClose = true;
             BeginInvoke(new Action(Close));

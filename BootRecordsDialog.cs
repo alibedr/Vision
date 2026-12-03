@@ -361,7 +361,7 @@ namespace Vision
             CardSession s = Session;
             if (s == null || s.State != CardState.Connected) return "Kart bağlı değil.";
             if (s.TransferActive) return CardSession.TransferBusyMessage;
-            if (s.InteractiveInputActive || s.BootAutomationActive)
+            if (s.InteractiveInputActive || s.BootAutomationActive || BackgroundBootConsole.IsBusy(s))
                 return "Kartta boot ayarları zaten açık (Boot ayarları penceresi ya da başka bir işlem). Bitince tekrar deneyin.";
             return null;
         }
@@ -374,7 +374,8 @@ namespace Vision
             SetMessage(what + " — kart " + Command + " ile okunuyor (alanlar değiştirilmeden geçiliyor)…", Theme.Accent);
             try
             {
-                BootRunResult r = await BootChangeRunner.ReadAsync(new SessionBootConsole(Session), Command, _cts.Token);
+                CancellationToken tk = _cts.Token;
+                BootRunResult r = await BackgroundBootConsole.RunAsync(Session, c => BootChangeRunner.ReadAsync(c, Command, tk));   // arka bağlantı (G62)
                 if (r.Ok)
                 {
                     _current = r.Fields;
@@ -532,7 +533,8 @@ namespace Vision
             BootApplyResult res;
             try
             {
-                res = await BootChangeRunner.ApplyAsync(new SessionBootConsole(Session), rec, Command, other, _cts.Token);
+                CancellationToken tk = _cts.Token;
+                res = await BackgroundBootConsole.RunAsync(Session, c => BootChangeRunner.ApplyAsync(c, rec, Command, other, tk));   // arka bağlantı (G62)
             }
             catch (Exception ex)
             {

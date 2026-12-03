@@ -1471,7 +1471,7 @@ namespace Vision
             {
                 Title = "Boot ayarları",
                 Body = () => "Kart boot ayarlarını alan alan sorar; araya loglar girince takip etmek zorlaşır. Vision bu komutu görünce " +
-                             "ayarları ayrı bir pencerede gösterir.",
+                             "terminale göndermez: karta ayrı bir bağlantı açıp bütün ayarları okur ve bir pencerede gösterir.",
                 Task = "Komut satırına kartınıza uygun olanı yazıp Enter'a basın: bspBootChange ya da bootChange.",
                 Target = cardPart(v => new[] { v.TourInput }),
                 Available = connected,
@@ -1485,37 +1485,28 @@ namespace Vision
                 Host = bootDialog,
                 Target = bootPart(pick),
             });
-            boot("Komutun durumu",
-                 "Kartın cevap verip vermediği, kaçıncı alanda olduğunuz ve komutun bitip bitmediği burada yazar.",
+            boot("Durum",
+                 "Vision karta görünmeyen ikinci bir bağlantı açar ve komutu orada çalıştırır; loglar terminalde akmaya devam eder, " +
+                 "boot alanlarına karışmaz. Okuma, kaydetme ve doğrulamanın sonucu burada yazar.",
                  d => d.TourStatus);
-            boot("Şu an sorulan alan",
-                 "Kartın şu an sorduğu alan ve kartta kayıtlı değeri. Değer loglardan ayrılamazsa \"okunamadı\" yazılır.",
-                 d => d.TourCurrent);
-            boot("Yeni değer",
-                 "Yeni değeri yazıp Gönder (Enter). Boş bırakıp Enter: alan değiştirilmeden geçilir.",
-                 d => d.TourInput);
-            boot("Alan düğmeleri",
-                 "Değiştirmeden geç: sonraki alana geçer.  ·  Değeri düzenle (F2): kayıtlı değeri kutuya alır.  ·  Temizle: alanı boşaltır (\".\").  ·  " +
-                 "Önceki alan: geri döner (\"-\").  ·  Kalanları geçip bitir: kalan alanları değiştirmeden geçer, girdikleriniz kaydedilir.  ·  " +
-                 "Çık (Ctrl+D): komuttan hemen çıkar.",
-                 d => d.TourActions);
-            boot("Tüm alanlar",
-                 "Boot alanlarının hepsi ve değerleri; sorulan alan vurgulanır. Bir alana çift tıklayınca kart o alana gelene kadar diğerleri " +
-                 "değiştirilmeden geçilir.",
+            boot("Bütün alanlar",
+                 "Kartın sorduğu alanların hepsi (boş olanlar dahil) okunup listelenir. Değiştirmek istediğiniz değere tıklayın (ya da Enter / F2), " +
+                 "yazın ve Enter'a basın; değeri silip onaylamak alanı boşaltır. Değişen alanlar sarı işaretlenir, kartın değeri altında görünür.",
                  d => new[] { d.TourList });
-            boot("Araya giren loglar",
-                 "Bu sırada karttan gelen loglar alanlara karışmaz, burada toplanır; tıklayınca açılır. Kartın tüm çıktısı terminalde de görünür.",
-                 d => new[] { d.TourLogs });
+            boot("Karta kaydet",
+                 "Karta kaydet (Ctrl+S) komutu yeniden çalıştırır: değişen alanlara yeni değeri, diğerlerine Enter gönderir; ardından kartı yeniden " +
+                 "okuyup doğrular. Yeniden oku (F5) kartın ayarlarını tekrar getirir.",
+                 d => d.TourActions);
             boot("Boot ayarı kayıtları",
-                 "Komut bitince \"Bu ayarları kaydet…\" kartın boot ayarlarını (gönderdiğiniz yeni değerler dahil) adıyla saklar. " +
-                 "\"Boot ayarı kayıtları…\" bu kartın kayıtlarını açar: kayıt şu anki ayarlarla karşılaştırılır ve önizleme + onayla aynı ya da " +
-                 "başka bir karta geri yüklenir. Kayıtlar terminalde ya da Kart Gezgini'nde karta sağ tıklayınca da açılır.",
+                 "\"Bu ayarları kaydet…\" kartın okunan boot ayarlarını adıyla saklar. \"Boot ayarı kayıtları…\" bu kartın kayıtlarını açar: kayıt şu " +
+                 "anki ayarlarla karşılaştırılır ve önizleme + onayla aynı ya da başka bir karta geri yüklenir. Kayıtlar terminalde ya da Kart " +
+                 "Gezgini'nde karta sağ tıklayınca da açılır.",
                  d => d.TourRecords);
             steps.Add(new TourStep
             {
                 Title = "Boot penceresini kapatın",
                 Body = () => "Pencere kapanınca tur kaldığı yerden devam eder.",
-                Task = "Bir şey değiştirmeden bitirmek için \"Kalanları geçip bitir\"e basın, sonra pencereyi kapatın.",
+                Task = "Bir şey değiştirmediyseniz Kapat'a basın (değiştirdiyseniz kaydetmeden kapatabilirsiniz).",
                 Host = bootDialog,
                 Target = () => TourWhole(TourBootDialog()),
                 WaitFor = () => TourBootDialog() == null,

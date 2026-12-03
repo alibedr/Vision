@@ -230,7 +230,7 @@ namespace Vision
             Session.CommandHistory.Add(cmd);
             ScrollToEnd();
             HideNewLinesPill();
-            OpenBootChangeIfNeeded(cmd);
+            if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
             try
             {
                 await Session.SendCommandAsync(cmd, source);
