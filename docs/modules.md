@@ -63,7 +63,7 @@ Serial is the only feature that does not use `CardSession`.
 
 | | |
 |---|---|
-| Files | `CardSession.cs`, `TelnetClient.cs`, `ConnectionMonitor.cs`, `TerminalText.cs` (`LineNormalizer`, `EchoFilter`, `CommandHistory`, `LineBudget`) |
+| Files | `CardSession.cs`, `TelnetClient.cs`, `ConnectionMonitor.cs`, `TerminalText.cs` (`LineNormalizer`, `EchoFilter`, `CommandHistory`, `LineBudget`), `TerminalSearch.cs` (`TerminalSearch`, `TerminalSearchLogic` — Ctrl+F in card and serial output, frames drawn after RichEdit paint, G61.5) |
 | Key members | `CardSession.ConnectAsync`, `Disconnect`, `MonitorTick`, `TryRecoverAsync`, `SendCommandAsync`, `ExecuteAsync`, `SendInputLineAsync`, `SendRawAsync`, `State`, `StateChanged`, `BeginTransfer` / `TransferActive`, `AddCleanup` / `RemoveCleanup`, `InteractiveInputActive`, `BootInputLocked`; `TelnetClient.ConnectAsync`, `ReadLoopAsync`, `KeepAliveOptions`; `CardState` enum |
 | Notes | One socket per card. Telnet options are all refused. Reconnect timings are `internal static` so tests can shorten them. See [execution-flow.md](execution-flow.md#connection-and-reconnect). |
 | Tests | `ConnectionTests` (uses a real `TcpListener` fake server) |
@@ -82,9 +82,10 @@ Serial is the only feature that does not use `CardSession`.
 
 | | |
 |---|---|
-| Files | `GlobalCommandBar.cs`, `SelectionLogic.cs` (`CommandBroadcaster`, `BroadcastResult`, `RepeatGuard`), `CommandResponses.cs` (`ResponseSplitter`), `CommandHistoryStore.cs`, `CommandHistoryDialog.cs`, `InputAutoComplete.cs` (`InputAutoComplete`, `GhostText`, `HistoryWheel`), `QuickCommands.cs` |
+| Files | `GlobalCommandBar.cs`, `SelectionLogic.cs` (`CommandBroadcaster`, `BroadcastResult`, `RepeatGuard`), `CommandResponses.cs` (`ResponseSplitter`), `CommandHistoryStore.cs` (`CommandHistoryStore`, `KeyedHistoryStore`), `CommandHistoryDialog.cs`, `InputAutoComplete.cs` (`InputAutoComplete`, `CompletionCycle`, `GhostText`, `HistoryWheel`), `QuickCommands.cs` |
 | Key members | `GlobalCommandBar.BroadcastAsync`; `CommandBroadcaster.SendToAllAsync` (parallel, skips busy cards); `ResponseSplitter` (return values panel); `CardSession.IsRebootCommand` |
-| History | G19, G45, G46, G58 |
+| Notes | History is shared by all cards; each card (by IP) and each serial port also keeps its own history. `CommandHistory.Ordered` (own → shared) drives suggestions, Tab cycling, ↑ / ↓ and search; the global command bar uses the shared history only (G61.2). After history matches, `CommandHistory.Library` (`LibraryCompletions`, from the embedded Command Library) adds library lines to suggestions and Tab cycling, not to ↑ / ↓ or the history dialog (G61.3). |
+| History | G19, G45, G46, G58, G61 |
 
 ## Command Library
 
@@ -99,7 +100,7 @@ Serial is the only feature that does not use `CardSession`.
 
 | | |
 |---|---|
-| Files | `FileExplorerLogic.cs` (`FileBrowser`, `ITransferHost`, `DevsParser`, `LsParser`, `DosFsShowParser`, `FsPath`, `FolderPlan`, `OpResult`, `ShellResponse`), `FileTransfer.cs` (`TransferSettings`, `IFileUploader`, `FtpUploader`, `FtpDiagnostics`, `PasswordProtector`), `CardFtp.cs` (`CardFtpConfigurator`, `BootParams`, `FtpCopyTracker`), `FileExplorerView.cs` (+ `.DragOut`, `.MultiSelect`, `.Operations`), `UploadProgress.cs` (`TransferProgress`, `UploadProgressDialog`, `DownloadProgressDialog`), `ReadOnlyOpen.cs` |
+| Files | `FileExplorerLogic.cs` (`FileBrowser`, `ITransferHost`, `DevsParser`, `LsParser`, `DosFsShowParser`, `FsPath`, `FolderPlan`, `OpResult`, `ShellResponse`, `FileListOrder` — column sort and in-folder name search, G61.6 / G61.7), `FileExplorerView.Search.cs` (Ctrl+F in-folder search, column-click sort), `FileTransfer.cs` (`TransferSettings`, `IFileUploader`, `FtpUploader`, `FtpDiagnostics`, `PasswordProtector`), `CardFtp.cs` (`CardFtpConfigurator`, `BootParams`, `FtpCopyTracker`), `FileExplorerView.cs` (+ `.DragOut`, `.MultiSelect`, `.Operations`), `UploadProgress.cs` (`TransferProgress`, `UploadProgressDialog`, `DownloadProgressDialog`), `ReadOnlyOpen.cs` |
 | Key members | `FileBrowser.LoadDevicesAsync`, `OpenAsync`, `UploadAsync`, `FetchCopyAsync`, `TransferAsync`, `DeleteAsync`, `ObtainFtpAsync`, `DeleteFtpCopiesAsync`, `FtpTempName`, `FtpPartBase`, `UploadInPartsAsync`, `FetchInPartsAsync`, `PartThresholdBytes` (64 MB), `FatMaxFileBytes`; `CardFtpConfigurator.ObtainAsync` |
 | Notes | Algorithms are described in [execution-flow.md](execution-flow.md#file-upload). Every FTP name used during an upload is unique per operation (`_tkt_…`, `_parca_…`, 1.10.1). |
 | Tests | `TransferTests` (with `FakeCard`, `FakeFtp`), `ParserTests` |

@@ -18,6 +18,7 @@ namespace Vision
         private const int MaxOutputChars = 4000000;
         private int _appliedMaxLines;
         private InputAutoComplete _autoComplete;
+        private TerminalSearch _search;   // Ctrl+F: terminalde arama (G61.5)
         private static readonly TimeSpan ActivityWindow = TimeSpan.FromMilliseconds(180);
 
         private readonly Panel _header = new Panel { Dock = DockStyle.Top, Height = 38 };
@@ -228,6 +229,9 @@ namespace Vision
             _outputHost.Controls.Add(_newLinesPill);
             _outputHost.Controls.Add(_output);
             Theme.ApplyDarkScrollBars(_output);
+            _search = new TerminalSearch(_output, _outputHost);
+            _search.Closed += () => { if (!_input.ReadOnly) _input.Focus(); else _output.Focus(); };
+            _output.KeyDown += (s, e) => HandleSearchKeys(e);
 
             _outputHost.Resize += (s, e) => { if (_newLinesPill.Visible) PlacePill(); PlaceBanner(); PlaceToast(); };
             _dropBanner.Click += (s, e) => _dropBanner.Visible = false;   // tıklayınca gizlenir (kırmızı şerit kalır)
@@ -300,7 +304,8 @@ namespace Vision
             HistoryWheel.Attach(_input, () => Session.State == CardState.Connected && !Session.BootInputLocked,
                 () => { string prev = Session.CommandHistory.Previous(_input.Text); if (prev != null) SetInput(prev); },
                 () => { string next = Session.CommandHistory.Next(); if (next != null) SetInput(next); });
-            // Ortak, kalıcı komut geçmişinden otomatik tamamlama (Tab / ↓ / → ile kabul; çalıştırmaz)
+            // Kalıcı komut geçmişinden otomatik tamamlama: önce bu kartınkiler, sonra ortak (G61.2). Tab / ↓ / → kabul
+            // (çalıştırmaz); Tab yeniden / Shift+Tab: sıradaki / önceki eşleşme
             _autoComplete = new InputAutoComplete(_input, () => Session.CommandHistory);
             _sendBtn.Click += async (s, e) => await SendCurrentAsync();
             field.Click += (s, e) => _input.Focus();
@@ -1044,8 +1049,29 @@ namespace Vision
             catch (Exception ex) { ErrorText.LogTechnical(Session.Card.DisplayName + " boot ayarları penceresi", ex); }
         }
 
+        /// <summary>Ctrl+F: terminalde arama; arama açıkken F3 / Shift+F3 sonraki / önceki, Esc kapatır (G61.5). İşlendiyse true.</summary>
+        private bool HandleSearchKeys(KeyEventArgs e)
+        {
+            if (_search == null) return false;
+            if (e.KeyCode == Keys.F && e.Control && !e.Alt && !e.Shift)
+            {
+                e.SuppressKeyPress = e.Handled = true;
+                _search.Open();
+                return true;
+            }
+            if (!_search.IsOpen) return false;
+            if (e.KeyCode == Keys.F3 && !e.Control && !e.Alt)
+            {
+                e.SuppressKeyPress = e.Handled = true;
+                _search.FindNext(!e.Shift);
+                return true;
+            }
+            return false;
+        }
+
         private async void Input_KeyDown(object sender, KeyEventArgs e)
         {
+            if (HandleSearchKeys(e)) return;   // bağlı olmayan kartta da çıktıda aranabilir
             if (Session.State != CardState.Connected)
             {
                 // Bağlı olmayan kartın konsoluna yazılamaz (ReadOnly); geçmiş/gönderim tuşları da çalışmaz
@@ -1171,6 +1197,7 @@ namespace Vision
             {
                 Theme.Changed -= OnThemeChanged;
                 Session.DetachView();
+                if (_search != null) _search.Dispose();
                 _tips.Dispose();
                 _toastTimer.Dispose();
                 _rebootCooldown.Dispose();

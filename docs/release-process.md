@@ -70,6 +70,11 @@ Turkish, for users. Structure (keep it):
 
 ## Distribution outside GitHub
 
-The product owner copies the release to an internal network share; users copy the `Vision` folder to their own
+Since 1.11 (G61.8) Vision updates itself at startup from `\\18.210.6.81\Vision\` (config.xml `GuncellemeKlasoru`).
+After a release, the product owner unzips it into `v<version>_hazirlaniyor` on the share and renames the folder to
+`v<version>` when the copy is complete; every Vision that starts afterwards installs it and restarts. 1.11 itself is
+distributed by hand once.
+
+Before 1.11: the product owner copies the release to an internal network share; users copy the `Vision` folder to their own
 machine. Users should **not** run Vision directly from the share (stated in the release notes since 1.10.1). For small
 fixes the product owner may only replace `Vision.exe` when `lib/` did not change.

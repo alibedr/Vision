@@ -45,6 +45,11 @@
     <Compile Include="BootRecordTests.cs" />
     <Compile Include="ConnectionTests.cs" />
     <Compile Include="SerialTests.cs" />
+    <Compile Include="ProtectedTests.cs" />
+    <Compile Include="HistoryTests.cs" />
+    <Compile Include="SearchTests.cs" />
+    <Compile Include="ExplorerListTests.cs" />
+    <Compile Include="UpdateTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

@@ -55,7 +55,7 @@ namespace Vision
         private readonly LineNormalizer _normalizer = new LineNormalizer();
         private readonly EchoFilter _echoFilter = new EchoFilter();
         private DateTime? _connectedSinceUtc;
-        private readonly CommandHistory _commandHistory = new CommandHistory();
+        private readonly CommandHistory _commandHistory;
         private readonly ResponseSplitter _responses = new ResponseSplitter();   // dönüş değerleri (kilit içinde kullanılır)
 
         // Komutlar (terminal + dosya gezgini) bu kapıdan sırayla geçer: bir yakalama sürerken terminal
@@ -74,6 +74,10 @@ namespace Vision
         {
             Card = card;
             _settings = settings;
+            // Ortak geçmiş + bu kartın geçmişi (IP'ye göre; IP sonradan değişirse yeni IP'nin geçmişi kullanılır) — G61.2
+            _commandHistory = new CommandHistory(CommandHistoryStore.SharedItems, CommandHistoryStore.Save,
+                                                 CommandHistoryStore.PerCard, () => Card.Ip);
+            _commandHistory.Library = LibraryCompletions.All;   // geçmişte yoksa Komut Kütüphanesi'nden (G61.3)
             _client.DataReceived += OnData;
             _client.Disconnected += OnClientDisconnected;
             Sentinel.Changed += OnSentinelChanged;

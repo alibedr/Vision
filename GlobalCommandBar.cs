@@ -110,6 +110,7 @@ namespace Vision
             HistoryWheel.Attach(_input, () => _input.Enabled,
                 () => { string prev = _history.Previous(_input.Text); if (prev != null) _autoComplete.SetTextQuiet(prev); },
                 () => { string next = _history.Next(); if (next != null) _autoComplete.SetTextQuiet(next); });
+            _history.Library = LibraryCompletions.All;                         // geçmişte yoksa kütüphaneden (G61.3)
             _autoComplete = new InputAutoComplete(_input, () => _history);   // ortak, kalıcı geçmişten tamamlama
             _sendBtn.Click += async (s, e) => await SendAsync();
             _field.Click += (s, e) => _input.Focus();

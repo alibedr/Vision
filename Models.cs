@@ -187,6 +187,13 @@ namespace Vision
         }
 
         public string LineEnding { get; set; }   // CRLF, CR, LF, NONE
+
+        /// <summary>
+        /// Otomatik güncelleme klasörü (G61.8): Vision açılışta buradaki "v1.12" gibi sürüm klasörlerine bakar. Ayarlar
+        /// penceresinde yoktur; yalnız config.xml elle düzenlenerek değiştirilir. Değer yoksa (null) açılışta
+        /// AppUpdater.DefaultFolder yazılır; boş metin güncellemeyi kapatır.
+        /// </summary>
+        [XmlElement("GuncellemeKlasoru")] public string UpdateFolder { get; set; }
         public bool LocalEcho { get; set; }
         public bool Timestamp { get; set; }
         /// <summary>

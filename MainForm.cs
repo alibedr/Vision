@@ -78,8 +78,8 @@ namespace Vision
         private readonly CommandLibraryView _commandLibrary;
         private readonly TabStripButton _sentinelTab = new TabStripButton("Sentinel", IconKind.Pulse);
         private readonly SentinelView _sentinelView;
-        // Seri sekmesi: COM portlarından karta doğrudan bağlantı; telnet altyapısından bağımsız
-        private readonly TabStripButton _serialTab = new TabStripButton("Seri", IconKind.SerialPort);
+        // Seri Kanal sekmesi: COM portlarından karta doğrudan bağlantı; telnet altyapısından bağımsız
+        private readonly TabStripButton _serialTab = new TabStripButton("Seri Kanal", IconKind.SerialPort);   // 1.11: "Seri" → "Seri Kanal" (G61.4)
         private readonly SerialView _serialView;
         private MainTab _activeTab = MainTab.Workspace;
 
@@ -276,7 +276,7 @@ namespace Vision
             _signature.MouseLeave += (s, e) => _signature.ForeColor = Theme.TextMuted;
             new DarkToolTip().SetToolTip(_signature, AppInfo.Copyright);
 
-            // Sekme şeridi: [◀ kenar çubuğu] Telnet | Kart Dosya Gezgini | Seri | Sentinel | Komut Kütüphanesi
+            // Sekme şeridi: [◀ kenar çubuğu] Telnet | Kart Dosya Gezgini | Seri Kanal | Sentinel | Komut Kütüphanesi
             var tabStrip = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.Sidebar, Padding = new Padding(6, 0, 8, 0) };
             _workspaceTab.Dock = DockStyle.Left;
             _filesTab.Dock = DockStyle.Left;
@@ -1273,7 +1273,7 @@ namespace Vision
                 Title = "Vision'a hoş geldiniz",
                 Body = () => "Vision, VxWorks kartlarına Telnet ile bağlanıp birden çok kartı aynı anda yönetmenizi sağlar.\n\n" +
                              "Bu turda birlikte bir kart ekleyip bağlanacağız; kart penceresinin her düğmesini, boot ayarları penceresini, " +
-                             "renklendirmeyi, Kart Dosya Gezgini'ni, Seri sekmesini, Sentinel'i ve Komut Kütüphanesi'ni adım adım göreceğiz.\n\n" +
+                             "renklendirmeyi, Kart Dosya Gezgini'ni, Seri Kanal sekmesini, Sentinel'i ve Komut Kütüphanesi'ni adım adım göreceğiz.\n\n" +
                              "Bazı adımlarda sizden bir işlem istenir (▶ Şimdi siz). İşlemi yapınca tur kendiliğinden ilerler; " +
                              "yapmak istemezseniz \"Bu adımı geç\". Turu Yardım → Uygulama turu'ndan istediğiniz zaman yeniden açabilirsiniz.",
                 Enter = telnet,
@@ -1281,7 +1281,7 @@ namespace Vision
             steps.Add(new TourStep
             {
                 Title = "Sekmeler",
-                Body = () => "Telnet: kart terminalleri  ·  Kart Dosya Gezgini: kartın dosyaları  ·  Seri: COM portundan karta doğrudan bağlantı  ·  " +
+                Body = () => "Telnet: kart terminalleri  ·  Kart Dosya Gezgini: kartın dosyaları  ·  Seri Kanal: COM portundan karta doğrudan bağlantı  ·  " +
                              "Sentinel: kartın sağlık sayfası  ·  Komut Kütüphanesi: hazır VxWorks komutları.\n\nKısayollar: Ctrl+1 / 2 / 3 / 4 / 5.\n\n" +
                              "Soldaki menü sekmeye göre değişir (Kart Gezgini, seri portlar, Sentinel kart listesi, Komut Kütüphanesi listesi); ◀ düğmesi ya da Ctrl+B " +
                              "o sekmenin menüsünü gizler / gösterir ve her sekme kendi durumunu hatırlar.",
@@ -1445,7 +1445,7 @@ namespace Vision
                  "silgi listeyi temizler (terminale dokunmaz).",
                  v => v.TourResponses);
             card("Komut satırı",
-                 "Komutu yazıp Enter. ↑ / ↓ ya da komut satırının üzerinde fare tekerleği önceki komutlar; yazarken otomatik tamamlama önerir. Ctrl+R komut geçmişinde geriye arar.",
+                 "Komutu yazıp Enter. ↑ / ↓ ya da komut satırının üzerinde fare tekerleği önceki komutlar; yazarken otomatik tamamlama önerir (önce bu kartta yazdıklarınız, sonra Komut Kütüphanesi; Tab'a yeniden basınca sıradaki). Ctrl+R komut geçmişinde geriye arar; Ctrl+F kartın çıktısında arar.",
                  v => new[] { v.TourInput });
             card("Komut geçmişi",
                  "Bu kartta yazılan tüm komutlar (uygulama kapansa da saklanır). Arayıp seçtiğiniz komut komut satırına yazılır, gönderilmez.",
@@ -1692,7 +1692,7 @@ namespace Vision
             };
             steps.Add(new TourStep
             {
-                Title = "Seri sekmesi",
+                Title = "Seri Kanal sekmesi",
                 Body = () => "Kartlara Telnet'in yanında COM portundan (USB-seri çevirici) da bağlanabilirsiniz; TeraTerm açmanıza gerek kalmaz. " +
                              "Telnet'ten bağımsızdır: kartın ağı yokken, boot sırasında ya da bootrom'dayken de çalışır.\n\n" +
                              "Solda bilgisayarda görünen portlar Windows'taki adlarıyla listelenir; yeşil nokta: açık.",
@@ -1710,7 +1710,7 @@ namespace Vision
             });
             steps.Add(new TourStep
             {
-                Title = "Seri pencereleri",
+                Title = "Seri Kanal pencereleri",
                 Body = () => "En fazla " + SerialView.MaxViews + " port aynı anda, Telnet'teki gibi ızgarada; her pencere büyütülebilir.\n\n" +
                              "İki yoldan yazılır: alttaki komut satırına yazıp düzenleyin, Enter ile gönderin (↑ / ↓, tekerlek, Ctrl+R geçmiş) — " +
                              "ya da TeraTerm gibi terminale tıklayıp doğrudan yazın: her tuş anında karta gider (Backspace, oklar, F2, F10, Del…).\n\n" +

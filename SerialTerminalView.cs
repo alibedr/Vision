@@ -9,7 +9,7 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// Seri sekmesindeki bir COM portu penceresi. İki yoldan yazılır (1.10):
+    /// Seri Kanal sekmesindeki bir COM portu penceresi. İki yoldan yazılır (1.10):
     ///  • Alttaki komut satırı (Telnet'teki gibi): komut yazılıp düzenlenir, Enter ile satır karta gider; ↑ / ↓,
     ///    fare tekerleği, Ctrl+R ile seri komut geçmişi, yazarken öneri.
     ///  • Terminale tıklayıp doğrudan (TeraTerm gibi): her tuş anında porta gider (Enter = CR, Backspace, Tab, Esc, oklar,
@@ -46,6 +46,7 @@ namespace Vision
         private readonly TextBox _input = new TextBox { BorderStyle = BorderStyle.None, Font = Theme.Mono };
         private readonly IconButton _sendBtn = new IconButton(IconKind.Send, IconTone.Primary);
         private InputAutoComplete _autoComplete;
+        private TerminalSearch _search;
         // Yukarıdayken gelen çıktı: ekran yerinde kalır, gösterge çıkar (Telnet'teki gibi)
         private readonly PillButton _newLinesPill = new PillButton { Visible = false };
         private readonly NewLinesIndicator _indicator = new NewLinesIndicator();
@@ -103,6 +104,9 @@ namespace Vision
         }
 
         public SerialSession Session { get; private set; }
+
+        /// <summary>Bu portun komut geçmişi (önce bu portta yazılanlar, sonra tüm portların ortak geçmişi — G61.2).</summary>
+        private CommandHistory History { get { return SerialHistoryStore.For(Session.Profile.PortName); } }
 
         public event Action<SerialTerminalView> CloseRequested;
         public event Action<SerialTerminalView> MaximizeToggled;
@@ -283,7 +287,7 @@ namespace Vision
             bool screen = mode == SerialViewMode.Screen;
             _screenView.Visible = screen;
             _output.Visible = !screen;
-            if (screen) { _newLinesPill.Visible = false; _screenView.BringToFront(); _toast.BringToFront(); }
+            if (screen) { _newLinesPill.Visible = false; _screenView.BringToFront(); _toast.BringToFront(); if (_search != null) _search.Close(); }
             else SyncPill();
             _viewBtn.Icon = screen ? IconKind.Book : IconKind.Terminal;
             _viewBtn.SetTip(_tips, screen ? "Günlük görünümüne dön — akan çıktı ve geçmiş"
@@ -591,10 +595,10 @@ namespace Vision
         {
             bool sendNow;
             string query = _input.SelectionLength > 0 ? _input.SelectedText : _input.Text;
-            string cmd = CommandHistoryDialog.Pick(FindForm(), SerialHistoryStore.History, query, "Seri — " + Session.Profile.Label,
+            string cmd = CommandHistoryDialog.Pick(FindForm(), History, query, "Seri Kanal — " + Session.Profile.Label,
                                                    "Komut satırına yaz", out sendNow);
             if (cmd == null || Session.State != SerialState.Open) { _input.Focus(); return; }
-            SerialHistoryStore.History.ResetNavigation();
+            History.ResetNavigation();
             if (sendNow) SendLine(cmd);
             else SetInput(cmd);
             _input.Focus();
@@ -634,9 +638,9 @@ namespace Vision
 
             _input.KeyDown += Input_KeyDown;
             HistoryWheel.Attach(_input, () => Session.State == SerialState.Open,
-                () => { string prev = SerialHistoryStore.History.Previous(_input.Text); if (prev != null) SetInput(prev); },
-                () => { string next = SerialHistoryStore.History.Next(); if (next != null) SetInput(next); });
-            _autoComplete = new InputAutoComplete(_input, () => SerialHistoryStore.History);
+                () => { string prev = History.Previous(_input.Text); if (prev != null) SetInput(prev); },
+                () => { string next = History.Next(); if (next != null) SetInput(next); });
+            _autoComplete = new InputAutoComplete(_input, () => History);
             _sendBtn.Click += (s, e) => { SendInput(); _input.Focus(); };
             _field.Click += (s, e) => _input.Focus();
         }
@@ -656,6 +660,18 @@ namespace Vision
 
         private void Input_KeyDown(object sender, KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.F && e.Control && !e.Alt && !e.Shift && _shownMode != SerialViewMode.Screen)
+            {
+                e.SuppressKeyPress = e.Handled = true;   // port kapalıyken de eski çıktıda aranabilir
+                _search.Open();
+                return;
+            }
+            if (e.KeyCode == Keys.F3 && !e.Control && !e.Alt && _search.IsOpen)
+            {
+                e.SuppressKeyPress = e.Handled = true;
+                _search.FindNext(!e.Shift);
+                return;
+            }
             if (Session.State != SerialState.Open)
             {
                 if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Up || e.KeyCode == Keys.Down) e.SuppressKeyPress = true;
@@ -670,13 +686,13 @@ namespace Vision
             else if (e.KeyCode == Keys.Up && !e.Control && !e.Alt)
             {
                 e.SuppressKeyPress = true;
-                string prev = SerialHistoryStore.History.Previous(_input.Text);
+                string prev = History.Previous(_input.Text);
                 if (prev != null) SetInput(prev);
             }
             else if (e.KeyCode == Keys.Down && !e.Control && !e.Alt)
             {
                 e.SuppressKeyPress = true;
-                string next = SerialHistoryStore.History.Next();
+                string next = History.Next();
                 if (next != null) SetInput(next);
             }
             else if (e.KeyCode == Keys.R && e.Control && !e.Alt)
@@ -697,7 +713,7 @@ namespace Vision
             if (Session.State != SerialState.Open) return;
             string cmd = _input.Text;
             SetInput("");
-            SerialHistoryStore.History.ResetNavigation();
+            History.ResetNavigation();
             SendLine(cmd);
         }
 
@@ -720,6 +736,9 @@ namespace Vision
 
         private void BuildOverlays()
         {
+            // Ctrl+F (komut satırında): terminalde arama (G61.5). Terminale doğrudan yazarken Ctrl+F karta gider.
+            _search = new TerminalSearch(_output, _outputHost);
+            _search.Closed += () => _input.Focus();
             _newLinesPill.Click += (s, e) => { ScrollToEnd(); _indicator.OnClick(); SyncPill(); _output.Focus(); };
             // Yalnız kullanıcının kaydırması göstergeyi kapatır (program eklerken gelen kaymalar sayılmaz)
             _output.VScroll += (s, e) => CheckReachedBottom();
@@ -846,6 +865,7 @@ namespace Vision
             {
                 _timer.Dispose();
                 _toastTimer.Dispose();
+                if (_search != null) _search.Dispose();
                 Session.StateChanged -= OnSessionStateChanged;
                 _tips.Dispose();
                 _menu.Dispose();

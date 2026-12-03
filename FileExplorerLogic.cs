@@ -916,67 +916,17 @@ namespace Vision
             return e != null && e.Kind != FsKind.Device && (IsProtectedName(e.Name) || IsProtectedPath(e.FullPath));
         }
 
-        /// <summary>
-        /// Klasörün içinde (alt klasörler dahil) EFI var mı? Silme (xdelete) ve taşıma öncesi denetlenir: klasörler listeleme
-        /// komutuyla tek tek açılır. Bulunursa yolunu, bulunamazsa null döndürür; çok büyük ağaçta denetim tamamlanamazsa
-        /// güvenli tarafta kalınır ("denetlenemedi" metni döner).
-        /// </summary>
-        private async Task<string> FindProtectedInsideAsync(string folder)
-        {
-            BeginWork("EFI denetimi  ·  " + _listCommand + " " + FsPath.Quote(folder));
-            try { return await FindProtectedInsideCoreAsync(folder); }
-            finally { EndWork(); }
-        }
-
-        /// <summary>FindProtectedInsideAsync'in işi (çağıranın süren işi içinde; BeginWork / EndWork yapmaz).</summary>
-        private async Task<string> FindProtectedInsideCoreAsync(string folder)
-        {
-            const int MaxFolders = 300;
-            var queue = new Queue<string>();
-            queue.Enqueue(folder);
-            int visited = 0;
-            {
-                while (queue.Count > 0)
-                {
-                    if (++visited > MaxFolders) return "(" + MaxFolders + " klasörden fazlası var, EFI denetimi tamamlanamadı)";
-                    string dir = queue.Dequeue();
-                    string cmd = _listCommand + " " + FsPath.Quote(dir);
-                    PendingCommand = "EFI denetimi  ·  " + cmd;
-                    Raise();
-                    ShellResponse r = await Exec(cmd, ShortTimeoutSec);
-                    if (r.Failure != null || !r.IsSuccess) continue;   // açılamayan klasör: içinde ne olduğu bilinemez, atlanır
-                    foreach (FsEntry child in LsParser.Parse(r.OutputLines, dir))
-                    {
-                        if (IsProtectedName(child.Name)) return child.FullPath;
-                        if (child.Kind == FsKind.Folder) queue.Enqueue(child.FullPath);
-                    }
-                }
-                return null;
-            }
-        }
-
-        /// <summary>Öğe ya da (klasörse) içindekiler korumalıysa reddeder; değilse null.</summary>
-        private async Task<OpResult> CheckProtectedAsync(FsEntry entry, bool scanInside)
-        {
-            if (IsProtected(entry)) return Reject(ProtectedMessage(entry.Name));
-            if (scanInside && entry.Kind != FsKind.File)
-            {
-                if (Busy) return Reject("Başka bir işlem sürüyor.");
-                string found = await FindProtectedInsideAsync(entry.FullPath);
-                if (found != null)
-                    return Reject("\"" + entry.Name + "\" silinemez / taşınamaz: içinde " + found + " var. " +
-                                  "\"" + ProtectedName + "\" kartın çalışması (açılışı) için gereklidir.");
-            }
-            return null;
-        }
+        // Klasörlerin içi EFI için taranmaz (1.11): kartta tek EFI vardır ve cihazın kökündedir (ör. /ata0a/EFI). Onu
+        // içerebilecek tek klasör cihazın kendisidir; cihazlar zaten silinemez / taşınamaz / yeniden adlandırılamaz.
+        // EFI'nin kendisi ve içindekiler yoldan tanınır (IsProtected), karta komut gönderilmez. Eskiden xdelete / mv
+        // öncesi her alt klasör için ayrı "ll" gönderiliyordu; içindekilerle silme bu yüzden çok yavaştı.
 
         /// <param name="recursive">Klasör içindekilerle birlikte silinsin (xdelete). false: yalnız boş klasör (rmdir).</param>
         public async Task<OpResult> DeleteAsync(FsEntry entry, bool recursive)
         {
             if (entry.Kind == FsKind.Device) return Reject("Cihazlar silinemez.");
-            // EFI korumalı: kendisi, içindekiler ve EFI içeren klasörler (xdelete) silinemez. rmdir yalnız boş klasörü siler.
-            OpResult blocked = await CheckProtectedAsync(entry, recursive);
-            if (blocked != null) return blocked;
+            // EFI korumalı: kendisi ve içindekiler silinemez (yoldan tanınır, karta komut gönderilmez)
+            if (IsProtected(entry)) return Reject(ProtectedMessage(entry.Name));
             string cmd;
             int timeout = ShortTimeoutSec;
             if (entry.Kind == FsKind.File) cmd = "rm " + FsPath.Quote(entry.FullPath);
@@ -991,8 +941,8 @@ namespace Vision
         }
 
         /// <summary>
-        /// Birden çok öğeyi siler (G47, çoklu seçim). Her öğe için tek silmedeki kurallar geçerli (EFI korumalı öğe ve
-        /// EFI içeren klasör atlanır; klasörler recursive ise xdelete, değilse rmdir). Liste ve boş alan bir kez, en sonda
+        /// Birden çok öğeyi siler (G47, çoklu seçim). Her öğe için tek silmedeki kurallar geçerli (EFI korumalı öğe
+        /// atlanır; klasörler recursive ise xdelete, değilse rmdir). Liste ve boş alan bir kez, en sonda
         /// yenilenir. Bağlantı koparsa kalanlar denenmez. Sonuç şeritte: kaç öğe silindi, hangileri silinemedi (neden).
         /// </summary>
         public async Task<OpResult> DeleteManyAsync(IList<FsEntry> entries, bool recursive)
@@ -1011,12 +961,6 @@ namespace Vision
                     PendingCommand = "Siliniyor (" + (i + 1) + "/" + targets.Count + ")  ·  " + e.FullPath;
                     Raise();
                     if (IsProtected(e)) { failed.Add(e.Name + " (korumalı)"); continue; }
-                    if (recursive && e.Kind != FsKind.File)
-                    {
-                        // EFI içeren klasör xdelete ile silinmez (tek silmedeki denetimle aynı)
-                        string found = await FindProtectedInsideCoreAsync(e.FullPath);
-                        if (found != null) { failed.Add(e.Name + " (içinde " + ProtectedName + " var ya da denetlenemedi)"); continue; }
-                    }
                     string cmd;
                     int timeout = ShortTimeoutSec;
                     if (e.Kind == FsKind.File) cmd = "rm " + FsPath.Quote(e.FullPath);
@@ -1063,12 +1007,6 @@ namespace Vision
             if (newName == entry.Name) return Reject("Yeni ad eskisiyle aynı.");
             if (Entries.Any(e => e != entry && string.Equals(e.Name, newName, StringComparison.OrdinalIgnoreCase)))
                 return Reject("\"" + newName + "\" adında bir öğe zaten var.");
-            // EFI içeren bir klasörün adı değişirse EFI'nin yolu da değişir: o da engellenir
-            if (entry.Kind != FsKind.File)
-            {
-                OpResult blocked = await CheckProtectedAsync(entry, true);
-                if (blocked != null) return blocked;
-            }
             string dst = FsPath.Join(ParentOf(entry), newName);
             return await RunAsync("mv " + FsPath.Quote(entry.FullPath) + ", " + FsPath.Quote(dst), ShortTimeoutSec,
                 "\"" + entry.Name + "\" yeniden adlandırılamadı", "\"" + entry.Name + "\" → \"" + newName + "\"");
@@ -1097,9 +1035,8 @@ namespace Vision
                 return Reject("Bir klasör kendi içine taşınamaz / kopyalanamaz.");
             if (!copy)
             {
-                // EFI taşınırsa (yerinden çıkarsa) kart açılamaz: kendisi, içindekiler ve EFI içeren klasörler taşınamaz
-                OpResult blocked = await CheckProtectedAsync(entry, true);
-                if (blocked != null) return blocked;
+                // EFI taşınırsa (yerinden çıkarsa) kart açılamaz: kendisi ve içindekiler taşınamaz
+                if (IsProtected(entry)) return Reject(ProtectedMessage(entry.Name));
             }
 
             string dst = FsPath.Join(destDir, entry.Name);
@@ -1254,6 +1191,34 @@ namespace Vision
         /// Metin dosyasının içeriğini okur: tek argümanlı "copy" dosyayı kabuğun çıktısına basar.
         /// Dönüş: Ok ise Message = içerik.
         /// </summary>
+        /// <summary>
+        /// Dosya açılamadı (görüntüle / birlikte aç / bilgisayara al): neden bulunabilsin diye ayrıntı hatalar.log'a yazılır —
+        /// dosyanın adı, yolu, boyutu, türü, komut, dönüş değeri ve kartın cevabının ilk satırları (YAPILACAKLAR: açılmayan .txt).
+        /// </summary>
+        public static void LogOpenFailure(string step, FsEntry entry, string cmd, ShellResponse resp, string message)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("  dosya: ").Append(entry != null ? entry.FullPath : "?")
+              .Append("  ·  ad uzunluğu: ").Append(entry != null && entry.Name != null ? entry.Name.Length : 0)
+              .Append("  ·  ASCII dışı karakter: ").Append(entry != null && entry.Name != null && entry.Name.Any(c => c > 126) ? "var" : "yok")
+              .Append("  ·  boyut: ").Append(entry != null && entry.Size.HasValue ? entry.Size.Value + " bayt" : "bilinmiyor")
+              .Append("  ·  tür: ").Append(entry != null ? entry.Kind.ToString() : "?").AppendLine();
+            sb.Append("  komut: ").Append(cmd ?? "").AppendLine();
+            sb.Append("  sonuç: ").Append(message ?? "").AppendLine();
+            if (resp != null)
+            {
+                sb.Append("  dönüş: ").Append(resp.ReturnCode.HasValue ? resp.ReturnCode.Value + " (" + resp.ReturnHex + ")" : "yok")
+                  .Append(resp.TimedOut ? "  ·  ZAMAN AŞIMI" : "")
+                  .Append(resp.Failure != null ? "  ·  " + resp.Failure : "").AppendLine();
+                string raw = resp.Raw ?? "";
+                string[] lines = raw.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                sb.Append("  kartın cevabı (ilk satırlar):").AppendLine();
+                foreach (string l in lines.Take(12)) sb.Append("    | ").Append(l.Length > 200 ? l.Substring(0, 200) + "…" : l).AppendLine();
+                if (lines.Length > 12) sb.Append("    | … (").Append(lines.Length - 12).Append(" satır daha)").AppendLine();
+            }
+            ErrorText.LogDetail("DOSYA AÇILAMADI (" + step + ")", sb.ToString().TrimEnd());
+        }
+
         public async Task<OpResult> ReadTextAsync(FsEntry entry)
         {
             if (entry.Kind != FsKind.File && entry.Kind != FsKind.Unknown) return Reject("Yalnız dosyalar görüntülenebilir.");
@@ -1264,7 +1229,7 @@ namespace Vision
             {
                 ShellResponse resp = await Exec(cmd, LongTimeoutSec);
                 OpResult bad = CheckReturn(resp, "\"" + entry.Name + "\" okunamadı", null);
-                if (bad != null) { SetError(bad); return bad; }
+                if (bad != null) { LogOpenFailure("görüntüle", entry, cmd, resp, bad.Message); SetError(bad); return bad; }
                 // Dosya içeriği: istem gibi görünen satırlar da korunur
                 ShellResponse raw = ShellResponse.Parse(cmd, resp.Raw, false);
                 return new OpResult { Ok = true, Message = string.Join("\n", raw.OutputLines), Response = resp };
@@ -1604,7 +1569,7 @@ namespace Vision
                 if (_tp != null) _tp.StartCard("Kartta FTP'ye kopyalanıyor", entryBytes);
                 ShellResponse resp = await Exec(cmd, CopyTimeoutSec(entryBytes));
                 OpResult bad = CheckReturn(resp, "\"" + entry.Name + "\" FTP konumuna kopyalanamadı", null);
-                if (bad != null) { SetError(bad); return bad; }
+                if (bad != null) { LogOpenFailure("FTP'ye kopyala", entry, cmd, resp, bad.Message); SetError(bad); return bad; }
                 onFtp = true;
                 if (_tp != null) _tp.EndCard();
 
@@ -1635,6 +1600,7 @@ namespace Vision
                     try { System.IO.File.Delete(localPath); } catch { }
                     var sz = OpResult.Fail("\"" + entry.Name + "\" doğrulama başarısız: kartta " + DeviceSpace.FormatBytes(entry.Size.Value) +
                                            ", bilgisayara gelen " + DeviceSpace.FormatBytes(got) + ". Dosya silindi; yeniden deneyin.");
+                    LogOpenFailure("boyut doğrulama", entry, cmd, resp, sz.Message);
                     SetError(sz);
                     return sz;
                 }
@@ -2723,6 +2689,155 @@ namespace Vision
         {
             var h = Changed;
             if (h != null) h();
+        }
+    }
+    /// <summary>Kart Dosya Gezgini'nde sıralama sütunu (G61.6). None: kartın verdiği sıra (varsayılan).</summary>
+    public enum FileSortColumn { None = -1, Name = 0, Kind = 1, Size = 2, Modified = 3 }
+
+    /// <summary>
+    /// Kart Dosya Gezgini listesinin sıralaması (G61.6) ve klasörde ada göre arama (G61.7) — arayüzden bağımsız.
+    /// Sıralamada cihazlar ve klasörler her zaman dosyaların üstünde kalır (Windows Gezgini gibi); değeri bilinmeyenler
+    /// (boyut / tarih yok) yön ne olursa olsun sona gider; eşitlikte ad, sonra kartın verdiği sıra.
+    /// </summary>
+    public static class FileListOrder
+    {
+        private static readonly string[] Months = { "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec" };
+
+        public static List<FsEntry> Sort(IList<FsEntry> entries, FileSortColumn column, bool descending, DateTime now)
+        {
+            var list = new List<FsEntry>(entries ?? new List<FsEntry>());
+            if (column == FileSortColumn.None) return list;
+            var index = new Dictionary<FsEntry, int>();
+            for (int i = 0; i < list.Count; i++) index[list[i]] = i;
+            list.Sort((a, b) =>
+            {
+                int c = GroupRank(a).CompareTo(GroupRank(b));
+                if (c != 0) return c;
+                c = CompareBy(a, b, column, descending, now);
+                if (c != 0) return c;
+                c = NaturalCompare(a.Name, b.Name);
+                return c != 0 ? c : index[a].CompareTo(index[b]);
+            });
+            return list;
+        }
+
+        /// <summary>Cihaz 0, klasör 1, türü bilinmeyen 2, dosya 3.</summary>
+        private static int GroupRank(FsEntry e)
+        {
+            switch (e.Kind)
+            {
+                case FsKind.Device: return 0;
+                case FsKind.Folder: return 1;
+                case FsKind.File: return 3;
+                default: return 2;
+            }
+        }
+
+        private static int CompareBy(FsEntry a, FsEntry b, FileSortColumn column, bool descending, DateTime now)
+        {
+            int c;
+            switch (column)
+            {
+                case FileSortColumn.Name:
+                    c = NaturalCompare(a.Name, b.Name);
+                    return descending ? -c : c;
+                case FileSortColumn.Kind:
+                    c = string.Compare(a.KindText, b.KindText, StringComparison.CurrentCultureIgnoreCase);
+                    return descending ? -c : c;
+                case FileSortColumn.Size:
+                    return CompareNullable(SizeKey(a), SizeKey(b), descending);
+                case FileSortColumn.Modified:
+                    return CompareNullable(ParseModified(a.Modified, now), ParseModified(b.Modified, now), descending);
+                default:
+                    return 0;
+            }
+        }
+
+        /// <summary>Boyut: dosyada boyutu, cihazda boş alanı; bilinmiyorsa null.</summary>
+        private static long? SizeKey(FsEntry e)
+        {
+            if (e.Kind == FsKind.Device) return e.Space != null && e.Space.HasFree ? (long?)e.Space.Free : null;
+            return e.Size;
+        }
+
+        /// <summary>Değeri olmayan her zaman sonda; olanlar yöne göre.</summary>
+        private static int CompareNullable<T>(T? a, T? b, bool descending) where T : struct, IComparable<T>
+        {
+            if (!a.HasValue || !b.HasValue) return a.HasValue == b.HasValue ? 0 : a.HasValue ? -1 : 1;
+            int c = a.Value.CompareTo(b.Value);
+            return descending ? -c : c;
+        }
+
+        /// <summary>
+        /// "ll"nin tarih sütunu: "Jun 12 14:30" (yıl yok: içinde bulunulan yıl; o tarih bugünden ileride kalıyorsa
+        /// geçen yıl) ya da "Jun 12 2024". Okunamazsa null.
+        /// </summary>
+        public static DateTime? ParseModified(string text, DateTime now)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string[] p = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length != 3) return null;
+            int month = Array.IndexOf(Months, p[0].ToLowerInvariant()) + 1;
+            int day;
+            if (month <= 0 || !int.TryParse(p[1], out day) || day < 1 || day > 31) return null;
+            int year = now.Year, hour = 0, minute = 0;
+            int colon = p[2].IndexOf(':');
+            if (colon > 0)
+            {
+                if (!int.TryParse(p[2].Substring(0, colon), out hour) || !int.TryParse(p[2].Substring(colon + 1), out minute)) return null;
+                if (hour > 23 || minute > 59) return null;
+            }
+            else if (!int.TryParse(p[2], out year) || year < 1900 || year > 9999) return null;
+            if (day > DateTime.DaysInMonth(year, month)) return null;
+            var d = new DateTime(year, month, day, hour, minute, 0);
+            if (colon > 0 && d > now.AddDays(1))
+            {
+                if (day > DateTime.DaysInMonth(year - 1, month)) return null;
+                d = new DateTime(year - 1, month, day, hour, minute, 0);
+            }
+            return d;
+        }
+
+        /// <summary>
+        /// Doğal sıralama (Windows Gezgini gibi): büyük / küçük harf duyarsız, rakam dizileri sayı olarak karşılaştırılır
+        /// ("log2" &lt; "log10"; baştaki sıfırlar eşitse sona kalan farka bakılır).
+        /// </summary>
+        public static int NaturalCompare(string a, string b)
+        {
+            a = a ?? ""; b = b ?? "";
+            int i = 0, j = 0;
+            while (i < a.Length && j < b.Length)
+            {
+                if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
+                {
+                    int si = i, sj = j;
+                    while (i < a.Length && char.IsDigit(a[i])) i++;
+                    while (j < b.Length && char.IsDigit(b[j])) j++;
+                    string na = a.Substring(si, i - si).TrimStart('0'), nb = b.Substring(sj, j - sj).TrimStart('0');
+                    if (na.Length != nb.Length) return na.Length.CompareTo(nb.Length);
+                    int c = string.CompareOrdinal(na, nb);
+                    if (c != 0) return c;
+                    c = (i - si).CompareTo(j - sj);   // "01" ile "1": kısa olan önce
+                    if (c != 0) return c;
+                }
+                else
+                {
+                    int c = string.Compare(a, i, b, j, 1, StringComparison.CurrentCultureIgnoreCase);
+                    if (c != 0) return c;
+                    i++; j++;
+                }
+            }
+            return (a.Length - i).CompareTo(b.Length - j);
+        }
+
+        /// <summary>Klasörde arama (G61.7): adında sorgu geçen öğelerin sırası (büyük / küçük harf duyarsız). Boş sorgu: boş.</summary>
+        public static List<int> NameMatches(IList<FsEntry> entries, string query)
+        {
+            var result = new List<int>();
+            if (entries == null || string.IsNullOrEmpty(query)) return result;
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i] != null && (entries[i].Name ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) result.Add(i);
+            return result;
         }
     }
 }

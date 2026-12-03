@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace Vision
@@ -107,8 +108,9 @@ namespace Vision
     /// Komut geçmişi. Yukarı ok daha eski komuta, aşağı ok daha yeniye gider;
     /// en yeninin de ötesine inince kullanıcının yazmakta olduğu metne (taslağa) döner.
     /// Aynı komut yinelenmez (en yeniye taşınır), boş komut saklanmaz.
-    /// Varsayılan kurucuyla oluşturulan tüm nesneler (her kart + genel komut çubuğu) AYNI kalıcı listeyi
-    /// paylaşır (CommandHistoryStore): uygulama kapanıp açılınca geçmiş ve otomatik tamamlama korunur.
+    /// Tüm kartlar ve genel komut çubuğu AYNI kalıcı ortak listeyi paylaşır (CommandHistoryStore): uygulama kapanıp
+    /// açılınca geçmiş ve otomatik tamamlama korunur. 1.11'den beri (G61.2) kartlar komutu ayrıca kendi geçmişine de
+    /// yazar (IP'ye göre, CommandHistoryStore.PerCard); öneri, ↑ / ↓ ve arama önce o kartın komutlarını kullanır.
     /// Gezinme konumu (↑/↓) her nesnenin kendisinindir.
     /// </summary>
     public sealed class CommandHistory
@@ -118,27 +120,67 @@ namespace Vision
 
         private readonly List<string> _items;
         private readonly Action _changed;
-        private int _index = -1;          // -1: geçmişte gezinilmiyor
+        private readonly KeyedHistoryStore _perSource;
+        private readonly Func<string> _sourceKey;
+        private List<string> _nav;        // null: geçmişte gezinilmiyor; gezinirken başta alınan sıra (bu kaynak → ortak)
+        private int _navPos;
         private string _draft = "";
 
-        /// <summary>Ortak, kalıcı geçmiş (tüm kartlar ve genel komut çubuğu).</summary>
+        /// <summary>Ortak, kalıcı geçmiş (genel komut çubuğu: birden çok karta gönderdiği için kaynağı yok).</summary>
         public CommandHistory() : this(CommandHistoryStore.SharedItems, CommandHistoryStore.Save) { }
 
-        /// <summary>Verilen listeyi kullanan geçmiş; changed: liste değişince çağrılır (kaydetme). Test / ayrı geçmiş için.</summary>
-        public CommandHistory(List<string> items, Action changed)
+        /// <summary>
+        /// Verilen ortak listeyi kullanan geçmiş; changed: liste değişince çağrılır (kaydetme). perSource / sourceKey
+        /// verilirse (kart: IP, seri: port) komutlar o kaynağın geçmişine de yazılır; öneri, ↑ / ↓ ve arama önce o
+        /// kaynağın komutlarını, sonra ortak geçmişi kullanır (1.11, G61.2).
+        /// </summary>
+        public CommandHistory(List<string> items, Action changed, KeyedHistoryStore perSource = null, Func<string> sourceKey = null)
         {
             _items = items ?? new List<string>();
             _changed = changed;
+            _perSource = perSource;
+            _sourceKey = sourceKey;
         }
 
-        public int Count { get { return _items.Count; } }
+        /// <summary>
+        /// Kütüphane adayları (G61.3): verilirse otomatik tamamlama ve Tab, geçmişteki eşleşmelerden SONRA bunları da
+        /// önerir. ↑ / ↓ ve geçmiş penceresi kütüphaneyi kullanmaz (orada yalnız yazılmış komutlar). null: kütüphane yok.
+        /// </summary>
+        public Func<IList<LibraryCompletion>> Library { get; set; }
 
-        /// <summary>Eskiden yeniye komutlar.</summary>
+        /// <summary>Bu kaynağın komutları (eskiden yeniye); kaynak yoksa boş.</summary>
+        public IList<string> OwnItems
+        {
+            get
+            {
+                if (_perSource == null || _sourceKey == null) return new List<string>().AsReadOnly();
+                return _perSource.Items(_sourceKey());
+            }
+        }
+
+        /// <summary>Tüm komutlar, kullanılacak sırayla: önce bu kaynağınkiler, sonra ortak geçmiş; her grupta en yeni önce.</summary>
+        public List<string> Ordered()
+        {
+            IList<string> own = OwnItems;
+            var result = new List<string>(own.Count + _items.Count);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = own.Count - 1; i >= 0; i--) if (seen.Add(own[i])) result.Add(own[i]);
+            for (int i = _items.Count - 1; i >= 0; i--) if (seen.Add(_items[i])) result.Add(_items[i]);
+            return result;
+        }
+
+        /// <summary>Komut sayısı (bu kaynak + ortak, tekrarsız).</summary>
+        public int Count { get { return Ordered().Count; } }
+
+        /// <summary>Bu kaynakta yazılmış komut sayısı.</summary>
+        public int OwnCount { get { return OwnItems.Count; } }
+
+        /// <summary>Ortak geçmiş, eskiden yeniye.</summary>
         public IList<string> Items { get { return _items.AsReadOnly(); } }
 
         /// <summary>
-        /// Komutu geçmişe ekler. Aynı komut daha önce varsa yinelenmez, en yeniye taşınır
-        /// (↑ ve otomatik tamamlama en son kullanılanı önce bulur). Boş ya da çok satırlı komut saklanmaz.
+        /// Komutu geçmişe ekler (ortak geçmişe ve varsa bu kaynağınkine). Aynı komut daha önce varsa yinelenmez, en yeniye
+        /// taşınır (↑ ve otomatik tamamlama en son kullanılanı önce bulur). Boş ya da çok satırlı komut saklanmaz.
         /// </summary>
         public void Add(string command)
         {
@@ -152,44 +194,45 @@ namespace Vision
                     while (_items.Count > MaxItems) _items.RemoveAt(0);
                     OnChanged();
                 }
+                if (_perSource != null && _sourceKey != null) _perSource.Add(_sourceKey(), command);
             }
             ResetNavigation();
         }
 
-        /// <summary>Komutu geçmişten siler (varsa). Silindiyse true.</summary>
+        /// <summary>Komutu geçmişten siler: ortak geçmişten ve TÜM kaynakların geçmişinden (yeniden önerilmesin). Silindiyse true.</summary>
         public bool Remove(string command)
         {
-            int i = command == null ? -1 : _items.LastIndexOf(command);
-            if (i < 0) return false;
-            _items.RemoveAt(i);
+            if (command == null) return false;
+            bool any = false;
+            int i = _items.LastIndexOf(command);
+            if (i >= 0) { _items.RemoveAt(i); any = true; }
+            if (_perSource != null && _perSource.RemoveEverywhere(command)) any = true;
+            if (!any) return false;
             ResetNavigation();
-            OnChanged();
+            if (i >= 0) OnChanged();
             return true;
         }
 
-        /// <summary>Tüm geçmişi siler.</summary>
+        /// <summary>Tüm geçmişi siler (ortak geçmiş ve tüm kaynakların geçmişi).</summary>
         public void Clear()
         {
-            if (_items.Count == 0) return;
-            _items.Clear();
+            bool had = _items.Count > 0;
+            if (_perSource != null) _perSource.ClearAll();
             ResetNavigation();
+            if (!had) return;
+            _items.Clear();
             OnChanged();
         }
 
         /// <summary>
-        /// Geriye doğru arama (Ctrl+R): metni İÇEREN komutlar, EN YENİDEN eskiye (büyük/küçük harf duyarsız).
-        /// Boş sorgu tüm geçmişi en yeniden eskiye döndürür.
+        /// Geriye doğru arama (Ctrl+R): metni İÇEREN komutlar (büyük/küçük harf duyarsız), Ordered sırasıyla (önce bu
+        /// kaynağınkiler, her grupta en yeni önce). Boş sorgu tüm geçmişi döndürür.
         /// </summary>
         public List<string> Search(string query)
         {
-            var result = new List<string>();
             string q = query ?? "";
-            for (int i = _items.Count - 1; i >= 0; i--)
-            {
-                string c = _items[i];
-                if (q.Length == 0 || c.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) result.Add(c);
-            }
-            return result;
+            if (q.Length == 0) return Ordered();
+            return Ordered().Where(c => c.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
         }
 
         private void OnChanged()
@@ -199,55 +242,90 @@ namespace Vision
         }
 
         /// <summary>↑/↓ ile geçmişte geziniliyor mu?</summary>
-        public bool IsNavigating { get { return _index != -1; } }
+        public bool IsNavigating { get { return _nav != null; } }
 
         /// <summary>
-        /// Otomatik tamamlama önerisi: yazılanla başlayan (büyük/küçük harf duyarsız), ondan uzun, EN SON kullanılan komut.
-        /// Öneri yoksa null.
+        /// Otomatik tamamlama adayları: yazılanla başlayan (büyük/küçük harf duyarsız), ondan uzun komutlar; önce bu
+        /// kaynağınkiler, sonra ortak geçmiş (her grupta en son kullanılan önce), en sonda Komut Kütüphanesi (alfabetik,
+        /// geçmiştekiler tekrarlanmaz). Tab bu sırayla dolaşır.
         /// </summary>
-        public string Suggest(string typed)
+        public List<string> Candidates(string typed)
         {
-            if (string.IsNullOrEmpty(typed)) return null;
-            for (int i = _items.Count - 1; i >= 0; i--)
+            if (string.IsNullOrEmpty(typed)) return new List<string>();
+            Func<string, bool> match = c => c.Length > typed.Length && c.StartsWith(typed, StringComparison.OrdinalIgnoreCase);
+            List<string> result = Ordered().Where(match).ToList();
+            IList<LibraryCompletion> lib = LibraryItems();
+            if (lib.Count > 0)
             {
-                string c = _items[i];
-                if (c.Length > typed.Length && c.StartsWith(typed, StringComparison.OrdinalIgnoreCase)) return c;
+                var seen = new HashSet<string>(result, StringComparer.Ordinal);
+                foreach (LibraryCompletion l in lib)
+                    if (match(l.Text) && seen.Add(l.Text)) result.Add(l.Text);
             }
-            return null;
+            return result;
         }
 
-        /// <summary>Daha eski komut. Gidilecek yer yoksa null (metin değişmesin).</summary>
+        private IList<LibraryCompletion> LibraryItems()
+        {
+            Func<IList<LibraryCompletion>> f = Library;
+            IList<LibraryCompletion> lib = f != null ? f() : null;
+            return lib ?? new List<LibraryCompletion>();
+        }
+
+        /// <summary>
+        /// Aday kütüphaneden geliyorsa (geçmişte yoksa) soluk öneride yanında gösterilecek kısa açıklama; geçmişteki bir
+        /// komutsa ya da açıklaması yoksa null. Açıklaması olmayan kütüphane adayı için boş metin döner.
+        /// </summary>
+        public string LibraryHint(string candidate)
+        {
+            if (string.IsNullOrEmpty(candidate)) return null;
+            IList<LibraryCompletion> lib = LibraryItems();
+            if (lib.Count == 0) return null;
+            LibraryCompletion hit = lib.FirstOrDefault(l => l.Text == candidate);
+            if (hit == null || Ordered().Contains(candidate)) return null;
+            return hit.Hint ?? "";
+        }
+
+        /// <summary>Otomatik tamamlama önerisi: ilk aday (bu kaynağın en son kullanılanı, yoksa ortak geçmişinki). Yoksa null.</summary>
+        public string Suggest(string typed)
+        {
+            return Candidates(typed).FirstOrDefault();
+        }
+
+        /// <summary>Daha eski komut (önce bu kaynağınkiler, sonra ortak geçmiş). Gidilecek yer yoksa null (metin değişmesin).</summary>
         public string Previous(string currentText)
         {
-            if (_items.Count == 0) { ResetNavigation(); return null; }
-            if (_index == -1)
+            if (_nav == null)
             {
+                List<string> ordered = Ordered();
+                if (ordered.Count == 0) return null;
+                _nav = ordered;
+                _navPos = 0;
                 _draft = currentText ?? "";
-                _index = _items.Count - 1;
+                return _nav[0];
             }
-            else if (_index >= _items.Count) _index = _items.Count - 1;   // ortak liste başka yerde kısalmış olabilir
-            else if (_index > 0) _index--;
-            else return null;
-            return _items[_index];
+            if (_navPos >= _nav.Count - 1) return null;
+            _navPos++;
+            return _nav[_navPos];
         }
 
         /// <summary>Daha yeni komut; en yeninin ötesinde taslak döner. Gezinilmiyorsa null.</summary>
         public string Next()
         {
-            if (_index == -1) return null;
-            _index++;
-            if (_index >= _items.Count)
+            if (_nav == null) return null;
+            _navPos--;
+            if (_navPos < 0)
             {
                 string draft = _draft;
                 ResetNavigation();
                 return draft;
             }
-            return _items[_index];
+            return _nav[_navPos];
         }
 
         public void ResetNavigation()
         {
-            _index = -1;
+            _nav = null;
+            _navPos = 0;
             _draft = "";
         }
     }

@@ -6,7 +6,8 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// Komut geçmişi penceresi: daha önce yazılmış TÜM komutlar en yeniden eskiye listelenir. Üstteki arama kutusu
+    /// Komut geçmişi penceresi: daha önce yazılmış TÜM komutlar en yeniden eskiye listelenir (1.11'den beri önce bu kartta /
+    /// portta yazılanlar — G61.2). Üstteki arama kutusu
     /// geriye doğru arama (reverse search, Ctrl+R) yapar: yazdıkça yalnız metni içeren komutlar kalır, eşleşen kısım vurgulanır.
     /// Seçilen komut komut satırına yazılır (GÖNDERİLMEZ; kullanıcı düzenleyip Enter'a basar).
     ///   ↑/↓ seç · Enter / çift tık: komut satırına al · Ctrl+R: sonraki (daha eski) eşleşme · Shift+Del (listede Del): geçmişten sil · Esc: kapat
@@ -162,7 +163,7 @@ namespace Vision
                                               : "\"" + q + "\" içeren komut bulunamadı.";
             _empty.Visible = !any;
             _list.Visible = any;
-            _count.Text = q.Length == 0 ? _history.Count + " komut  ·  en yeni üstte"
+            _count.Text = q.Length == 0 ? _history.Count + " komut  ·  " + (_history.OwnCount > 0 ? "önce burada yazılanlar, " : "") + "en yeni üstte"
                                         : _list.Items.Count + " eşleşme  /  " + _history.Count + " komut";
             _count.Size = _count.PreferredSize;
             UpdateButtons();

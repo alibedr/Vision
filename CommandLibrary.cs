@@ -642,4 +642,90 @@ namespace Vision
             list.Sort((x, y) => string.Compare(x.Name, y.Name, Turkish, CompareOptions.IgnoreCase));
         }
     }
+    /// <summary>Otomatik tamamlamada önerilebilecek bir kütüphane satırı (G61.3).</summary>
+    public sealed class LibraryCompletion
+    {
+        /// <summary>Komut satırına yazılacak metin (yazılışın bir satırı, " // açıklama" kısmı olmadan).</summary>
+        public string Text { get; set; }
+        /// <summary>Soluk öneride metnin yanında gösterilen kısa açıklama (satırın açıklaması, yoksa komutunki).</summary>
+        public string Hint { get; set; }
+    }
+
+    /// <summary>
+    /// Komut Kütüphanesi'nden otomatik tamamlama (G61.3): gömülü kütüphanedeki her komutun yazılış satırları aday olur;
+    /// geçmişte eşleşen komut yoksa (önce bu kartın geçmişi, sonra ortak geçmiş) önerilir. Vision'ı yeni kullanan,
+    /// geçmişi boş biri de yazmaya başlayınca kütüphaneden tamamlanır. Liste ilk kullanımda bir kez kurulur.
+    /// </summary>
+    public static class LibraryCompletions
+    {
+        /// <summary>Açıklamanın soluk öneride gösterilecek en fazla uzunluğu.</summary>
+        public const int MaxHintLength = 48;
+
+        private static List<LibraryCompletion> _all;
+
+        /// <summary>Gömülü kütüphanenin adayları (okunamazsa boş liste; tamamlama yalnız geçmişle sürer).</summary>
+        public static IList<LibraryCompletion> All()
+        {
+            if (_all == null)
+            {
+                try
+                {
+                    CommandLibrary lib = CommandLibrary.Embedded();
+                    lib.Load();
+                    _all = Build(lib.Items);
+                }
+                catch (Exception ex)
+                {
+                    ErrorText.LogTechnical("kütüphane tamamlama listesi", ex);
+                    _all = new List<LibraryCompletion>();
+                }
+            }
+            return _all;
+        }
+
+        /// <summary>
+        /// Komutların yazılış satırlarından adaylar: boş satırlar ve " // açıklama" kısmı atılır, aynı metin bir kez
+        /// alınır (ilk geçtiği komutun açıklamasıyla). Yazılışı olmayan komutun adı aday olur. Sıra: alfabetik.
+        /// </summary>
+        public static List<LibraryCompletion> Build(IEnumerable<CommandDoc> docs)
+        {
+            var result = new List<LibraryCompletion>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (CommandDoc d in docs ?? Enumerable.Empty<CommandDoc>())
+            {
+                if (d == null) continue;
+                string docHint = ShortHint(d.Description);
+                bool any = false;
+                foreach (string raw in CommandLibrary.NormalizeText(d.Usage).Split('\n'))
+                {
+                    string text = CommandLibrary.StripComment(raw).Trim();
+                    if (text.Length == 0) continue;
+                    any = true;
+                    if (!seen.Add(text)) continue;
+                    string rest = raw.TrimStart();
+                    rest = rest.Length > text.Length ? rest.Substring(text.Length).Trim() : "";
+                    string lineHint = rest.StartsWith("//") ? ShortHint(rest.Substring(2)) : null;
+                    result.Add(new LibraryCompletion { Text = text, Hint = lineHint ?? docHint });
+                }
+                string name = (d.Name ?? "").Trim();
+                if (!any && name.Length > 0 && seen.Add(name)) result.Add(new LibraryCompletion { Text = name, Hint = docHint });
+            }
+            result.Sort((x, y) => string.Compare(x.Text, y.Text, StringComparison.OrdinalIgnoreCase));
+            return result;
+        }
+
+        /// <summary>Açıklamanın ilk cümlesi, en fazla MaxHintLength karakter ("…" ile kısaltılır). Boşsa null.</summary>
+        public static string ShortHint(string description)
+        {
+            string s = CommandLibrary.NormalizeText(description).Trim();
+            if (s.Length == 0) return null;
+            int cut = s.IndexOf('\n');
+            if (cut >= 0) s = s.Substring(0, cut);
+            int dot = s.IndexOf(". ", StringComparison.Ordinal);
+            if (dot > 0) s = s.Substring(0, dot);
+            s = s.Trim().TrimEnd('.', ':');
+            if (s.Length > MaxHintLength) s = s.Substring(0, MaxHintLength - 1).TrimEnd() + "…";
+            return s.Length == 0 ? null : s;
+        }
+    }
 }

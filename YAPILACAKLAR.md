@@ -18,26 +18,34 @@ durur.
 
 - [ ] **Kart Dosya Gezgini'nde bazı .txt dosyaları çift tıklayınca açılmıyor**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Nasıl çalışıyor:* Çift tık → dosya kartta geçici bir adla (`_tkt_xxxxxxxx_<ad>`) FTP klasörüne kopyalanır → bilgisayara
-    indirilir → boyutu doğrulanır → salt okunur kopya Windows'un varsayılan uygulamasıyla açılır. Hangi adımda takıldığı
-    henüz bilinmiyor.
-  - *Muhtemel nedenler:* Dosya adı (uzun ad — geçici ad önüne 14 karakter ekliyor —, boşluk, Türkçe / özel karakter);
-    kartın `ll` çıktısında dosyanın boyutu ya da türü yanlış okunması (boyut doğrulaması başarısız olur ya da klasör
-    sanılır); 0 baytlık dosya; FTP bilgisi alınamayınca "Metin olarak aç" yoluna düşülmesi.
-  - *Gereken bilgi:* Açılmayan dosyanın adı, kartta bulunduğu klasör ve boyutu; çift tıklayınca ne olduğu (hiçbir şey mi,
-    şeritte bir hata mı — metni); `logs\hatalar.log`; mümkünse o klasörde kartta `ll` çıktısı.
+  - *Nasıl çalışıyor:* **Çift tık / Enter** dosyayı telnet üzerinden okur (`copy "dosya"`) ve Vision'ın metin penceresinde
+    gösterir. **Birlikte aç (Ctrl+Enter, sağ tık)** ise dosyayı kartta geçici adla (`_tkt_xxxxxxxx_<ad>`) FTP klasörüne
+    kopyalar → indirir → boyutunu doğrular → salt okunur kopyayı Windows uygulamasıyla açar. Kullanıcının hangisini
+    kastettiği ve hangi adımda takıldığı henüz bilinmiyor.
+  - *Muhtemel nedenler:* 1 MB'tan büyük dosyada "yine de görüntülensin mi?" sorusu; telnet okumasında zaman aşımı; ad
+    (Türkçe / özel karakter, boşluk, uzun ad) kartta farklı görünüp `copy`'nin başarısız olması; içerikte çok kontrol
+    karakteri (renk kodlu log, UTF-16 metin) → "İkili dosya" uyarısında İptal; FTP bilgisi alınamaması.
+  - *1.11'de eklenen:* Dosya açılamadığında `logs\hatalar.log`'a "DOSYA AÇILAMADI" kaydı yazılıyor (dosya yolu, boyut,
+    tür, adda ASCII dışı karakter, komut, dönüş değeri, zaman aşımı, kartın cevabının ilk satırları; ikili dosya
+    uyarısında vazgeçme ve FTP bilgisi alınamaması da). `FileBrowser.LogOpenFailure`.
+  - *Gereken bilgi:* Kullanıcı 1.11 ile aynı dosyayı yeniden açmayı denesin; `logs\hatalar.log`'u ve dosyayı nasıl açmaya
+    çalıştığını (çift tık mı, Birlikte aç mı) göndersin.
   - *Öncelik:* Hata — gruplanmayı beklemeden, bilgi gelince düzeltilir.
 
 ---
 
 ## Planlanan gruplar
 
-### Dosya aktarımı (1.11 adayı)
+### Dosya aktarımı (1.12 adayı)
 
 İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
 
 - [ ] **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
+  - *Karar (Ali, 03.12.2026):* 1.11'e alınmadı. Sürükle-bırak ve "Bilgisayara kaydet" ihtiyacın çoğunu karşılıyor;
+    otomatik güncellemeden sonra kullanıcılara hâlâ gerekli mi diye sorulacak. Konuşulan tasarım: kartta Ctrl+C
+    100 MB altını hemen indirir (üstü sorulur), Vision'da Ctrl+V aynı kartta kartın `copy`'siyle, başka kartta
+    indir + yükle; Ctrl+X yok.
   - *İstek:* Sürükle-bırak dışında, Windows Gezgini'nde kopyalanan dosya / klasör Vision'da Ctrl+V ile karta yüklensin;
     kartta seçilen dosyalar Ctrl+C ile kopyalanıp bilgisayarda istenen klasöre Ctrl+V ile alınsın.
   - *Not:* Karttan alma yönünde dosyanın önce karttan indirilmesi gerekir; Windows ancak ondan sonra yapıştırabilir.
@@ -54,54 +62,24 @@ durur.
 
 ### Terminalde kolaylık
 
-Üçü de komut satırı / terminal kullanımını hızlandırıyor; birlikte yapılabilir. Kart öncelikli tamamlama ile
-kütüphaneden tamamlama aynı öneri sırasına dokunduğu için birlikte tasarlanmalı; yanlış karta yanlış komut gitme riski
-taşıdığı için grubun ilk işi kart öncelikli tamamlamadır.
+- [ ] **Kütüphaneden tamamlama seri komut satırında da olsun mu?**
+  - *Kaynak:* 1.11 çalışması · 01.12.2026
+  - *Not:* Şimdilik yalnız Telnet (kart komut satırı ve genel komut çubuğu). Seri port çoğunlukla BIOS / boot için
+    kullanılıyorsa öneriler yanıltabilir; kart açıldıktan sonra seriden VxWorks komutu yazılıyorsa işe yarar. Karar
+    verilince `SerialHistoryStore.For` içinde `Library` atanır.
 
-- [ ] **Otomatik tamamlama ve ↑ / ↓ önce o kartın geçmişinden**
-  - *Kaynak:* Kullanıcı geri bildirimi · 01.12.2026
-  - *Sorun:* Aynı komutu iki kartta farklı sonla yazan kişi (ör. A'da `ifShow "gei0"`, B'de `ifShow "gei1"`) A'da
-    `ifShow` yazıp Tab'a basınca B'de en son yazılanı alıyor; kontrol etmezse yanlış komut gidiyor. Nedeni: tüm
-    kartlar ve genel komut çubuğu tek ortak geçmişi (`KomutGecmisi.txt`) kullanıyor, komutun hangi karta yazıldığı
-    tutulmuyor; `CommandHistory.Suggest` yazılanla başlayan en son komutu döndürüyor. ↑ / ↓ de aynı listede geziyor.
-  - *Karar (Ali, 01.12.2026):*
-    - Her komutun gönderildiği kart da saklanır; kart **IP** ile tanınır (ad değişebilir).
-    - Kart başına geçmiş **kalıcıdır** (uygulama kapanıp açılınca korunur). Dosya biçimi geriye uyumlu genişletilir;
-      eski `KomutGecmisi.txt` sorunsuz okunur.
-    - Öneri sırası: **bu kartın geçmişi → ortak geçmiş → Komut Kütüphanesi.** Başka kartta yazılan komut yine
-      önerilir ama o kartın kendi komutu her zaman önce gelir.
-    - **Tab'a yeniden basınca sıradaki eşleşme** (aynı kartta birden çok varyant varsa, aynı sırayla).
-    - **↑ / ↓ de kart önceliklidir:** önce bu kartta yazılanlar, sonra ortak geçmiş.
-    - Genel komut çubuğu birden çok karta gönderdiği için ortak geçmişi kullanmaya devam eder.
-    - **Seri** tarafında aynı mantık **port başına** uygulanır (seri geçmişi zaten ayrı).
-  - *Not:* Önerinin başka karttan geldiğini gösteren işaret şimdilik yok (az öğe); 1. ve 2. madde çoğu durumu
-    çözüyor. Geçmiş penceresi (Ctrl+R) ve silme işlemleri kart bilgisiyle tutarlı kalmalı.
+### Kart Dosya Gezgini
 
-- [ ] **Terminalde arama (Ctrl+F)**
-  - *Kaynak:* Ali · 20.11.2026
-  - *İstek:* Telnet ve seri terminalde metin arama: eşleşenler vurgulansın, Enter / F3 ile sonrakine, Shift+F3 ile
-    öncekine gidilsin. Bugün Ctrl+F yalnız Komut Kütüphanesi'nde arıyor.
-  - *Not:* Ctrl+F terminal odaktayken terminalde, Komut Kütüphanesi'ndeyken orada aramalı. Seri pencerede Ctrl+F karta
-    da gidebilir (TeraTerm'de yok, kartta anlamı yok); seri tarafta arama kısayolu ayrıca düşünülmeli. Ekran (BIOS)
-    görünümünde arama gerekmez.
-- [ ] **Komut Kütüphanesi'ndeki komutlar otomatik tamamlamada**
-  - *Kaynak:* Ali · 20.11.2026
-  - *İstek:* Otomatik tamamlama bugün yalnız komut geçmişinden öneriyor; Vision'ı yeni kullanan birinin geçmişi boş
-    olduğu için hiç öneri çıkmıyor. Kütüphanedeki komutlar (yazılışlarıyla) da önerilsin; yeni başlayan biri komut
-    yazmaya başlayınca kütüphaneden tamamlansın.
-  - *Not:* Öneri sırası: bu kartın geçmişi → ortak geçmiş → kütüphane (kart öncelikli tamamlamayla birlikte).
-    Kütüphane önerisi soluk metinde ayırt edilebilir olmalı (ör. yanında kısa açıklama). Seri komut satırında da
-    geçerli olsun mu, karar verilecek.
+- [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
+  - *Kaynak:* Kullanıcı isteği · 03.12.2026 (60 GB'lık diske tarihli adlarla kayıt alan kullanıcı)
+  - *Durum:* Ek istek gelirse ele alınacak (içinde bulunulan klasörde arama zaten var: Ctrl+F).
+  - *Not:* Kartın kabuğunda `find` yok; her klasör ayrı `ll` (klasör başına bir telnet gidiş-dönüşü). Sonuçlar
+    geldikçe listede (Yol sütunuyla), durdurulabilir, taranan klasör sayısı şeritte. Önce sorulacak: kayıtlar tek
+    klasörde mi, gün / ay alt klasörlerinde mi; dosya adı örneği; klasör başına dosya sayısı; tarih aralığıyla arama
+    gerekiyor mu.
 
 ### Altyapı
 
-- [ ] **Yeni sürüm bildirimi**
-  - *Kaynak:* Ali · 20.11.2026
-  - *İstek:* Herkes Vision'ı iç ağ klasöründen kendi bilgisayarına kopyalıyor; eski sürümle çalışan kalabiliyor. Vision
-    açılışta yeni sürüm olup olmadığına bakıp haber versin ("Vision 1.11 çıktı — klasörü aç").
-  - *Not:* Bakılacak yer ayarlardan (iç ağ klasörünün yolu; boşsa kapalı). Klasöre ulaşılamazsa sessiz geçilir, açılışı
-    geciktirmez. Kendiliğinden güncelleme yok; yalnız bildirim. Sürüm, klasördeki `Vision.exe`'nin dosya sürümünden
-    (1.10.1.0) okunur.
 - [ ] **Çok kartlı kullanımda performans**
   - *Kaynak:* Kullanıcı sorusu (tek kartta yük yok, Görev Yöneticisi'nde %0,1–0,2) · 20.11.2026
   - *İstek:* Çok kart aynı anda log basınca ekran çizimi ağırlaşmasın.
@@ -109,26 +87,6 @@ taşıdığı için grubun ilk işi kart öncelikli tamamlamadır.
     sınırına ulaşınca her eklemede eski satırlar siliniyor (geçmişte %10 pay var, ekranda yok). Öneriler: ekranda da %10
     pay; pencere küçültülmüşken çizmemek; görünmeyen kartları daha seyrek çizmek; Sentinel sekmesi görünmüyorken
     sayfayı askıya almak. Önce 20 kartlık sahte log akışıyla ölçülmeli.
-
-### Küçük işler
-
-Herhangi bir sürüme eklenebilir.
-
-- [ ] **Seri sekmesinin adı "Seri Kanal" olsun**
-  - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Not:* Sekme adı, ipuçları, tur ve kılavuz birlikte güncellenir.
-- [ ] **Klasör silme / taşıma / yeniden adlandırmada EFI taramasını kaldırmak**
-  - *Kaynak:* Kullanıcı geri bildirimi · 30.11.2026
-  - *Sorun:* Klasörü içindekilerle silmek, hızlı olması gerekirken uzun sürüyor; bu sırada şeritte sürekli
-    "EFI denetimi · ll …" yazıyor. Vision işlemden önce klasör ağacındaki her alt klasör için karta ayrı bir `ll`
-    gönderip içinde `EFI` arıyor (`FindProtectedInsideCoreAsync`, en fazla 300 klasör; daha büyükse işlem reddediliyor).
-    Çoklu silmede her klasör için ayrı tarama yapılıyor.
-  - *Karar:* Kartta tek bir EFI var ve o da cihazın kökünde (ör. `/ata0a/EFI`). Onu içerebilecek tek klasör cihazın
-    kendisi; cihazlar zaten silinemiyor / taşınamıyor. EFI ve içindekiler yol kontrolüyle (`IsProtectedPath`, karta
-    komut gönderilmeden) korunmaya devam eder. Derin tarama gereksiz.
-  - *Yapılacak:* `CheckProtectedAsync` çağrılarından tarama kaldırılır (silme, taşıma, yeniden adlandırma);
-    `DeleteManyAsync`'teki tarama kaldırılır; `FindProtectedInside*` silinir. G21.3 ve kılavuzdaki "Vision silmeden /
-    taşımadan önce klasörün içini tarar" ifadesi güncellenir.
 
 ---
 

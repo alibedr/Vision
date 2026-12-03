@@ -52,6 +52,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="AppInfo.cs" />
+    <Compile Include="AppUpdate.cs" />
     <Compile Include="HelpMarkdown.cs" />
     <Compile Include="HelpDialog.cs">
       <SubType>Form</SubType>
@@ -61,6 +62,7 @@
     <Compile Include="CardSession.cs" />
     <Compile Include="ConnectionMonitor.cs" />
     <Compile Include="SelectionLogic.cs" />
+    <Compile Include="TerminalSearch.cs" />
     <Compile Include="TerminalText.cs" />
     <Compile Include="InputAutoComplete.cs" />
     <Compile Include="CommandHistoryStore.cs" />
@@ -157,6 +159,9 @@
       <DependentUpon>FileExplorerView.cs</DependentUpon>
     </Compile>
     <Compile Include="FileExplorerView.Operations.cs">
+      <DependentUpon>FileExplorerView.cs</DependentUpon>
+    </Compile>
+    <Compile Include="FileExplorerView.Search.cs">
       <DependentUpon>FileExplorerView.cs</DependentUpon>
     </Compile>
     <Compile Include="ExplorerDialogs.cs" />

@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// "Seri" sekmesi: solda bilgisayarda görünen COM portları (adlarıyla), sağda telnet'teki gibi en fazla
+    /// "Seri Kanal" sekmesi: solda bilgisayarda görünen COM portları (adlarıyla), sağda telnet'teki gibi en fazla
     /// 12 pencerelik ızgara. Porta çift tıklamak (ya da "Aç") pencereyi açıp portu açar; pencereler büyütülebilir.
     /// Telnet altyapısından bağımsızdır.
     /// </summary>
@@ -227,7 +227,7 @@ namespace Vision
                     _save();
                 }
                 session = new SerialSession(pr);
-                session.LineEntered += line => SerialHistoryStore.History.Add(line);
+                session.LineEntered += line => SerialHistoryStore.For(port).Add(line);   // port önceliği (G61.2)
                 string key = port;
                 session.StateChanged += () =>
                 {

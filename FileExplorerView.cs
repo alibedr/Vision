@@ -122,6 +122,8 @@ namespace Vision
             listHost.Controls.Add(_overlay);
             listHost.Controls.Add(_list);
             listHost.Resize += (s, e) => PlaceOverlay(listHost);
+            BuildFind(listHost);                                   // Ctrl+F: klasörde ada göre arama (G61.7)
+            _list.ColumnClick += (s, e) => OnColumnClick(e.Column);   // başlığa tıklayınca sıralama (G61.6)
             _list.Resize += (s, e) => FitLastColumn();
             Theme.ApplyDarkScrollBars(_list);
 
@@ -176,7 +178,10 @@ namespace Vision
             };
             _list.KeyDown += async (s, e) =>
             {
-                if (e.Control && e.KeyCode == Keys.A) { e.SuppressKeyPress = true; SelectAll(); }
+                if (e.Control && !e.Alt && !e.Shift && e.KeyCode == Keys.F) { e.SuppressKeyPress = true; OpenFind(); }
+                else if (e.KeyCode == Keys.F3 && !e.Control && !e.Alt && FindOpen) { e.SuppressKeyPress = true; FindStep(!e.Shift); }
+                else if (e.KeyCode == Keys.Escape && FindOpen) { e.SuppressKeyPress = true; CloseFind(); }
+                else if (e.Control && e.KeyCode == Keys.A) { e.SuppressKeyPress = true; SelectAll(); }
                 else if (e.KeyCode == Keys.Back) { e.SuppressKeyPress = true; if (_browser != null) await _browser.BackAsync(); }
                 else if (e.KeyCode == Keys.F5) { e.SuppressKeyPress = true; await RefreshCurrentAsync(); }
                 else await HandleOperationKeyAsync(e);
@@ -468,16 +473,19 @@ namespace Vision
 
         private readonly ToolTip _navTips = new DarkToolTip();
 
-        private void FillList(FileBrowser b)
+        /// <param name="selectFirst">Dolunca ilk satır seçilsin (sıralama değişince seçim korunur, false).</param>
+        private void FillList(FileBrowser b, bool selectFirst = true)
         {
             // Aynı içerik yeniden çizilmesin (seçim ve kaydırma korunur)
-            string signature = (b.Current.Path ?? "<root>") + "|" + string.Join("|", b.Entries.Select(e => e.Name + ":" + e.KindText));
+            string signature = (b.Current.Path ?? "<root>") + "|" + (int)_sortColumn + (_sortDescending ? "d" : "a") + "|" +
+                               string.Join("|", b.Entries.Select(e => e.Name + ":" + e.KindText));
             if (_list.Tag as string == signature) { UpdateSizeCells(); return; }
             _list.Tag = signature;
 
             _list.BeginUpdate();
             _list.Items.Clear();
-            foreach (FsEntry e in b.Entries)
+            // Sıralama (G61.6): seçilmediyse kartın verdiği sıra
+            foreach (FsEntry e in FileListOrder.Sort(b.Entries, _sortColumn, _sortDescending, DateTime.Now))
             {
                 var item = new ListViewItem(e.Name, IconKey(e.Kind)) { Tag = e };
                 item.SubItems.Add(e.KindText);
@@ -487,8 +495,9 @@ namespace Vision
                 _list.Items.Add(item);
             }
             _list.EndUpdate();
-            if (_list.Items.Count > 0) { _list.Items[0].Selected = true; _list.Items[0].Focused = true; }
+            if (selectFirst && _list.Items.Count > 0) { _list.Items[0].Selected = true; _list.Items[0].Focused = true; }
             FitLastColumn();
+            OnListFilled(b);
         }
 
         /// <summary>
@@ -652,6 +661,7 @@ namespace Vision
                 _icons.Dispose();
                 _itemMenu.Dispose();
                 _opTips.Dispose();
+                _findTips.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -663,6 +673,13 @@ namespace Vision
         /// <summary>Sürükle-bırakta üzerine gelinen klasör satırı (-1: yok).</summary>
         public int DropHighlightIndex = -1;
 
+        /// <summary>Sıralanan sütun (-1: kartın verdiği sıra) ve yönü; başlıkta ▲ / ▼ çizilir (G61.6).</summary>
+        public int SortColumn = -1;
+        public bool SortDescending;
+
+        /// <summary>Klasörde aramanın eşleşen satırları (G61.7); seçili değilse vurgulu arka planla çizilir. null: arama yok.</summary>
+        public HashSet<int> SearchMatches;
+
         public DarkListView()
         {
             View = View.Details;
@@ -670,7 +687,7 @@ namespace Vision
             MultiSelect = true;   // çoklu seçim (G47): Ctrl+A, Ctrl+tık, Shift+tık
             HideSelection = false;
             OwnerDraw = true;
-            HeaderStyle = ColumnHeaderStyle.Nonclickable;
+            HeaderStyle = ColumnHeaderStyle.Clickable;   // başlığa tıklayınca sıralama (G61.6)
             BorderStyle = BorderStyle.None;
             BackColor = Theme.Input;
             ForeColor = Theme.Text;
@@ -686,9 +703,22 @@ namespace Vision
                 e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
                 e.Graphics.DrawLine(p, e.Bounds.Right - 1, e.Bounds.Top + 6, e.Bounds.Right - 1, e.Bounds.Bottom - 6);
             }
-            var r = new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 12, e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, e.Header.Text.ToUpperInvariant(), Theme.SectionHeader, r, Theme.TextMuted,
+            bool sorted = e.ColumnIndex == SortColumn;
+            var r = new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - (sorted ? 28 : 12), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text.ToUpperInvariant(), Theme.SectionHeader, r, sorted ? Theme.Text : Theme.TextMuted,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            if (sorted)
+            {
+                // Sıralama oku: ▲ artan, ▼ azalan
+                int cx = e.Bounds.Right - 14, cy = e.Bounds.Top + e.Bounds.Height / 2;
+                Point[] tri = SortDescending
+                    ? new[] { new Point(cx - 4, cy - 2), new Point(cx + 4, cy - 2), new Point(cx, cy + 3) }
+                    : new[] { new Point(cx - 4, cy + 2), new Point(cx + 4, cy + 2), new Point(cx, cy - 3) };
+                var old = e.Graphics.SmoothingMode;
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var br = new SolidBrush(Theme.Accent)) e.Graphics.FillPolygon(br, tri);
+                e.Graphics.SmoothingMode = old;
+            }
         }
 
         protected override void OnDrawItem(DrawListViewItemEventArgs e)
@@ -700,7 +730,9 @@ namespace Vision
         {
             bool selected = e.Item.Selected;
             Color back = e.ItemIndex == DropHighlightIndex ? Theme.DropHighlight
-                       : selected ? Theme.Selection : (e.ItemIndex % 2 == 0 ? Theme.Input : Theme.ZebraRow);
+                       : selected ? Theme.Selection
+                       : SearchMatches != null && SearchMatches.Contains(e.ItemIndex) ? Theme.AccentSurface   // aramada eşleşen (G61.7)
+                       : (e.ItemIndex % 2 == 0 ? Theme.Input : Theme.ZebraRow);
             using (var bg = new SolidBrush(back)) e.Graphics.FillRectangle(bg, e.Bounds);
 
             var entry = e.Item.Tag as FsEntry;
