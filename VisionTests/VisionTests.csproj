@@ -48,6 +48,7 @@
     <Compile Include="ProtectedTests.cs" />
     <Compile Include="HistoryTests.cs" />
     <Compile Include="SearchTests.cs" />
+    <Compile Include="ExplorerListTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

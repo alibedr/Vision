@@ -89,7 +89,7 @@ namespace Vision
         {
             _box = box;
             _host = host;
-            _bar = new SearchBar(_tips) { Visible = false };
+            _bar = new SearchBar(_tips, "Terminalde ara") { Visible = false };
             host.Controls.Add(_bar);
             _bar.BringToFront();
             _painter = new Painter(this);
@@ -274,50 +274,49 @@ namespace Vision
             public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
         }
 
-        // ---------- Şerit ----------
-
-        private sealed class SearchBar : Panel
-        {
-            public readonly TextBox Query = new TextBox();
-            public readonly Label Count = Theme.MakeLabel("", Theme.UiSmall, Theme.TextMuted);
-            public readonly IconButton Prev = new IconButton(IconKind.ChevronUp, IconTone.Ghost);
-            public readonly IconButton Next = new IconButton(IconKind.ChevronDown, IconTone.Ghost);
-            public readonly IconButton CloseButton = new IconButton(IconKind.Close, IconTone.Ghost);
-
-            public SearchBar(ToolTip tips)
-            {
-                Size = new Size(330, 36);
-                BackColor = Theme.SurfaceHigh;
-                Padding = new Padding(8, 5, 6, 5);
-                Theme.StyleTextBox(Query);
-                Query.Font = Theme.Mono;
-                Query.SetBounds(8, 6, 170, 24);
-                Count.AutoSize = false;
-                Count.TextAlign = ContentAlignment.MiddleRight;
-                Count.SetBounds(180, 6, 70, 24);
-                Prev.SetBounds(252, 5, 26, 26);
-                Next.SetBounds(278, 5, 26, 26);
-                CloseButton.SetBounds(302, 5, 26, 26);
-                Prev.SetTip(tips, "Önceki eşleşme (Shift+Enter · Shift+F3)");
-                Next.SetTip(tips, "Sonraki eşleşme (Enter · F3)");
-                CloseButton.SetTip(tips, "Aramayı kapat (Esc)");
-                Prev.TabStop = Next.TabStop = CloseButton.TabStop = false;
-                Theme.SetCueBanner(Query, "Terminalde ara");
-                Controls.AddRange(new Control[] { Query, Count, Prev, Next, CloseButton });
-            }
-
-            protected override void OnPaint(PaintEventArgs e)
-            {
-                base.OnPaint(e);
-                using (var p = new Pen(Theme.Border)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
-            }
-        }
-
         public void Dispose()
         {
             _timer.Dispose();
             _tips.Dispose();
             _painter.ReleaseHandle();
+        }
+    }
+
+    /// <summary>Arama şeridi: kutu, sayaç, önceki / sonraki / kapat (terminalde arama G61.5, Kart Dosya Gezgini G61.7).</summary>
+    internal sealed class SearchBar : Panel
+    {
+        public readonly TextBox Query = new TextBox();
+        public readonly Label Count = Theme.MakeLabel("", Theme.UiSmall, Theme.TextMuted);
+        public readonly IconButton Prev = new IconButton(IconKind.ChevronUp, IconTone.Ghost);
+        public readonly IconButton Next = new IconButton(IconKind.ChevronDown, IconTone.Ghost);
+        public readonly IconButton CloseButton = new IconButton(IconKind.Close, IconTone.Ghost);
+
+        public SearchBar(ToolTip tips, string cue)
+        {
+            Size = new Size(330, 36);
+            BackColor = Theme.SurfaceHigh;
+            Padding = new Padding(8, 5, 6, 5);
+            Theme.StyleTextBox(Query);
+            Query.Font = Theme.Mono;
+            Query.SetBounds(8, 6, 170, 24);
+            Count.AutoSize = false;
+            Count.TextAlign = ContentAlignment.MiddleRight;
+            Count.SetBounds(180, 6, 70, 24);
+            Prev.SetBounds(252, 5, 26, 26);
+            Next.SetBounds(278, 5, 26, 26);
+            CloseButton.SetBounds(302, 5, 26, 26);
+            Prev.SetTip(tips, "Önceki eşleşme (Shift+Enter · Shift+F3)");
+            Next.SetTip(tips, "Sonraki eşleşme (Enter · F3)");
+            CloseButton.SetTip(tips, "Aramayı kapat (Esc)");
+            Prev.TabStop = Next.TabStop = CloseButton.TabStop = false;
+            Theme.SetCueBanner(Query, cue);
+            Controls.AddRange(new Control[] { Query, Count, Prev, Next, CloseButton });
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            using (var p = new Pen(Theme.Border)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
         }
     }
 }

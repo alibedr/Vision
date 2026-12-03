@@ -160,6 +160,9 @@
     <Compile Include="FileExplorerView.Operations.cs">
       <DependentUpon>FileExplorerView.cs</DependentUpon>
     </Compile>
+    <Compile Include="FileExplorerView.Search.cs">
+      <DependentUpon>FileExplorerView.cs</DependentUpon>
+    </Compile>
     <Compile Include="ExplorerDialogs.cs" />
     <Compile Include="EventLog.cs" />
     <Compile Include="SerialCore.cs" />

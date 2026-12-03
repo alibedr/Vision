@@ -2662,4 +2662,153 @@ namespace Vision
             if (h != null) h();
         }
     }
+    /// <summary>Kart Dosya Gezgini'nde sıralama sütunu (G61.6). None: kartın verdiği sıra (varsayılan).</summary>
+    public enum FileSortColumn { None = -1, Name = 0, Kind = 1, Size = 2, Modified = 3 }
+
+    /// <summary>
+    /// Kart Dosya Gezgini listesinin sıralaması (G61.6) ve klasörde ada göre arama (G61.7) — arayüzden bağımsız.
+    /// Sıralamada cihazlar ve klasörler her zaman dosyaların üstünde kalır (Windows Gezgini gibi); değeri bilinmeyenler
+    /// (boyut / tarih yok) yön ne olursa olsun sona gider; eşitlikte ad, sonra kartın verdiği sıra.
+    /// </summary>
+    public static class FileListOrder
+    {
+        private static readonly string[] Months = { "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec" };
+
+        public static List<FsEntry> Sort(IList<FsEntry> entries, FileSortColumn column, bool descending, DateTime now)
+        {
+            var list = new List<FsEntry>(entries ?? new List<FsEntry>());
+            if (column == FileSortColumn.None) return list;
+            var index = new Dictionary<FsEntry, int>();
+            for (int i = 0; i < list.Count; i++) index[list[i]] = i;
+            list.Sort((a, b) =>
+            {
+                int c = GroupRank(a).CompareTo(GroupRank(b));
+                if (c != 0) return c;
+                c = CompareBy(a, b, column, descending, now);
+                if (c != 0) return c;
+                c = NaturalCompare(a.Name, b.Name);
+                return c != 0 ? c : index[a].CompareTo(index[b]);
+            });
+            return list;
+        }
+
+        /// <summary>Cihaz 0, klasör 1, türü bilinmeyen 2, dosya 3.</summary>
+        private static int GroupRank(FsEntry e)
+        {
+            switch (e.Kind)
+            {
+                case FsKind.Device: return 0;
+                case FsKind.Folder: return 1;
+                case FsKind.File: return 3;
+                default: return 2;
+            }
+        }
+
+        private static int CompareBy(FsEntry a, FsEntry b, FileSortColumn column, bool descending, DateTime now)
+        {
+            int c;
+            switch (column)
+            {
+                case FileSortColumn.Name:
+                    c = NaturalCompare(a.Name, b.Name);
+                    return descending ? -c : c;
+                case FileSortColumn.Kind:
+                    c = string.Compare(a.KindText, b.KindText, StringComparison.CurrentCultureIgnoreCase);
+                    return descending ? -c : c;
+                case FileSortColumn.Size:
+                    return CompareNullable(SizeKey(a), SizeKey(b), descending);
+                case FileSortColumn.Modified:
+                    return CompareNullable(ParseModified(a.Modified, now), ParseModified(b.Modified, now), descending);
+                default:
+                    return 0;
+            }
+        }
+
+        /// <summary>Boyut: dosyada boyutu, cihazda boş alanı; bilinmiyorsa null.</summary>
+        private static long? SizeKey(FsEntry e)
+        {
+            if (e.Kind == FsKind.Device) return e.Space != null && e.Space.HasFree ? (long?)e.Space.Free : null;
+            return e.Size;
+        }
+
+        /// <summary>Değeri olmayan her zaman sonda; olanlar yöne göre.</summary>
+        private static int CompareNullable<T>(T? a, T? b, bool descending) where T : struct, IComparable<T>
+        {
+            if (!a.HasValue || !b.HasValue) return a.HasValue == b.HasValue ? 0 : a.HasValue ? -1 : 1;
+            int c = a.Value.CompareTo(b.Value);
+            return descending ? -c : c;
+        }
+
+        /// <summary>
+        /// "ll"nin tarih sütunu: "Jun 12 14:30" (yıl yok: içinde bulunulan yıl; o tarih bugünden ileride kalıyorsa
+        /// geçen yıl) ya da "Jun 12 2024". Okunamazsa null.
+        /// </summary>
+        public static DateTime? ParseModified(string text, DateTime now)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            string[] p = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length != 3) return null;
+            int month = Array.IndexOf(Months, p[0].ToLowerInvariant()) + 1;
+            int day;
+            if (month <= 0 || !int.TryParse(p[1], out day) || day < 1 || day > 31) return null;
+            int year = now.Year, hour = 0, minute = 0;
+            int colon = p[2].IndexOf(':');
+            if (colon > 0)
+            {
+                if (!int.TryParse(p[2].Substring(0, colon), out hour) || !int.TryParse(p[2].Substring(colon + 1), out minute)) return null;
+                if (hour > 23 || minute > 59) return null;
+            }
+            else if (!int.TryParse(p[2], out year) || year < 1900 || year > 9999) return null;
+            if (day > DateTime.DaysInMonth(year, month)) return null;
+            var d = new DateTime(year, month, day, hour, minute, 0);
+            if (colon > 0 && d > now.AddDays(1))
+            {
+                if (day > DateTime.DaysInMonth(year - 1, month)) return null;
+                d = new DateTime(year - 1, month, day, hour, minute, 0);
+            }
+            return d;
+        }
+
+        /// <summary>
+        /// Doğal sıralama (Windows Gezgini gibi): büyük / küçük harf duyarsız, rakam dizileri sayı olarak karşılaştırılır
+        /// ("log2" &lt; "log10"; baştaki sıfırlar eşitse sona kalan farka bakılır).
+        /// </summary>
+        public static int NaturalCompare(string a, string b)
+        {
+            a = a ?? ""; b = b ?? "";
+            int i = 0, j = 0;
+            while (i < a.Length && j < b.Length)
+            {
+                if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
+                {
+                    int si = i, sj = j;
+                    while (i < a.Length && char.IsDigit(a[i])) i++;
+                    while (j < b.Length && char.IsDigit(b[j])) j++;
+                    string na = a.Substring(si, i - si).TrimStart('0'), nb = b.Substring(sj, j - sj).TrimStart('0');
+                    if (na.Length != nb.Length) return na.Length.CompareTo(nb.Length);
+                    int c = string.CompareOrdinal(na, nb);
+                    if (c != 0) return c;
+                    c = (i - si).CompareTo(j - sj);   // "01" ile "1": kısa olan önce
+                    if (c != 0) return c;
+                }
+                else
+                {
+                    int c = string.Compare(a, i, b, j, 1, StringComparison.CurrentCultureIgnoreCase);
+                    if (c != 0) return c;
+                    i++; j++;
+                }
+            }
+            return (a.Length - i).CompareTo(b.Length - j);
+        }
+
+        /// <summary>Klasörde arama (G61.7): adında sorgu geçen öğelerin sırası (büyük / küçük harf duyarsız). Boş sorgu: boş.</summary>
+        public static List<int> NameMatches(IList<FsEntry> entries, string query)
+        {
+            var result = new List<int>();
+            if (entries == null || string.IsNullOrEmpty(query)) return result;
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i] != null && (entries[i].Name ?? "").IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) result.Add(i);
+            return result;
+        }
+    }
 }
