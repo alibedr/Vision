@@ -907,6 +907,25 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | Ctrl + fare tekerleği | Terminal üzerinde: tüm kartların yazısını birlikte büyüt / küçült |
 | Esc | Açık pencereyi (Kart Ekle, Yardım) kapat |
 
+## Otomatik güncelleme
+
+Vision her açılışta, pencere açılmadan önce paylaşılan güncelleme klasörüne (`\\18.210.6.81\Vision\`) bakar. Orada kullandığınızdan yeni bir sürüm varsa kendiliğinden güncellenir:
+
+1. "Vision 1.12 yükleniyor" penceresi açılır; yeni sürüm Vision'ın klasörüne kopyalanır.
+2. Bitince yalnız **Yeniden başlat** düğmesi vardır; Vision yeni sürümle açılır. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
+3. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez.
+
+Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) Vision birkaç saniye içinde her zamanki gibi açılır; durum `logs\hatalar.log`'a yazılır. Güncelleme yarıda kalırsa her şey eski haline döner, Vision kullandığınız sürümle açılır ve bir sonraki açılışta yeniden dener. Vision'ın bulunduğu klasöre yazma izni yoksa (ör. Program Files) güncelleme yapılamaz; Vision'ı kendi klasörünüze (ör. Masaüstü ya da `C:\Araclar\Vision`) kopyalayın. Vision'ı paylaşılan klasörün içinden doğrudan çalıştırmayın; o durumda güncelleme yapılmaz.
+
+**Güncelleme klasörü** ayarlar penceresinde yoktur; `%APPDATA%\TelnetCards\config.xml` içindeki `<GuncellemeKlasoru>` satırındadır (yoksa ilk açılışta eklenir). Satırı boş bırakmak (`<GuncellemeKlasoru />`) güncellemeyi kapatır.
+
+### Yeni sürümü yayınlama (yönetici için)
+
+1. Paylaşılan klasörde sürüm numarasıyla yeni bir klasör açın, ama önce **geçici bir adla**: `v1.12_hazirlaniyor`.
+2. Sürümün zip'ini açıp içindekileri (`Vision.exe`, `lib\` ve varsa diğer dosyalar; zip değil, açılmış hali) bu klasöre kopyalayın. İsterseniz `SurumNotlari.md` de ekleyin.
+3. Kopyalama bitince klasörün adını `v1.12` yapın. Vision yalnız `v` ile başlayıp numarayla devam eden klasörlere bakar; `_hazirlaniyor` ekli klasör, yarım kopya alınmasın diye atlanır.
+4. Sürüm, klasör adından değil içindeki `Vision.exe`'nin sürümünden okunur. Vision hiçbir zaman eski bir sürüme dönmez; eski sürüm klasörleri silinmek zorunda değildir.
+
 ## Dosyalar ve klasörler
 
 **Yardım** menüsündeki **Log klasörünü aç** (`logs`) ve **Olay günlükleri klasörünü aç** (`logs\olaylar`) bu klasörleri Windows Gezgini'nde açar; sorun bildirirken dosyaları buradan alabilirsiniz. Ayar klasörü (`%APPDATA%\TelnetCards`) bilerek menüde yoktur: bütün ayarlar uygulamanın içinden değiştirilir, `config.xml`'in elle düzenlenmesi dosyayı bozup kart listesinin boş açılmasına yol açabilir.
@@ -921,6 +940,7 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | `logs\TelnetLoglari\GrupAdı_IP_anlik_tarih_saat.log` | Telnet kart pencerelerinin "Dosyaya kaydet" ile alınan anlık görüntüleri (her tıklama ayrı dosya). 1.10'dan önceki kayıtlar doğrudan `logs` içinde kalır. |
 | `logs\SeriKanalLoglari\Port_anlik_tarih_saat.log` | Seri pencerelerin "Dosyaya kaydet" kayıtları. |
 | `logs\olaylar\IP.log` | Kartın olay günlüğü (port 23 değilse `IP_port.log`): satır başına zaman, tür ve olay. Kart başına en fazla 5 MB; dolunca en eski olaylar silinir. |
+| `<Vision klasörü>\*.eski`, `_guncelleme` | Otomatik güncellemeden kalan eski sürüm dosyaları ve geçici klasör; bir sonraki açılışta kendiliğinden silinir. |
 | `logs\hatalar.log` | Bağlantı ve işlem hatalarının teknik ayrıntıları (hata kodu, özgün İngilizce mesaj) ve beklenmeyen hataların yığın izi. Her zaman açıktır. 5 MB'ı geçince `hatalar.log.1` olarak saklanıp yenisine başlanır (en fazla iki dosya). |
 | `%TEMP%\TelnetCards\SaltOkunur\` | "Birlikte aç" ile açılan salt okunur kopyalar (kapanışta silinir). |
 | `%TEMP%\TelnetCards\Surukle\` | Karttan Windows Gezgini'ne sürüklenen öğelerin geçici kopyaları (kapanışta silinir). |

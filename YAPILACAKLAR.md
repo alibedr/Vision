@@ -42,6 +42,10 @@ durur.
 
 - [ ] **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
+  - *Karar (Ali, 03.12.2026):* 1.11'e alınmadı. Sürükle-bırak ve "Bilgisayara kaydet" ihtiyacın çoğunu karşılıyor;
+    otomatik güncellemeden sonra kullanıcılara hâlâ gerekli mi diye sorulacak. Konuşulan tasarım: kartta Ctrl+C
+    100 MB altını hemen indirir (üstü sorulur), Vision'da Ctrl+V aynı kartta kartın `copy`'siyle, başka kartta
+    indir + yükle; Ctrl+X yok.
   - *İstek:* Sürükle-bırak dışında, Windows Gezgini'nde kopyalanan dosya / klasör Vision'da Ctrl+V ile karta yüklensin;
     kartta seçilen dosyalar Ctrl+C ile kopyalanıp bilgisayarda istenen klasöre Ctrl+V ile alınsın.
   - *Not:* Karttan alma yönünde dosyanın önce karttan indirilmesi gerekir; Windows ancak ondan sonra yapıştırabilir.
@@ -76,13 +80,6 @@ durur.
 
 ### Altyapı
 
-- [ ] **Yeni sürüm bildirimi**
-  - *Kaynak:* Ali · 20.11.2026
-  - *İstek:* Herkes Vision'ı iç ağ klasöründen kendi bilgisayarına kopyalıyor; eski sürümle çalışan kalabiliyor. Vision
-    açılışta yeni sürüm olup olmadığına bakıp haber versin ("Vision 1.11 çıktı — klasörü aç").
-  - *Not:* Bakılacak yer ayarlardan (iç ağ klasörünün yolu; boşsa kapalı). Klasöre ulaşılamazsa sessiz geçilir, açılışı
-    geciktirmez. Kendiliğinden güncelleme yok; yalnız bildirim. Sürüm, klasördeki `Vision.exe`'nin dosya sürümünden
-    (1.10.1.0) okunur.
 - [ ] **Çok kartlı kullanımda performans**
   - *Kaynak:* Kullanıcı sorusu (tek kartta yük yok, Görev Yöneticisi'nde %0,1–0,2) · 20.11.2026
   - *İstek:* Çok kart aynı anda log basınca ekran çizimi ağırlaşmasın.
