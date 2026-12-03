@@ -32,7 +32,7 @@ durur.
 
 ## Planlanan gruplar
 
-### Dosya aktarımı (1.11 adayı)
+### Dosya aktarımı (1.12 adayı)
 
 İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
 
@@ -54,8 +54,6 @@ durur.
 
 ### Terminalde kolaylık
 
-Kart öncelikli tamamlama (G61.2), kütüphaneden tamamlama (G61.3) ve terminalde arama (G61.5) 1.11'de yapıldı.
-
 - [ ] **Kütüphaneden tamamlama seri komut satırında da olsun mu?**
   - *Kaynak:* 1.11 çalışması · 01.12.2026
   - *Not:* Şimdilik yalnız Telnet (kart komut satırı ve genel komut çubuğu). Seri port çoğunlukla BIOS / boot için
@@ -66,8 +64,7 @@ Kart öncelikli tamamlama (G61.2), kütüphaneden tamamlama (G61.3) ve terminald
 
 - [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
   - *Kaynak:* Kullanıcı isteği · 03.12.2026 (60 GB'lık diske tarihli adlarla kayıt alan kullanıcı)
-  - *Durum:* İçinde bulunulan klasörde arama 1.11'de yapıldı (Ctrl+F, G61.7). Alt klasörlerde arama ek istek gelirse
-    ele alınacak.
+  - *Durum:* Ek istek gelirse ele alınacak (içinde bulunulan klasörde arama zaten var: Ctrl+F).
   - *Not:* Kartın kabuğunda `find` yok; her klasör ayrı `ll` (klasör başına bir telnet gidiş-dönüşü). Sonuçlar
     geldikçe listede (Yol sütunuyla), durdurulabilir, taranan klasör sayısı şeritte. Önce sorulacak: kayıtlar tek
     klasörde mi, gün / ay alt klasörlerinde mi; dosya adı örneği; klasör başına dosya sayısı; tarih aralığıyla arama
@@ -89,12 +86,6 @@ Kart öncelikli tamamlama (G61.2), kütüphaneden tamamlama (G61.3) ve terminald
     sınırına ulaşınca her eklemede eski satırlar siliniyor (geçmişte %10 pay var, ekranda yok). Öneriler: ekranda da %10
     pay; pencere küçültülmüşken çizmemek; görünmeyen kartları daha seyrek çizmek; Sentinel sekmesi görünmüyorken
     sayfayı askıya almak. Önce 20 kartlık sahte log akışıyla ölçülmeli.
-
-### Küçük işler
-
-Herhangi bir sürüme eklenebilir.
-
-Şu an bekleyen küçük iş yok.
 
 ---
 
