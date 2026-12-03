@@ -20,7 +20,8 @@ This file holds the project rules for any AI assistant. Details live in [`docs/`
 
 ## Non-negotiable technical rules
 
-- One telnet socket per card; features reuse the card's `CardSession` (never open a second connection).
+- One telnet socket per card; features reuse the card's `CardSession` (never open a second connection). Only exception:
+  the boot settings window / boot records (`BackgroundBootConsole`, G62.1).
 - Telnet carries commands, FTP carries file content. Every FTP name written during an operation must be unique
   (`FileBrowser.FtpTempName`, `FtpPartBase`).
 - Anything allocated or opened on the card (`malloc`, `open`) is registered for cleanup in the same step

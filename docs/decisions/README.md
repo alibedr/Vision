@@ -16,7 +16,7 @@ decision" with date). Keep this file a summary; details go into `Yardim/Gereksin
 
 | # | Decision | Reason | Rejected | Source |
 |---|---|---|---|---|
-| D1 | One telnet socket per card, shared by all features | VxWorks sends post-boot logs to the first session; a second socket would split logs and waste card sessions | Separate connection for the file explorer | G3, G53, architecture |
+| D1 | One telnet socket per card, shared by all features (exception since 1.12: boot settings use a hidden second session, G62.1 — logs go to the first session, so the boot prompts stay clean) | VxWorks sends post-boot logs to the first session; a second socket would split logs and waste card sessions | Separate connection for the file explorer | G3, G53, architecture |
 | D2 | Own telnet client; refuse all telnet options | Shell stays in plain line mode; no dependency | Telnet library from NuGet | `TelnetClient.cs` |
 | D3 | File content via FTP, commands via telnet | Binary data through the shell is slow and corrupts; the card already uses FTP to boot | Hex / base64 over telnet | G22, G23 |
 | D4 | FTP credentials read from the card (`version`), kept in memory only | Nothing to configure; always matches the card | User-entered FTP settings (early versions) | G23 |

@@ -373,33 +373,21 @@ Her kartın kendi **olay günlüğü** vardır: kartla ilgili önemli olayların
 
 ### Boot ayarları penceresi (bspBootChange / bootChange)
 
-Kart terminalinden (komut satırı, hızlı komut ya da genel komut çubuğu) `bspBootChange` veya `bootChange` gönderdiğinizde **Boot ayarları** penceresi açılır. Kart boot ayarlarını tek tek sorar; kart çalışırken gelen loglar bu soruların arasına karıştığı için terminalde hangi alanda olduğunuz kayabilir. Pencere kartın sorduğu alanları loglardan ayırarak bir listede gösterir:
+Kart terminalinde (komut satırı ya da hızlı komut) `bspBootChange` veya `bootChange` yazdığınızda komut **terminale gönderilmez**; **Boot ayarları** penceresi açılır:
 
-- Üstte **şu an sorulan alan** ve kartın o alandaki değeri yazar; listede o satır vurgulanır (▶).
-- **Yeni değer** kutusuna yazıp **Enter** (ya da **Gönder**): değer karta gider, kart bir sonraki alana geçer. Kutu boşken Enter ya da **Değiştirmeden geç**: alan aynen kalır.
-- **Değeri düzenle** (F2): kartın değerini kutuya kopyalar; küçük bir değişiklik yapıp Enter'a basın.
-- **Temizle (.)**: alanı boşaltır. **◀ Önceki alan**: bir önceki alana döner (karta `-` gönderilir).
-- Listede bir alana **çift tıklayın**: kart o alana gelene kadar alanlar değiştirilmeden geçilir (geri gitmek için `-` gönderilir).
-- **Kalanları geçip bitir**: kalan alanların hepsi değiştirilmeden geçilir; girdiğiniz değerler kaydedilir. **Çık (Ctrl+D)** (kırmızı, her zaman görünür; pencere darsa düğmeler iki satıra dizilir): komuttan hemen çıkar. Kartın imajına göre girdiğiniz değerler kaydedilmeyebilir; bu yüzden sonrasında yeşil "Bitti" değil turuncu **"Çıkıldı (Ctrl+D)"** yazar ve **Bu ayarları kaydet…** kullanılamaz. Değişiklik yaptıysanız **Kalanları geçip bitir** daha güvenlidir.
-- Kart bir alanı sorarken aynı anda log gelirse ve alanın değeri logdan güvenle ayrılamazsa, değer yerine sarı **"okunamadı (araya log girdi) — terminale bakın"** yazar. Bu yalnız görüntüdür; karta bir şey yazılmaz. Kartın gerçek değerini terminalde görebilirsiniz.
-- Değiştirdiğiniz alanlar listede `eski → yeni` olarak görünür. Komut bitince kaç alanın değiştiği yazar; yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
-- **Araya giren kart logları** (alt şerit, tıklayınca açılır): bu sırada gelen loglar kaybolmaz, burada toplanır. Kartın tüm çıktısı terminalde de görünmeye devam eder.
-- Pencere kart bitirmeden kapatılırsa sorulur: **Kalanları geçip bitir**, **Yalnız pencereyi kapat** (terminalden devam edersiniz) ya da **Vazgeç**.
-- Pencere açıkken o kartta Dosya Gezgini gibi arka plan komutları gönderilmez (gönderilseler alan değeri olarak yazılırdı); pencere bitince yeniden çalışır.
-- Komut bitene kadar kart penceresinde karta komut gönderen düğmeler (**hızlı komut**, **reboot**, **Sentinel**) kilitlidir; genel komut çubuğundan gönderilen komut, hızlı komut ve reboot da bu kartı atlar ("boot ayarları sürüyor" olarak bildirilir). Hepsinin değeri, kartın o an sorduğu boot alanına yazılırdı. Komut bitince ya da pencereden çıkınca düğmeler yeniden kullanılabilir.
-- Tek kart penceresinde kartın komut satırı açık kalır (istenirse terminalden de devam edilebilir).
-- **Genel komut çubuğundan gönderildiyse** her kart için ayrı pencere açılmaz; **tek pencere** açılır (birden çok bağlı kart varsa):
-  - **Solda kartlar**, ızgaradaki sırayla (grup, sonra IP), her birinin durumuyla: *Kartın cevabı bekleniyor*, *Giriş bekliyor: (alan)*, *Sürüyor*, *✓ Tamamlandı — N alan değişti*, *✕ Tamamlanamadı (neden)*. Altta özet: "8 kart · 3 tamamlandı · 1 giriş bekliyor · 4 sürüyor".
-  - **Sağda seçilen kartın boot ekranı**: tek kart penceresiyle aynı (alanlar, düğmeler, araya giren loglar, **Bu ayarları kaydet…**, **Boot ayarı kayıtları…**).
-  - Bu pencere açıkken kartların **komut satırı kilitlidir**: gri görünür ve "Boot ayarları sürüyor — pencereden devam edin" yazar; yanlışlıkla yazılan bir şey boot alanına gitmez. Komut satırına tıklamak bu pencereyi öne getirir ve o kartı seçer. Kartın komutu bitince (ya da çıkılınca) kilit kalkar.
-  - Komut **bütün kartlara aynı anda** gider; listeden istediğiniz karta tıklayıp geçebilirsiniz. Gösterilen kart bitince sıradaki bitmemiş karta kendiliğinden geçilir.
-  - Bir karttan değişiklik yapmadan çıkmak için o kartta **Kalanları geçip bitir** (girilenler kaydedilir) ya da **Çık (Ctrl+D)**; listede "Çıkıldı (Ctrl+D)" yazar.
-  - **Bu ayarları kaydet…** yalnız seçili kartın ayarlarını o kartın kayıtlarına ekler (toplu kayıt yoktur).
-  - Pencere bütün kartlar bitmeden kapatılırsa sorulur: **Kalanları değiştirmeden bitir ve kapat** bitmemiş kartların kalan alanlarını değiştirmeden geçer (girilen değerler kaydedilir) ve bitince pencereyi kapatır; hiçbir kart boot ekranında beklemez. **Vazgeç** pencereyi açık bırakır.
-  - Bu sırada bir karta kendi terminalinden yeniden `bspBootChange` yazılırsa komut bu pencerede, o kartın ekranında yeniden başlar. Kendi Boot ayarları penceresi zaten açık olan kart o pencerede yeniden başlar.
-  - Bütün kartlara **aynı** ayarları vermek için: bir kartın ayarlarını **Bu ayarları kaydet…** ile kaydedip **Boot ayarı kayıtları** penceresinden diğer kartlara uygulayın (aşağıya bakın).
-- **Bu ayarları kaydet…** (alt bant): komut bitince kartın boot ayarlarını, bu pencerenin okuduğu değerlerle (gönderdiğiniz yeni değerler dahil) adıyla kaydeder; kart yeniden okunmaz. Değeri güvenle okunamayan alan varsa kaydetmez. Kayıt **Boot ayarı kayıtları** penceresinde görünür.
-- **Boot ayarı kayıtları…** (alt bant): bu kartın kayıt penceresini açar (aşağıya bakın). Boot ayarları penceresi komut sürerken açıksa kayıt penceresi kartı okuyamaz; komut bitince okur.
+- Vision karta **görünmeyen ikinci bir telnet bağlantısı** açar ve komutu orada çalıştırır. Kartın logları ekrandaki terminale akmaya devam eder, boot alanlarına karışmaz. Terminalde bunu belirten bir satır görünür.
+- Bütün alanlar (boş olanlar dahil) beklemeden okunur ve listelenir: solda alan adı, sağda kartın değeri.
+- **Değiştirmek için değere tıklayın** (ya da satırı seçip **Enter** / **F2**), yazın ve **Enter**'a basın. **Esc** vazgeçer; **Tab** / **↑** / **↓** sonraki ya da önceki alana geçer. Değeri silip onaylamak alanı **boşaltır** (karta `.` gönderilir). Seçili satırda **Delete** o alandaki değişikliği geri alır.
+- Değişen alanlar sarı işaretlenir; yeni değerin altında kartın şimdiki değeri görünür. **Değişiklikleri geri al** hepsini bırakır.
+- **Karta kaydet (Ctrl+S)**: komut yeniden çalıştırılır; değişen alanlara yeni değer, diğerlerine Enter gönderilir. Ardından kart yeniden okunur ve doğrulanır: "✓ N alan karta kaydedildi ve doğrulandı" ya da istenen değere getirilemeyen alanlar yazılır. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
+- **Yeniden oku (F5)** kartın ayarlarını tekrar getirir.
+- Pencere kaydedilmemiş değişiklikle kapatılırsa sorulur: **Karta kaydet ve kapat**, **Kaydetmeden kapat** ya da **Vazgeç**. Karta yazma sürerken pencere kapatılırsa yazma bitince kapanır.
+- Pencere kapanınca ikinci bağlantı `logout` ile kapatılır. Kart ikinci bağlantıyı kabul etmezse pencere bunu yazar.
+- Karta yazılan değişiklikler kartın olay günlüğüne yazılır (eski → yeni).
+- **Genel komut çubuğunda** `bspBootChange` yazılınca komut kartların terminaline gönderilmez; **tek pencere** açılır: solda bağlı kartlar durumlarıyla (*Okunuyor…*, *N değişiklik kaydedilmedi*, *✓ Kaydedildi*, *✕ …*), sağda seçilen kartın ayarları (tek kart penceresiyle aynı). Her kart kendi ikinci bağlantısında okunur; değişiklikleri her kartta **Karta kaydet** ile yazın. Pencere kaydedilmemiş değişiklikle kapatılırsa hepsini kaydedip kapatmak ya da kaydetmeden kapatmak sorulur.
+- Bütün kartlara **aynı** ayarları vermek için: bir kartın ayarlarını **Bu ayarları kaydet…** ile kaydedip **Boot ayarı kayıtları** penceresinden diğer kartlara uygulayın (aşağıya bakın).
+- **Bu ayarları kaydet…**: kartın okunan boot ayarlarını adıyla saklar (önce değişiklikleri karta kaydedin).
+- **Boot ayarı kayıtları…**: bu kartın kayıt penceresini açar.
 
 ### Boot ayarı kayıtları (kaydet, karşılaştır, geri yükle)
 
