@@ -49,6 +49,7 @@
     <Compile Include="HistoryTests.cs" />
     <Compile Include="SearchTests.cs" />
     <Compile Include="ExplorerListTests.cs" />
+    <Compile Include="UpdateTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

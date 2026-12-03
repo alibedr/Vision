@@ -52,6 +52,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="AppInfo.cs" />
+    <Compile Include="AppUpdate.cs" />
     <Compile Include="HelpMarkdown.cs" />
     <Compile Include="HelpDialog.cs">
       <SubType>Form</SubType>
