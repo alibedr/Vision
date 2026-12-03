@@ -882,7 +882,85 @@ namespace Vision
             ProbeGeneration++;
             ProbeRunning = false;
             ProbeProblem = null;
+            _probeResults.Clear();
         }
+
+        private readonly List<string> _probeResults = new List<string>();
+
+        /// <summary>Son denetimde her cihaz için kartın cevabı (ör. "/ata0a: 0", "/x: -1 → gizlendi"); ipucunda gösterilir.</summary>
+        public List<string> ProbeResults { get { return new List<string>(_probeResults); } }
+
+        /// <summary>
+        /// Cihazlar listesindeki cihazları denetler (G62.5). Karar, cihaza çift tıklayınca verilen kararın aynısıdır
+        /// (<see cref="ListAsync"/>: listeleme komutu, yoksa ls; <see cref="CheckReturn"/>): dönüş değeri 0 ise erişilebilir,
+        /// okunan bir dönüş değeri 0 dışındaysa erişilemez (gizlenir ve "girilemiyor" diye hatırlanır); cevap gelmediyse ya
+        /// da dönüş değeri okunamadıysa listede kalır. <paramref name="exec"/> komutu ikinci (görünmeyen) bağlantıda
+        /// çalıştırır; cevap gelmezse null döndürür. Liste bu sırada yenilenirse yarıda bırakılır (false).
+        /// </summary>
+        public async Task<bool> ProbeDevicesAsync(Func<string, Task<ShellResponse>> exec)
+        {
+            int gen = ProbeGeneration;
+            List<string> todo = DevicesToProbe();
+            foreach (string d in todo.Where(IsKnownNonFileSystem).ToList())
+            {
+                _probeResults.Add(d + ": adından dosya sistemi değil → gizlendi");
+                ReportDeviceProbe(gen, d, false);
+                todo.Remove(d);
+            }
+            if (todo.Count == 0) return true;
+            SetProbeState(gen, true, null);
+            var silent = new List<string>();
+            string problem = null;
+            try
+            {
+                foreach (string dev in todo)
+                {
+                    if (gen != ProbeGeneration) return false;
+                    string cmd = _listCommand + " " + FsPath.Quote(dev);
+                    ShellResponse lr = await exec(cmd);
+                    if (lr != null && lr.UndefinedSymbol != null && _listCommand == "ll")
+                    {
+                        _listCommand = "ls";
+                        cmd = "ls " + FsPath.Quote(dev);
+                        lr = await exec(cmd);
+                    }
+                    if (gen != ProbeGeneration) return false;
+                    if (lr == null)
+                    {
+                        silent.Add(dev);
+                        _probeResults.Add(dev + ": cevap gelmedi → listede kaldı");
+                        if (silent.Count >= MaxSilentProbes) { problem = "erişim denetimi durdu (" + silent.Count + " cihaz cevap vermedi)"; break; }
+                        continue;
+                    }
+                    if (lr.UndefinedSymbol != null) { problem = "erişim denetlenemedi (kartta " + lr.UndefinedSymbol + " komutu yok)"; break; }
+                    OpResult check = CheckReturn(lr, "\"" + dev + "\"", "");
+                    if (check == null)
+                    {
+                        _probeResults.Add(dev + ": 0");
+                        ReportDeviceProbe(gen, dev, true);
+                    }
+                    else if (check.MissingCommand == null && lr.Failure == null && lr.ReturnCode.HasValue)
+                    {
+                        _probeResults.Add(dev + ": " + lr.ReturnCode.Value + " → gizlendi");
+                        _notEnterable[dev] = lr.ReturnCode;
+                        ReportDeviceProbe(gen, dev, false);
+                    }
+                    else
+                    {
+                        _probeResults.Add(dev + ": dönüş değeri okunamadı → listede kaldı");
+                        ReportDeviceProbe(gen, dev, true);
+                    }
+                }
+                if (problem == null && silent.Count > 0) problem = silent.Count + " cihaz cevap vermedi";
+                return true;
+            }
+            finally
+            {
+                SetProbeState(gen, false, problem);
+            }
+        }
+
+        private const int MaxSilentProbes = 3;
 
         /// <summary>Arka plan denetimi sürüyor (durum satırında gösterilir).</summary>
         public bool ProbeRunning { get; private set; }

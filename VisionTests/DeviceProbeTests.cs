@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Vision;
@@ -97,6 +98,63 @@ namespace VisionTests
             Check.Equal("", b.ProbeSummary(), "Yenile sonrası sıfır");
             b.SetProbeState(g, true, null);   // eski denetimin bildirimi
             Check.Equal("", b.ProbeSummary(), "eski kuşak yok sayılır");
+        }
+
+        private static Func<string, Task<ShellResponse>> Exec(FakeCard card, params string[] silent)
+        {
+            return async cmd =>
+            {
+                if (silent.Any(d => cmd.EndsWith("\"" + d + "\""))) return null;   // cevap gelmedi
+                return await card.ExecuteAsync(cmd, 4, false);
+            };
+        }
+
+        [Test]
+        public async Task Denetim_CiftTiklamaIleAyniKarar()
+        {
+            var card = new FakeCard();
+            card.Devices.AddRange(new[] { "/ata0a", "/null", "/tyCo/0", "/ram0", "/bozuk1", "/bozuk2", "/host.host" });
+            card.BadDevices.AddRange(new[] { "/bozuk1", "/bozuk2" });
+            FileBrowser b = await Loaded(card);
+            card.Commands.Clear();
+            bool done = await b.ProbeDevicesAsync(Exec(card));
+            Check.True(done, "denetim bitti");
+            Check.Equal("/ata0a,/ram0,/host.host", Names(b), "erişilemeyenler kalktı");
+            Check.Equal(5, card.Commands.Count, "adından elenenler için komut gitmedi");
+            Check.True(card.Commands.All(c => c.StartsWith("ll \"")), "ll ile denendi");
+            Check.True(b.ProbeResults.Contains("/bozuk1: -1 → gizlendi"), "sonuç kaydı: " + string.Join("; ", b.ProbeResults));
+            Check.True(!b.ProbeRunning, "bitti");
+            Check.Equal("4 erişilemeyen cihaz gizlendi", b.ProbeSummary(), "durum satırı");
+        }
+
+        [Test]
+        public async Task Denetim_CevapVermeyenListedeKalirDigerleriSurer()
+        {
+            var card = new FakeCard();
+            card.Devices.AddRange(new[] { "/nfs", "/ata0a", "/bozuk" });
+            card.BadDevices.Add("/bozuk");
+            FileBrowser b = await Loaded(card);
+            await b.ProbeDevicesAsync(Exec(card, "/nfs"));
+            Check.Equal("/nfs,/ata0a", Names(b), "takılan kaldı, sonraki erişilemeyen kalktı");
+            Check.Equal("1 erişilemeyen cihaz gizlendi  ·  1 cihaz cevap vermedi", b.ProbeSummary(), "durum satırı");
+        }
+
+        [Test]
+        public async Task Denetim_ListeYenilenirseYaridaBirakir()
+        {
+            var card = new FakeCard();
+            card.Devices.AddRange(new[] { "/a", "/b", "/c" });
+            FileBrowser b = await Loaded(card);
+            bool refreshed = false;
+            Func<string, Task<ShellResponse>> exec = async cmd =>
+            {
+                ShellResponse r = await card.ExecuteAsync(cmd, 4, false);
+                if (!refreshed) { refreshed = true; await b.RefreshAsync(); }
+                return r;
+            };
+            bool done = await b.ProbeDevicesAsync(exec);
+            Check.True(!done, "yarıda bırakıldı (yeniden başlatılacak)");
+            Check.Equal(3, b.DevicesToProbe().Count, "yeni liste baştan denetlenecek");
         }
     }
 }
