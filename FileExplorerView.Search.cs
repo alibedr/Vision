@@ -191,51 +191,89 @@ namespace Vision
         /// </summary>
         private async void StartDeviceProbe(FileBrowser b)
         {
+            // Listeyi doldurmak (ve gizlemek) FillList'i yeniden çağırır: denetim bir kez başlasın diye önce işaretlenir
             if (b == null || _card == null || _probing.Contains(b)) return;
             List<string> todo = b.DevicesToProbe();
             if (todo.Count == 0) return;
-            int gen = b.ProbeGeneration;
-            foreach (string d in todo.Where(FileBrowser.IsKnownNonFileSystem).ToList())
-            {
-                b.ReportDeviceProbe(gen, d, false);
-                todo.Remove(d);
-            }
-            if (todo.Count == 0) return;
-            CardSession session = _sessionOf(_card);
-            if (session == null || session.State != CardState.Connected) return;
             _probing.Add(b);
+            int gen = b.ProbeGeneration;
+            CardSession session = null;
             BackgroundBootConsole c = null;
+            var silent = new List<string>();
+            string problem = null;
             try
             {
-                c = await BackgroundBootConsole.AcquireAsync(session);
+                foreach (string d in todo.Where(FileBrowser.IsKnownNonFileSystem).ToList())
+                {
+                    b.ReportDeviceProbe(gen, d, false);
+                    todo.Remove(d);
+                }
+                if (todo.Count == 0) return;
+                session = _sessionOf(_card);
+                if (session == null || session.State != CardState.Connected) return;
+                b.SetProbeState(gen, true, null);
                 string list = b.ListCommand;
                 foreach (string dev in todo)
                 {
-                    if (IsDisposed || gen != b.ProbeGeneration) break;
+                    if (IsDisposed || gen != b.ProbeGeneration || session.State != CardState.Connected) break;
+                    // Bir cihaz takılınca o bağlantı bırakılır; sonraki cihaz için yeni arka bağlantı açılır
+                    if (c == null || !c.Connected)
+                    {
+                        if (c != null) { c.Release(); c = null; }
+                        c = await BackgroundBootConsole.AcquireAsync(session);
+                    }
                     string cmd = list + " " + FsPath.Quote(dev);
-                    ShellResponse r = await c.UseAsync(x => ((BackgroundBootConsole)x).ExecAsync(cmd, ProbeTimeoutMs));
-                    if (r == null) { ErrorText.LogDetail("cihaz denetimi: " + session.Card.DisplayName + " " + cmd + " cevap vermedi; denetim durdu", null); break; }
-                    if (r.UndefinedSymbol != null && list == "ll")
+                    BackgroundBootConsole cc = c;
+                    ShellResponse r = await cc.UseAsync(x => cc.ExecAsync(cmd, ProbeTimeoutMs));
+                    if (r != null && r.UndefinedSymbol != null && list == "ll")
                     {
                         list = "ls";
                         cmd = list + " " + FsPath.Quote(dev);
-                        r = await c.UseAsync(x => ((BackgroundBootConsole)x).ExecAsync(cmd, ProbeTimeoutMs));
-                        if (r == null) break;
+                        r = await cc.UseAsync(x => cc.ExecAsync(cmd, ProbeTimeoutMs));
                     }
-                    if (r.UndefinedSymbol != null) break;   // kartta listeleme komutu yok: süzülmez
+                    if (r == null)
+                    {
+                        // Cevap gelmedi: cihaz listede kalır (erişilemez demek için yeterli değil)
+                        silent.Add(dev);
+                        ErrorText.LogDetail("cihaz denetimi: " + session.Card.DisplayName + " " + cmd + " " + (ProbeTimeoutMs / 1000) + " sn'de cevap vermedi", null);
+                        if (silent.Count >= MaxSilentDevices) { problem = "erişim denetimi durdu (" + silent.Count + " cihaz cevap vermedi)"; break; }
+                        continue;
+                    }
+                    if (r.UndefinedSymbol != null) { problem = "erişim denetlenemedi (kartta " + list + " komutu yok)"; break; }
                     if (!IsDisposed) b.ReportDeviceProbe(gen, dev, !(r.ReturnCode.HasValue && r.ReturnCode.Value != 0));   // dönüş değeri okunamadıysa listede kalır
                 }
+                if (problem == null && silent.Count > 0) problem = silent.Count + " cihaz cevap vermedi: " + string.Join(", ", silent);
             }
             catch (Exception ex)
             {
                 // İkinci bağlantı açılamadı ya da boot ayarları o an çalışıyor: liste olduğu gibi kalır
-                ErrorText.LogDetail("cihaz denetimi yapılamadı (" + session.Card.DisplayName + "): " + ex.Message, null);
+                problem = "erişim denetimi yapılamadı: " + ErrorText.Describe(ex);
+                ErrorText.LogDetail("cihaz denetimi yapılamadı (" + (session != null ? session.Card.DisplayName : "?") + "): " + ex.Message, null);
             }
             finally
             {
                 if (c != null) c.Release();
                 _probing.Remove(b);
+                if (!IsDisposed) b.SetProbeState(gen, false, problem);
             }
+        }
+
+        /// <summary>Bu kadar cihaz cevap vermezse denetim durur (kartı yeni bağlantılarla yormamak için).</summary>
+        private const int MaxSilentDevices = 3;
+
+        private readonly ToolTip _probeTips = new DarkToolTip();
+
+        /// <summary>Durum satırının ipucu: gizlenen cihazların adları ve denetim sorunu.</summary>
+        private void UpdateProbeTip(FileBrowser b)
+        {
+            string tip = "";
+            if (b != null && b.Loaded && b.Current.IsRoot)
+            {
+                List<string> hidden = b.HiddenDevices;
+                if (hidden.Count > 0) tip = "Erişilemediği için gizlenen cihazlar: " + string.Join(", ", hidden) + "\nYeniden denetlemek için Yenile (F5).";
+                if (b.ProbeProblem != null) tip += (tip.Length > 0 ? "\n" : "") + "Arka plan denetimi: " + b.ProbeProblem;
+            }
+            if (_probeTips.GetToolTip(_status) != tip) _probeTips.SetToolTip(_status, tip);
         }
     }
 }

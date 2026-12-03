@@ -40,6 +40,9 @@ namespace VisionTests
             public readonly List<string> Lines = new List<string>();
             public int Connections;
             public int BootRuns;
+            /// <summary>Boot dışı komutun cevabı (istem dahil); null: yalnız istem, <see cref="Hang"/>: hiç cevap yok.</summary>
+            public Func<string, string> Exec;
+            public const string Hang = "<takıl>";
             private volatile bool _stop;
 
             public BootServer()
@@ -103,7 +106,12 @@ namespace VisionTests
                                 idx = 0;
                                 send("\r\n'.' = clear field;  '-' = go to previous field;  ^D = quit\r\n\r\n" + Prompt(Fields[0]));
                             }
-                            else send("\r\n-> ");
+                            else
+                            {
+                                string reply = Exec != null ? Exec(t) : null;
+                                if (reply == Hang) continue;
+                                send(reply ?? "\r\n-> ");
+                            }
                             continue;
                         }
                         lock (Fields)
@@ -268,6 +276,62 @@ namespace VisionTests
                     Check.Equal(2, server.Connections, "toplam iki bağlantı");
                 }
                 finally { s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
+            }
+        }
+
+        /// <summary>Gerçek kart gibi: komutun ekosu, çıktı, dönüş değeri, istem.</summary>
+        private static string Ll(string cmd, int rc, string output = "")
+        {
+            return cmd + "\r\n" + output + "value = " + rc + " = 0x" + unchecked((uint)rc).ToString("x") + "\r\n-> ";
+        }
+
+        [Test]
+        public async Task ArkaBaglanti_TekKomutDonusDegeriOkunur()
+        {
+            using (var server = new BootServer())
+            {
+                server.Exec = t => t == "ll \"/ata0a\"" ? Ll(t, 0, "drwxrwxrwx 1 0 0 512 Dec 3 2026 EFI/\r\n")
+                                 : t == "ll \"/bozuk\"" ? Ll(t, -1, "ll: can't open \"/bozuk\"\r\n") : null;
+                string folder;
+                CardSession s = Session(server.Port, out folder);
+                BackgroundBootConsole c = await BackgroundBootConsole.AcquireAsync(s);
+                try
+                {
+                    ShellResponse ok = await c.UseAsync(x => c.ExecAsync("ll \"/ata0a\"", 3000));
+                    Check.NotNull(ok, "cevap geldi");
+                    Check.Equal(0, ok.ReturnCode ?? 99, "erişilebilen cihaz 0");
+                    ShellResponse bad = await c.UseAsync(x => c.ExecAsync("ll \"/bozuk\"", 3000));
+                    Check.NotNull(bad, "cevap geldi");
+                    Check.Equal(-1, bad.ReturnCode ?? 99, "erişilemeyen cihaz -1");
+                    Check.True(c.Connected, "bağlantı kullanılabilir kaldı");
+                }
+                finally { c.Release(); s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
+            }
+        }
+
+        [Test]
+        public async Task ArkaBaglanti_TakilanKomuttanSonraYeniBaglantiAcilir()
+        {
+            using (var server = new BootServer())
+            {
+                server.Exec = t => t == "ll \"/nfs\"" ? BootServer.Hang : Ll(t, 0);
+                string folder;
+                CardSession s = Session(server.Port, out folder);
+                BackgroundBootConsole c = await BackgroundBootConsole.AcquireAsync(s);
+                try
+                {
+                    ShellResponse r = await c.UseAsync(x => c.ExecAsync("ll \"/nfs\"", 500));
+                    Check.True(r == null, "cevap gelmeyince null");
+                    Check.True(!c.Connected, "takılan bağlantı bir daha kullanılmaz");
+                    c.Release();
+                    c = await BackgroundBootConsole.AcquireAsync(s);
+                    Check.True(c.Connected, "yeni bağlantı açıldı");
+                    ShellResponse r2 = await c.UseAsync(x => c.ExecAsync("ll \"/ata0a\"", 3000));
+                    Check.NotNull(r2, "sonraki cihaz denetlenebildi");
+                    Check.Equal(0, r2.ReturnCode ?? 99, "dönüş değeri");
+                    Check.Equal(2, server.Connections, "ikinci bağlantı");
+                }
+                finally { c.Release(); s.Dispose(); try { Directory.Delete(folder, true); } catch { } }
             }
         }
     }

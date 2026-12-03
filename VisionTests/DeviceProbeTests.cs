@@ -79,5 +79,24 @@ namespace VisionTests
             Check.Equal("/ata0a,/bozuk", Names(b), "eski denetimin sonucu yok sayılmalı");
             Check.Equal(2, b.DevicesToProbe().Count, "hepsi yeniden denetlenmeli");
         }
+
+        [Test]
+        public async Task DurumSatiriGizlenenleriVeSorunuSoyler()
+        {
+            var card = new FakeCard();
+            card.Devices.AddRange(new[] { "/ata0a", "/null", "/bozuk" });
+            FileBrowser b = await Loaded(card);
+            int g = b.ProbeGeneration;
+            b.SetProbeState(g, true, null);
+            Check.Equal("erişim denetleniyor…", b.ProbeSummary(), "sürerken");
+            b.ReportDeviceProbe(g, "/null", false);
+            b.ReportDeviceProbe(g, "/bozuk", false);
+            b.SetProbeState(g, false, "1 cihaz cevap vermedi: /nfs");
+            Check.Equal("2 erişilemeyen cihaz gizlendi  ·  1 cihaz cevap vermedi: /nfs", b.ProbeSummary(), "bitince");
+            await b.RefreshAsync();
+            Check.Equal("", b.ProbeSummary(), "Yenile sonrası sıfır");
+            b.SetProbeState(g, true, null);   // eski denetimin bildirimi
+            Check.Equal("", b.ProbeSummary(), "eski kuşak yok sayılır");
+        }
     }
 }

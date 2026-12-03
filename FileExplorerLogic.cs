@@ -880,6 +880,34 @@ namespace Vision
             _hiddenDevices.Clear();
             _probedDevices.Clear();
             ProbeGeneration++;
+            ProbeRunning = false;
+            ProbeProblem = null;
+        }
+
+        /// <summary>Arka plan denetimi sürüyor (durum satırında gösterilir).</summary>
+        public bool ProbeRunning { get; private set; }
+        /// <summary>Denetim yapılamadıysa ya da bazı cihazlar cevap vermediyse kısa açıklama (yoksa null).</summary>
+        public string ProbeProblem { get; private set; }
+
+        /// <summary>Arayüz denetimi başlatınca / bitirince bildirir (eski kuşağın bildirimi yok sayılır).</summary>
+        public void SetProbeState(int generation, bool running, string problem)
+        {
+            if (generation != ProbeGeneration) return;
+            if (ProbeRunning == running && ProbeProblem == problem) return;
+            ProbeRunning = running;
+            ProbeProblem = problem;
+            Raise();
+        }
+
+        /// <summary>Durum satırı için: gizlenen cihazlar, süren denetim ve sorun (cihazlar listesinde değilse boş).</summary>
+        public string ProbeSummary()
+        {
+            if (!_loaded || !Current.IsRoot) return "";
+            var parts = new List<string>();
+            if (_hiddenDevices.Count > 0) parts.Add(_hiddenDevices.Count + " erişilemeyen cihaz gizlendi");
+            if (ProbeRunning) parts.Add("erişim denetleniyor…");
+            else if (ProbeProblem != null) parts.Add(ProbeProblem);
+            return string.Join("  ·  ", parts);
         }
 
         /// <summary>

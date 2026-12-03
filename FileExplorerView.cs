@@ -417,6 +417,7 @@ namespace Vision
 
             // Durum satırı ve ham cevap
             _status.Text = StatusText(b, busy, connected);
+            UpdateProbeTip(b);
             if (!busy) { string sum = SelectionSummary(); if (sum.Length > 0) _status.Text += "  ·  " + sum; }
             ShellResponse r = b != null ? b.LastResponse : null;
             _raw.Text = r == null ? "(henüz komut çalıştırılmadı)"
@@ -445,6 +446,8 @@ namespace Vision
             string count = b.Entries.Count + (b.Current.IsRoot ? " cihaz" : " öğe");
             int bad = b.Current.IsRoot ? b.Entries.Count(e => e.NotEnterable) : 0;
             if (bad > 0) count += "  ·  " + bad + " cihazın içine girilemedi";
+            string probe = b.ProbeSummary();   // arka plan cihaz denetimi (G62.5)
+            if (probe.Length > 0) count += "  ·  " + probe;
             string rc = b.LastResponse != null && b.LastResponse.ReturnCode.HasValue && !b.Current.IsRoot
                 ? "  ·  son dönüş değeri " + b.LastResponse.ReturnCode.Value : "";
             // Bir diskin içindeyken o diskin doluluğu (G34)
