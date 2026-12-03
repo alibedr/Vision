@@ -542,6 +542,11 @@ Ayar çubuğundaki **− %100 +** tüm kart terminallerinin yazı boyutunu **bir
 
 Kart Dosya Gezgini'nde gezilen kart, soldaki Kart Gezgini'nde mavi şerit ve **gezginde** etiketiyle vurgulanır (grubu kapalıysa açılır). Kart değiştirildiğinde vurgu da değişir; başka sekmeye geçince kalkar. Vurgu kartın seçimini, işaretlerini ya da bağlantısını değiştirmez.
 
+### Sıralama ve klasörde arama
+
+- **Sıralama:** **Ad**, **Tür**, **Boyut** ya da **Değiştirilme** başlığına tıklayın: liste o sütuna göre artan sıralanır, aynı başlığa yeniden tıklayınca azalan. Sıralanan sütunun başlığında ▲ / ▼ görünür. Klasörler her zaman dosyaların üstünde kalır; boyutu ya da tarihi bilinmeyenler sonda durur. Ad sıralaması sayıları sayı olarak dizer (`log2`, `log10`'dan önce). Cihaz listesinde Boyut boş alana göre sıralar. Tarih kartın yazdığı biçimden okunur; kart yıl yazmıyorsa içinde bulunulan yıl varsayılır. Seçilen sıralama klasör değiştirince de sürer; **Vision her açıldığında** kartın verdiği sırayla başlar. Seçili dosyalar sıralama değişince seçili kalır.
+- **Klasörde arama (Ctrl+F):** listedeyken **Ctrl+F** listenin sağ üstünde arama kutusunu açar. Yazdıkça adında o metin geçen dosya ve klasörler (büyük / küçük harf fark etmez, adın herhangi bir yerinde; ör. `20261201`) vurgulanır, ilk eşleşme seçilip gösterilir. **Enter** ya da **F3** sonraki, **Shift+Enter** ya da **Shift+F3** önceki eşleşmeye gider (sonda başa döner); yanda kaçıncı eşleşmede olduğunuz görünür (ör. `3 / 12`), yoksa **Bulunamadı**. **Esc** aramayı kapatır; seçili dosya seçili kalır (açabilir, bilgisayara kaydedebilir, silebilirsiniz). Yalnız içinde bulunulan klasörde arar, karta komut göndermez; başka klasöre geçince arama kapanır.
+
 ### Dosya ve klasör işlemleri
 
 Bir klasörün içindeyken araç çubuğu, sağ tık menüsü ve klavye kısayollarıyla:
@@ -884,7 +889,7 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | F1 | Kullanım Kılavuzu (ayrıca sekme şeridinin sağındaki **Yardım** düğmesi) |
 | Enter / F2 / Ctrl+D / Esc | Boot ayarları penceresinde: gönder (boşsa değiştirmeden geç) / kartın değerini düzenle / çık / kapat |
 | Ctrl+S / Esc | Komut Kütüphanesi'nde kaydet / iptal |
-| Ctrl+F | Komut Kütüphanesi'nde ara · kart penceresinde (komut satırı ya da çıktı) ve seri komut satırında: terminalde ara |
+| Ctrl+F | Komut Kütüphanesi'nde ara · kart penceresinde (komut satırı ya da çıktı) ve seri komut satırında: terminalde ara · Kart Dosya Gezgini'nde: klasörde ada göre ara |
 | Enter / F3 · Shift+Enter / Shift+F3 | Terminal aramasında sonraki / önceki eşleşme (Esc kapatır) |
 | Enter | Komut gönder · Kart Gezgini'nde seçili kartı göster · Dosya Gezgini'nde aç |
 | ↑ / ↓ · fare tekerleği (komut satırının üzerinde) | Komut geçmişi |
@@ -892,6 +897,7 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | Ctrl+C | Karta kesme (ETX) gönder (metin seçili değilken) |
 | Delete | Kart Gezgini'nde seçili kartı / grubu sil |
 | Backspace / F5 | Dosya Gezgini'nde Geri / Yenile |
+| Ctrl+F · Enter / F3 · Shift+F3 | Dosya Gezgini'nde içinde bulunulan klasörde ada göre ara · sonraki / önceki eşleşme |
 | F2 / Delete | Dosya Gezgini'nde yeniden adlandır / sil |
 | Ctrl+Shift+N | Dosya Gezgini'nde yeni klasör |
 | Ctrl + sürükle | Dosya Gezgini'nde taşımak yerine kopyala |

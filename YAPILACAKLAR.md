@@ -62,6 +62,17 @@ Kart öncelikli tamamlama (G61.2), kütüphaneden tamamlama (G61.3) ve terminald
     kullanılıyorsa öneriler yanıltabilir; kart açıldıktan sonra seriden VxWorks komutu yazılıyorsa işe yarar. Karar
     verilince `SerialHistoryStore.For` içinde `Library` atanır.
 
+### Kart Dosya Gezgini
+
+- [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
+  - *Kaynak:* Kullanıcı isteği · 03.12.2026 (60 GB'lık diske tarihli adlarla kayıt alan kullanıcı)
+  - *Durum:* İçinde bulunulan klasörde arama 1.11'de yapıldı (Ctrl+F, G61.7). Alt klasörlerde arama ek istek gelirse
+    ele alınacak.
+  - *Not:* Kartın kabuğunda `find` yok; her klasör ayrı `ll` (klasör başına bir telnet gidiş-dönüşü). Sonuçlar
+    geldikçe listede (Yol sütunuyla), durdurulabilir, taranan klasör sayısı şeritte. Önce sorulacak: kayıtlar tek
+    klasörde mi, gün / ay alt klasörlerinde mi; dosya adı örneği; klasör başına dosya sayısı; tarih aralığıyla arama
+    gerekiyor mu.
+
 ### Altyapı
 
 - [ ] **Yeni sürüm bildirimi**
