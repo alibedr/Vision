@@ -6,7 +6,8 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// Tek kartın Boot ayarları penceresi (G27): kart terminalinden bspBootChange / bootChange gönderilince açılır.
+    /// Tek kartın Boot ayarları penceresi (G27, G62): kart terminalinde bspBootChange / bootChange yazılınca açılır; komut
+    /// ekrandaki terminale gönderilmez, pencerenin arka bağlantısında çalışır.
     /// İçerik <see cref="BootChangePanel"/>'dir (çok kartlı pencereyle aynı ekran). Genel komut çubuğundan birden çok
     /// karta gönderilince bu pencere değil <see cref="BootChangeMultiDialog"/> açılır (1.9).
     /// </summary>
@@ -30,7 +31,7 @@ namespace Vision
             _panel = new BootChangePanel(session, command) { Dock = DockStyle.Fill };
             Controls.Add(_panel);
             _panel.CloseRequested += p => Close();
-            // "Kalanları geçip bitir" ile kapatma istendiyse komut bitince pencere kapanır
+            // "Kaydet ve kapat" istendiyse karta kaydetme bitince pencere kapanır
             _panel.Finished += p => { if (_closeWhenDone) { _closeWhenDone = false; BeginInvoke(new Action(Close)); } };
 
             KeyDown += (s, e) =>
@@ -49,8 +50,8 @@ namespace Vision
         }
 
         /// <summary>
-        /// Kart terminali bspBootChange / bootChange göndermeden HEMEN ÖNCE çağırır: pencere açılır (açıksa yeniden başlar)
-        /// ve kartın cevabı izlenmeye başlar. Kart çok kartlı pencerede ise orada yeniden başlar.
+        /// Kart terminali bspBootChange / bootChange yazılınca çağırır (komut terminale gönderilmez): pencere açılır (açıksa
+        /// kart yeniden okunur). Kart çok kartlı pencerede ise orada.
         /// </summary>
         public static void Begin(CardSession session, IWin32Window owner, string command, int cascade = 0)
         {
@@ -86,10 +87,17 @@ namespace Vision
         {
             if (e.CloseReason != CloseReason.UserClosing) return;   // uygulama kapanıyor: sorulmaz
             if (!_panel.NeedsCloseConfirm) return;
-            int c = ChoiceDialog.Ask(this, "Boot ayarları sürüyor",
-                "Kart hâlâ \"" + _panel.CurrentFieldLabel + "\" alanı için giriş bekliyor.",
-                "Kalan alanları değiştirmeden geçip bitirebilir ya da yalnız pencereyi kapatıp terminalden devam edebilirsiniz.",
-                new[] { "Kalanları geçip bitir", "Yalnız pencereyi kapat", "Vazgeç" }, 0, -1);
+            if (_panel.IsSaving)
+            {
+                // Karta yazma sürüyor: yarıda bırakılmaz, bitince pencere kapanır
+                e.Cancel = true;
+                _closeWhenDone = true;
+                return;
+            }
+            int c = ChoiceDialog.Ask(this, "Kaydedilmemiş değişiklik",
+                _panel.ChangeCount + " değişiklik karta kaydedilmedi.",
+                "Karta kaydedip kapatabilir ya da değişiklikleri bırakıp kapatabilirsiniz.",
+                new[] { "Karta kaydet ve kapat", "Kaydetmeden kapat", "Vazgeç" }, 0, 2);
             if (c == 0) { e.Cancel = true; _closeWhenDone = true; _panel.FinishRest(); }
             else if (c != 1) e.Cancel = true;
         }

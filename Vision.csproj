@@ -78,6 +78,7 @@
     <Compile Include="DarkControls.cs" />
     <Compile Include="ReadOnlyOpen.cs" />
     <Compile Include="CardFtp.cs" />
+    <Compile Include="BootBackground.cs" />
     <Compile Include="BootChange.cs" />
     <Compile Include="Sentinel.cs" />
     <Compile Include="SentinelPage.cs" />

@@ -753,6 +753,9 @@ namespace Vision
         /// Satırı kartın beklediği girişe (ör. bspBootChange alanı) gönderir: satır sonu eklenir, komut geçmişine ve dönüş
         /// değerleri paneline yazılmaz. Kartın ekosu terminalde görünür.
         /// </summary>
+        /// <summary>Komut sonuna eklenen satır sonu (ayarlardan; arka bağlantı da aynısını kullanır).</summary>
+        public string LineEndingChars { get { return _settings.LineEndingChars; } }
+
         public Task SendInputLineAsync(string text)
         {
             if (State != CardState.Connected) throw new InvalidOperationException("Kart bağlı değil.");
