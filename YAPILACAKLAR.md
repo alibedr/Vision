@@ -36,6 +36,23 @@ durur.
 
 ## Planlanan gruplar
 
+### Sürüm ve ayar taşıma (1.13 — onaylandı, 1.12 mergelendikten sonra)
+
+*Kaynak:* Ali · 04.12.2026. Önerilen sıra: 2, 1, 3.
+
+- [ ] **1) Güncellemeden sonra "Bu sürümde neler yeni" penceresi.** Sürüm notları exe'ye gömülür. Son gösterilen sürüm
+  `config.xml`'de tutulur; sürüm değişince ilk açılışta bir kez açılır (atlanan sürümlerin notları da). Yeni kurulumda
+  açılmaz. Yardım menüsünde **Sürüm notları**.
+- [ ] **2) Açık kalan Vision'da yeni sürüm uyarısı.** Arka planda ara ara (ör. 30 dk) paylaşım klasörüne bakılır. Yeni
+  sürüm varsa **Yardım** düğmesinde sarı bildirim noktası; menünün başında "Yeni sürüm var: X — Güncelle…" (bugünkü
+  Güncelle / Şimdi değil penceresi). Menüde **Güncellemeleri denetle**. Açılır pencere yok, yeni düğme yok.
+- [ ] **3) Ayarları dışa / içe aktar** (Yardım menüsü). Dışa aktar: `%APPDATA%\TelnetCards` içindeki xml ve txt
+  dosyalarının hepsi (Vision ayarları, kartlar, boot kayıtları, komut geçmişleri) tek dosyada
+  (`kullanici_ayarlari_YYYY-AA-GG.zip`; kayıt penceresi Vision klasöründe açılır). İçe aktar: dosya seçilir, biçimi ve
+  xml'ler denetlenir; uygun değilse hata, hiçbir şeye dokunulmaz. Uygunsa özet gösterilir; önce mevcut ayarlar
+  kendiliğinden dışa aktarılır. **Kartlar birleştirilir** (eksik grup / kart / kayıt eklenir, var olanlar korunur);
+  Vision ayarları ve komut geçmişleri de alınır. Sonra Vision yeniden başlar.
+
 ### Dosya aktarımı (1.12 adayı)
 
 İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
