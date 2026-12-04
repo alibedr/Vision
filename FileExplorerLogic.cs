@@ -12,9 +12,25 @@ namespace Vision
     /// </summary>
     public sealed class ShellResponse
     {
-        // "value = 0 = 0x0", "value = -1 = 0xffffffff" ...
+        // "value = 0 = 0x0", "value = -1 = 0xffffffff" ... Satır başında olmayabilir: bazı komutlar hata mesajını satır sonu
+        // koymadan basar ve kabuk dönüş değerini aynı satıra yazar (ör. "Can't open \"/x\".value = -1 = 0xffffffff").
         private static readonly Regex ValueLine =
-            new Regex(@"^\s*value\s*=\s*(-?\d+)\s*=\s*(0x[0-9a-fA-F]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"(?:^|[^\w])value\s*=\s*(-?\d+)\s*=\s*(0x[0-9a-fA-F]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Dönüş değerini okur. Ondalık kısım int'e sığmazsa (ör. işaretsiz "4294967295" ya da 64 bit "-1 = 0xffffffffffffffff")
+        /// onaltılık kısmın alt 32 biti kullanılır.
+        /// </summary>
+        private static int? ReturnValue(string dec, string hex)
+        {
+            int rc;
+            if (int.TryParse(dec, out rc)) return rc;
+            ulong h;
+            string digits = hex.Substring(2);
+            if (digits.Length > 16) digits = digits.Substring(digits.Length - 16);
+            if (ulong.TryParse(digits, System.Globalization.NumberStyles.HexNumber, null, out h)) return unchecked((int)(uint)(h & 0xffffffffUL));
+            return null;
+        }
 
         // Yalnız istemden oluşan satırlar: "->", "-> ", "[vxWorks]# ", "SHELL> "
         private static readonly Regex PromptOnly =
@@ -90,15 +106,17 @@ namespace Vision
 
             // Dönüş değeri: SON "value = N" satırı. Ondan sonrası (istem) çıktıya dahil değildir.
             int valueIdx = -1;
+            string beforeValue = "";   // aynı satırda dönüş değerinden önce basılan çıktı (ör. hata mesajı)
             for (int i = lines.Count - 1; i >= 0; i--)
             {
                 Match m = ValueLine.Match(lines[i]);
                 if (m.Success)
                 {
-                    int rc;
-                    if (int.TryParse(m.Groups[1].Value, out rc)) r.ReturnCode = rc;
+                    r.ReturnCode = ReturnValue(m.Groups[1].Value, m.Groups[2].Value);
                     r.ReturnHex = m.Groups[2].Value;
                     valueIdx = i;
+                    int at = lines[i].IndexOf("value", m.Index, StringComparison.OrdinalIgnoreCase);
+                    beforeValue = at > 0 ? lines[i].Substring(0, at).TrimEnd() : "";
                     break;
                 }
             }
@@ -128,6 +146,7 @@ namespace Vision
                 if (stripPrompts && PromptOnly.IsMatch(line)) continue;
                 r.OutputLines.Add(line);
             }
+            if (beforeValue.Trim().Length > 0 && !PromptOnly.IsMatch(beforeValue) && valueIdx > echoIdx) r.OutputLines.Add(beforeValue);
             // Sondaki boş satırları at
             while (r.OutputLines.Count > 0 && r.OutputLines[r.OutputLines.Count - 1].Trim().Length == 0)
                 r.OutputLines.RemoveAt(r.OutputLines.Count - 1);

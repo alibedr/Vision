@@ -166,5 +166,28 @@ namespace VisionTests
             Check.True(!BootChangeParser.IsBootChangeCommand("bootchange"), "büyük / küçük harf duyarlı");
             Check.True(!BootChangeParser.IsBootChangeCommand("bootChange 1"), "parametreli değil");
         }
+
+        [Test]
+        public void Shell_HataMesajiIleAyniSatirdakiDonusDegeri()
+        {
+            // Erişilemeyen cihazda ll: hata mesajı satır sonu olmadan basılır, dönüş değeri aynı satıra gelir
+            ShellResponse r = ShellResponse.Parse("ll \"/bozuk\"", "-> ll \"/bozuk\"\r\nCan't open \"/bozuk\".value = -1 = 0xffffffff\r\n-> ");
+            Check.Equal(-1, r.ReturnCode ?? 99, "dönüş değeri okunmalı");
+            Check.True(ShellResponse.HasReturnValue("Can't open \"/bozuk\".value = -1 = 0xffffffff"), "bitiş işareti görülmeli");
+            Check.Equal(1, r.OutputLines.Count, "hata mesajı çıktıda kalmalı");
+            Check.Equal("Can't open \"/bozuk\".", r.OutputLines[0], "hata mesajı");
+            Check.True(!ShellResponse.HasReturnValue("myvalue = 1 = 0x1"), "kelime içindeki value sayılmaz");
+        }
+
+        [Test]
+        public void Shell_IntESigmayanDonusDegeriOnaltiliktanOkunur()
+        {
+            ShellResponse a = ShellResponse.Parse("ll \"/x\"", "ll \"/x\"\nvalue = 4294967295 = 0xffffffff\n-> ");
+            Check.Equal(-1, a.ReturnCode ?? 99, "işaretsiz yazılmış -1");
+            ShellResponse b = ShellResponse.Parse("ll \"/x\"", "ll \"/x\"\nvalue = -1 = 0xffffffffffffffff\n-> ");
+            Check.Equal(-1, b.ReturnCode ?? 99, "64 bit -1 (ondalık int'e sığar)");
+            ShellResponse c = ShellResponse.Parse("ll \"/x\"", "ll \"/x\"\nvalue = 18446744073709551615 = 0xffffffffffffffff\n-> ");
+            Check.Equal(-1, c.ReturnCode ?? 99, "64 bit işaretsiz");
+        }
     }
 }
