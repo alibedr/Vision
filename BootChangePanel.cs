@@ -360,7 +360,20 @@ namespace Vision
             else
             {
                 _lastSaveOk = true;
-                SetStage(Stage.Ready, "✓  " + changes.Count + " alan karta uygulandı ve doğrulandı. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.", Theme.Success);
+                string done = changes.Count + " alan karta uygulandı ve doğrulandı.";
+                SetStage(Stage.Ready, "✓  " + done + " Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.", Theme.Success);
+                // Reboot atılsın mı (G62.8): reboot / reboot 2 kullanıcı seçer, isteyen atmadan devam eder
+                try
+                {
+                    string sent = await RebootOffer.AskAsync(FindForm() ?? (IWin32Window)this, _session, done, _command + " penceresi");
+                    if (sent != null && !_detached)
+                        SetStage(Stage.Ready, "✓  " + done + " \"" + sent + "\" gönderildi; kart açılınca Vision yeniden bağlanır.", Theme.Success);
+                }
+                catch (Exception ex)
+                {
+                    ErrorText.LogTechnical(_session.Card.DisplayName + " reboot", ex);
+                    if (!_detached) SetStage(Stage.Ready, "✓  " + done + "  ✕ Reboot gönderilemedi: " + ErrorText.Describe(ex), Theme.Warning);
+                }
             }
             RaiseFinished();
         }

@@ -177,6 +177,7 @@
     <Compile Include="SerialView.cs" />
     <Compile Include="BootRecords.cs" />
     <Compile Include="BootRecordsDialog.cs" />
+    <Compile Include="RebootOffer.cs" />
     <Compile Include="EventLogDialog.cs" />
     <Compile Include="CardGrid.cs">
       <SubType>Component</SubType>

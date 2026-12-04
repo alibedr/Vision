@@ -388,6 +388,7 @@ Kart terminalinde (komut satırı ya da hızlı komut) `bspBootChange` veya `boo
 - **Değiştirmek için değere tıklayın** (ya da satırı seçip **Enter** / **F2**), yazın ve **Enter**'a basın. **Esc** vazgeçer; **Tab** / **↑** / **↓** sonraki ya da önceki alana geçer. Değeri silip onaylamak alanı **boşaltır** (karta `.` gönderilir). Seçili satırda **Delete** o alandaki değişikliği geri alır.
 - Değişen alanlar sarı işaretlenir; yeni değerin altında kartın şimdiki değeri görünür. **Değişiklikleri geri al** hepsini bırakır.
 - **Karta uygula (Ctrl+S)**: komut yeniden çalıştırılır; değişen alanlara yeni değer, diğerlerine Enter gönderilir. Ardından kart yeniden okunur ve doğrulanır: "✓ N alan karta uygulandı ve doğrulandı" ya da istenen değere getirilemeyen alanlar yazılır. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
+- Uygulama doğrulanınca **Kartı yeniden başlat** penceresi açılır: **Reboot atma** (olduğu gibi devam edersiniz), **reboot** ya da **reboot 2**. Seçilen komut kartın terminaline gönderilir; kart açılınca Vision kendiliğinden yeniden bağlanır.
 - **Yeniden oku (F5)** kartın ayarlarını tekrar getirir.
 - Pencere uygulanmamış değişiklikle kapatılırsa sorulur: **Karta uygula ve kapat**, **Uygulamadan kapat** ya da **Vazgeç**. Karta yazma sürerken pencere kapatılırsa yazma bitince kapanır.
 - Pencere kapanınca ikinci bağlantı `logout` ile kapatılır. Kart ikinci bağlantıyı kabul etmezse pencere bunu yazar.
@@ -411,7 +412,7 @@ Kartın boot ayarlarını adıyla saklayıp sonra aynı karta ya da başka bir k
   1. Kart yeniden okunur ve **önizleme** açılır: hangi alanın neyden neye değişeceği, uygulanmayacak alanlar ve kartın sormadığı alanlar. Varsayılan düğme **Vazgeç**.
   2. Onaylarsanız yalnız **farklı olan alanlar** yazılır (kayıtta boş olan alan temizlenir); diğer alanlara dokunulmaz.
   3. Kart yeniden okunup **doğrulanır**; kayıttaki değere gelmeyen alan varsa listelenir.
-  4. Başarılıysa kartı yeniden başlatmak önerilir (**Sonra** ya da kartın seçili `reboot` / `reboot 2` komutuyla). Yeni boot ayarları genellikle kart yeniden başlayınca geçerli olur.
+  4. Başarılıysa **Kartı yeniden başlat** penceresi açılır: **Reboot atma** (olduğu gibi devam), **reboot** ya da **reboot 2**. Hangisinin atılacağını siz seçersiniz; pencerede kartın reboot düğmesindeki seçim de yazar. Yeni boot ayarları genellikle kart yeniden başlayınca geçerli olur.
 - **Başka kartın kaydı:** listede diğer kartların kayıtları da (kartın adıyla, soluk) görünür ve bu karta uygulanabilir. O zaman bu kartın **kendi IP adresi alanları** (`inet on ethernet (e)`, `inet on backplane (b)`) uygulanmaz, kartın adresi korunur.
 - Kayıtlar yeniden adlandırılabilir ve silinebilir (yalnız Vision'daki kayıt silinir, kart değişmez). Kaydetme, uygulama, silme ve yeniden adlandırma olay günlüğüne yazılır.
 - Kayıtlar `boot-kayitlari.xml`'de kartın grubu, portu ve IP'siyle tutulur.
