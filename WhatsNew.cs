@@ -10,17 +10,33 @@ using System.Windows.Forms;
 namespace Vision
 {
     /// <summary>
-    /// Sürüm notları (G63.2): exe'ye gömülü <c>release/SurumNotlari.md</c>'den güncel sürümün "Bu sürümde yeni" bölümü ve
-    /// "Önceki sürümlerde gelenler" tablosu okunur (arayüzden bağımsız, test edilebilir).
+    /// Sürüm notları (G63.2): exe'ye gömülü <c>release/SurumNotlari.md</c>'nin "Bu sürümde yeni" bölümü okunur. Pencere
+    /// yalnız <b>bu sürümün</b> kullanıcıya yansıyan değişikliklerini gösterir, üç standart başlık altında: Eklenenler (yeni
+    /// özellikler), Değişenler (iyileştirmeler) ve Düzeltilenler (hatalar). Her madde tek kısa cümledir. Arayüzden bağımsız,
+    /// test edilebilir.
     /// </summary>
     public sealed class ReleaseNotes
     {
         public const string FileName = "SurumNotlari.md";
+        public const string SectionTitle = "Bu sürümde yeni";
+
+        /// <summary>Standart başlıklar, gösterim sırasıyla (Added / Changed / Fixed).</summary>
+        public static readonly string[] CategoryTitles = { "Eklenenler", "Değişenler", "Düzeltilenler" };
+
+        public sealed class Category
+        {
+            public string Title;
+            public readonly List<string> Items = new List<string>();
+        }
 
         public string Version;     // "1.13"
         public string Date;        // "04.12.2026" (yoksa null)
-        public string NewSection;  // "Bu sürümde yeni" bölümünün markdown'ı (başlıksız)
-        public readonly List<KeyValuePair<string, string>> Previous = new List<KeyValuePair<string, string>>();   // sürüm → özet
+
+        /// <summary>Dolu başlıklar, standart sırayla (boş başlık yok).</summary>
+        public readonly List<Category> Categories = new List<Category>();
+
+        /// <summary>Bölümde tanınmayan başlık ya da başlıksız madde (biçim hatası; testler yakalar).</summary>
+        public readonly List<string> Problems = new List<string>();
 
         private static readonly Regex Title = new Regex(@"^#\s+Vision\s+([0-9][0-9.]*)", RegexOptions.Compiled);
         private static readonly Regex DateLine = new Regex(@"\*\*Yayın tarihi:\*\*\s*([0-9.]+)", RegexOptions.Compiled);
@@ -36,26 +52,38 @@ namespace Vision
         public static ReleaseNotes Parse(string md)
         {
             var r = new ReleaseNotes();
-            string[] lines = (md ?? "").Replace("\r\n", "\n").Split('\n');
+            var byTitle = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
             string section = null;
-            var news = new StringBuilder();
-            foreach (string line in lines)
+            Category current = null;
+            foreach (string raw in (md ?? "").Replace("\r\n", "\n").Split('\n'))
             {
+                string line = raw.TrimEnd();
                 Match m;
                 if (r.Version == null && (m = Title.Match(line)).Success) { r.Version = m.Groups[1].Value.TrimEnd('.'); continue; }
                 if (r.Date == null && (m = DateLine.Match(line)).Success) { r.Date = m.Groups[1].Value.TrimEnd('.'); continue; }
-                if (line.StartsWith("## ")) { section = line.Substring(3).Trim(); continue; }
-                if (section == "Bu sürümde yeni") news.AppendLine(line);
-                else if (section == "Önceki sürümlerde gelenler" && line.StartsWith("|"))
+                if (line.StartsWith("## ")) { section = line.Substring(3).Trim(); current = null; continue; }
+                if (section != SectionTitle || line.Trim().Length == 0) continue;
+                if (line.StartsWith("### "))
                 {
-                    string[] cells = line.Trim().Trim('|').Split(new[] { '|' }, 2);
-                    if (cells.Length < 2) continue;
-                    string v = cells[0].Trim(), text = cells[1].Trim().TrimEnd('|').Trim();
-                    if (ParseVersion(v) == null) continue;   // başlık ve ayraç satırları
-                    r.Previous.Add(new KeyValuePair<string, string>(v, text));
+                    string t = line.Substring(4).Trim();
+                    if (!CategoryTitles.Contains(t, StringComparer.OrdinalIgnoreCase)) { r.Problems.Add("tanınmayan başlık: " + t); current = null; continue; }
+                    if (!byTitle.TryGetValue(t, out current)) { current = new Category { Title = CategoryTitles.First(c => string.Equals(c, t, StringComparison.OrdinalIgnoreCase)) }; byTitle[t] = current; }
+                    continue;
                 }
+                if (line.StartsWith("- ") || line.StartsWith("* "))
+                {
+                    if (current == null) { r.Problems.Add("başlıksız madde: " + line); continue; }
+                    current.Items.Add(line.Substring(2).Trim());
+                }
+                else if (current != null && current.Items.Count > 0 && raw.StartsWith("  "))
+                    current.Items[current.Items.Count - 1] += " " + line.Trim();   // alt satıra kaymış madde
+                else r.Problems.Add("beklenmeyen satır: " + line);
             }
-            r.NewSection = news.ToString().Trim();
+            foreach (string t in CategoryTitles)
+            {
+                Category c;
+                if (byTitle.TryGetValue(t, out c) && c.Items.Count > 0) r.Categories.Add(c);
+            }
             return r;
         }
 
@@ -68,47 +96,7 @@ namespace Vision
             return System.Version.TryParse(t, out v) ? v : null;
         }
 
-        /// <summary>
-        /// Güncellemeden sonra gösterilecek metin: bu sürümün yenilikleri; <paramref name="from"/> verildiyse aradaki atlanan
-        /// sürümlerin özetleri de (yeniden eskiye).
-        /// </summary>
-        public string ForUpgrade(Version from)
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("## Vision " + Version);
-            sb.AppendLine();
-            sb.AppendLine(NewSection);
-            Version current = ParseVersion(Version);
-            var skipped = from == null ? new List<KeyValuePair<string, string>>()
-                : Previous.Where(p => { Version v = ParseVersion(p.Key); return v > from && (current == null || v < current); }).ToList();
-            foreach (KeyValuePair<string, string> p in skipped)
-            {
-                sb.AppendLine();
-                sb.AppendLine("## Vision " + p.Key);
-                sb.AppendLine();
-                sb.AppendLine(p.Value);
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>Yardım menüsünden: bu sürümün yenilikleri ve önceki sürümlerin tablosu.</summary>
-        public string ForMenu()
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("## Bu sürümde yeni");
-            sb.AppendLine();
-            sb.AppendLine(NewSection);
-            if (Previous.Count > 0)
-            {
-                sb.AppendLine();
-                sb.AppendLine("## Önceki sürümlerde gelenler");
-                sb.AppendLine();
-                sb.AppendLine("| Sürüm | Değişiklikler |");
-                sb.AppendLine("|---|---|");
-                foreach (KeyValuePair<string, string> p in Previous) sb.AppendLine("| " + p.Key + " | " + p.Value + " |");
-            }
-            return sb.ToString();
-        }
+        public int ItemCount { get { return Categories.Sum(c => c.Items.Count); } }
 
         /// <summary>
         /// Açılışta gösterilmeli mi: son gösterilen sürüm bu sürümden eskiyse. Hiç kaydı yoksa (1.13'ten önceki sürümden
@@ -126,7 +114,7 @@ namespace Vision
 
     /// <summary>
     /// "Bu sürümde neler yeni" penceresi (G63.2): güncellemeden sonraki ilk açılışta bir kez, ya da Yardım → Sürüm notları.
-    /// Üstte sürüm ve tarih, altta notlar (kılavuzla aynı görünüm), sağ altta Kapat.
+    /// Yalnız bu sürümün değişiklikleri. Üstte sürüm ve tarih, ortada başlık başlık maddeler, sağ altta Kapat.
     /// </summary>
     public sealed class WhatsNewDialog : Form
     {
@@ -144,7 +132,7 @@ namespace Vision
         {
             Text = fromMenu ? "Sürüm notları  —  " + AppInfo.Name : "Bu sürümde neler yeni  —  " + AppInfo.Name;
             StartPosition = FormStartPosition.CenterParent;
-            Size = new Size(820, 640);
+            Size = new Size(740, 560);
             MinimumSize = new Size(560, 400);
             BackColor = Theme.Window;
             ForeColor = Theme.Text;
@@ -203,16 +191,48 @@ namespace Vision
             Controls.Add(footer);
             Controls.Add(header);
 
-            string md = notes == null ? "Sürüm notları bu derlemede bulunamadı."
-                      : fromMenu ? notes.ForMenu() : notes.ForUpgrade(previous);
-            List<HelpMarkdown.TocEntry> toc;
-            _browser.DocumentText = HelpDialog.Page(HelpMarkdown.ToHtml(md, out toc));
+            _browser.DocumentText = HelpDialog.Page(Body(notes));
             // Bağlantılar pencerenin içinde açılmasın
             _browser.Navigating += (s, e) =>
             {
                 if (e.Url == null || e.Url.ToString() == "about:blank") return;
                 e.Cancel = true;
             };
+        }
+
+        /// <summary>
+        /// Notların görünümü: her başlık (Eklenenler / Değişenler / Düzeltilenler) renkli bir işaret ve madde sayısıyla,
+        /// altında kısa maddeler. Yalnız dolu başlıklar gösterilir.
+        /// </summary>
+        internal static string Body(ReleaseNotes notes)
+        {
+            if (notes == null || notes.ItemCount == 0)
+                return "<p class=\"lead\">Bu sürüm için not bulunamadı.</p>";
+            var colors = new Dictionary<string, Color>
+            {
+                { ReleaseNotes.CategoryTitles[0], Theme.Success },
+                { ReleaseNotes.CategoryTitles[1], Theme.Accent },
+                { ReleaseNotes.CategoryTitles[2], Theme.Warning },
+            };
+            var sb = new StringBuilder();
+            sb.Append("<style>");
+            sb.Append(".cat{margin:6px 0 22px;} .cat h2{border:none;margin:18px 0 8px;padding:0;font-size:16px;display:flex;align-items:center;}");
+            sb.Append(".mark{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;}");
+            sb.Append(".count{font-weight:400;font-size:13px;margin-left:8px;color:" + Theme.Hex(Theme.TextMuted) + ";}");
+            sb.Append(".cat ul{list-style:none;padding-left:0;margin:0;} .cat li{padding:9px 12px;margin:0 0 6px;border-radius:6px;");
+            sb.Append("background:" + Theme.Hex(Theme.Surface) + ";border:1px solid " + Theme.Hex(Theme.Border) + ";}");
+            sb.Append("</style>");
+            foreach (ReleaseNotes.Category c in notes.Categories)
+            {
+                Color col;
+                if (!colors.TryGetValue(c.Title, out col)) col = Theme.Accent;
+                sb.Append("<div class=\"cat\"><h2><span class=\"mark\" style=\"background:" + Theme.Hex(col) + "\"></span>")
+                  .Append(HelpMarkdown.Escape(c.Title)).Append("<span class=\"count\">").Append(c.Items.Count).Append("</span></h2><ul>");
+                foreach (string item in c.Items)
+                    sb.Append("<li style=\"border-left:3px solid " + Theme.Hex(col) + "\">").Append(HelpMarkdown.Inline(item)).Append("</li>");
+                sb.Append("</ul></div>");
+            }
+            return sb.ToString();
         }
 
         protected override void OnHandleCreated(EventArgs e)

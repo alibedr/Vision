@@ -53,7 +53,12 @@ Turkish, for users. Structure (keep it):
 2. Intro: only the current version is in this folder.
 3. `## Kurulum`: copy the whole `Vision` folder, run `Vision.exe`, `lib` must stay next to it; requirements; updating
    keeps settings (`%APPDATA%\TelnetCards`); logs are next to the exe.
-4. `## Bu sürümde yeni`: user-language bullets, bold lead phrase per bullet.
+4. `## Bu sürümde yeni`: **only this version's user-visible changes**, under the standard headings (Keep a Changelog
+   order) `### Eklenenler` (Added: new features), `### Değişenler` (Changed: improvements), `### Düzeltilenler` (Fixed:
+   bugs); empty headings are left out. One short sentence per bullet, on one line, ending with a period; no code, file,
+   function or class names, no technical detail. Write only what the version really contains. This section is what the
+   in-app "Bu sürümde neler yeni" window shows (G63.2); `ReleaseNotesTests.GomuluNotlarKurallara` checks the rules and
+   that the title version equals `AppInfo.Version`.
 5. `## Önemli notlar`: lasting caveats (serial port exclusive, log folders, plain-text FTP password in boot records,
    run from a local folder not a network share, how to report problems).
 6. `## Önceki sürümlerde gelenler`: table `Sürüm | Değişiklikler`, newest first; the previous "Bu sürümde yeni" is

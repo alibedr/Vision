@@ -919,7 +919,7 @@ Vision açıldıktan sonra arka planda paylaşılan güncelleme klasörüne (`\\
 - **Güncelle**: ilerleme çubuğuyla yeni sürüm yüklenir; bitince Vision ayarlarını kaydedip kapanır ve yeni sürümle kendiliğinden yeniden açılır. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
 - **Şimdi değil**: kullandığınız sürümle devam edersiniz; Vision bir sonraki açılışta yine sorar.
 
-Güncellemeden sonraki **ilk açılışta** **"Bu sürümde neler yeni"** penceresi bir kez açılır: yeni sürümde gelenler (birkaç sürüm atladıysanız onların özetleri de) listelenir; **Kapat** ile devam edersiniz. Aynı notlara istediğiniz zaman **Yardım → Sürüm notları** ile ulaşabilirsiniz.
+Güncellemeden sonraki **ilk açılışta** **"Bu sürümde neler yeni"** penceresi bir kez açılır: yalnız bu sürümde gelenler **Eklenenler**, **Değişenler** ve **Düzeltilenler** başlıkları altında kısa maddelerle listelenir; **Kapat** ile devam edersiniz. Aynı notlara istediğiniz zaman **Yardım → Sürüm notları** ile ulaşabilirsiniz.
 
 **Vision açık kaldıkça** güncelleme klasörüne **günde bir kez** yeniden bakılır. Yeni sürüm bulunursa pencere açılmaz, işinizi bölmez: sağ üstteki **Yardım** düğmesinde sarı bir **bildirim noktası** yanar ve Yardım menüsünün en üstünde **"Yeni sürüm var: Vision 1.x — Güncelle…"** satırı çıkar; tıklayınca yukarıdaki Güncelle / Şimdi değil penceresi açılır. Beklemek istemezseniz **Yardım → Güncellemeleri denetle** ile hemen baktırabilirsiniz; Vision güncelse ya da klasöre ulaşılamıyorsa bunu söyler.
 

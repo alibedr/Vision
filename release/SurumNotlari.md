@@ -23,16 +23,13 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 ## Bu sürümde yeni
 
-- **Bu sürümde neler yeni penceresi.** Güncellemeden sonraki ilk açılışta yeni sürümde gelenler bir kez gösterilir
-  (birkaç sürüm atladıysanız onların özetleri de). **Kapat** ile devam edersiniz; notlara istediğiniz zaman
-  **Yardım → Sürüm notları** ile ulaşabilirsiniz.
-- **Açık kalan Vision da yeni sürümü haber verir.** Vision açık kaldıkça güncelleme klasörüne günde bir kez bakar. Yeni
-  sürüm varsa pencere açılmaz: **Yardım** düğmesinde sarı bir bildirim noktası yanar, menünün en üstünde **"Yeni sürüm
-  var — Güncelle…"** çıkar. **Yardım → Güncellemeleri denetle** ile hemen de baktırabilirsiniz.
-- **Ayarları başka bilgisayara taşıma.** **Yardım → Ayarları dışa aktar…** Vision ayarlarını, kartları, boot ayarı
-  kayıtlarını ve komut geçmişlerini tek bir dosyada toplar. Diğer bilgisayarda **Yardım → Ayarları içe aktar…** ile bu
-  dosyayı seçin: **Birleştir** (sizin kartlarınız korunur, yeniler eklenir) ya da **Değiştir** (her şey dosyadaki gibi
-  olur). Önce mevcut ayarlarınız kendiliğinden kaydedilir, sonra Vision yeniden başlar.
+### Eklenenler
+
+- Güncellemeden sonraki ilk açılışta bu sürümde gelenleri gösteren bir pencere açılır; aynı notlara **Yardım → Sürüm notları** ile de ulaşılır.
+- Vision açık kaldığında da yeni sürüm günde bir kez denetlenir ve **Yardım** düğmesindeki sarı noktayla haber verilir.
+- **Yardım → Güncellemeleri denetle** ile yeni sürüm olup olmadığına hemen bakılabilir.
+- **Yardım → Ayarları dışa aktar** ile ayarlar, kartlar, boot ayarı kayıtları ve komut geçmişleri tek bir dosyaya kaydedilir.
+- **Yardım → Ayarları içe aktar** ile bu dosya başka bir bilgisayarda mevcut ayarlarla birleştirilerek ya da onların yerine yüklenir.
 
 ## Önemli notlar
 
