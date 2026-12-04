@@ -24,7 +24,7 @@ namespace Vision
                 bool fallback;
                 string path = ConfigStore.ResolvePath(out fallback);
                 ConfigStore.MigrateIfMissing(path);
-                ConfigStore.BackupDailyAll(path, DateTime.Today);   // değişen ayar dosyalarının günlük yedeği (G62.3, G62.6)
+                ConfigStore.RemoveOldDailyBackups(path);   // yedek olarak yalnız .onceki tutulur (G62.3)
                 string recoveredFrom;
                 bool readFailed;
                 AppConfig cfg = ConfigStore.LoadSafe(path, out recoveredFrom, out readFailed);

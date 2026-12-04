@@ -141,30 +141,29 @@ namespace VisionTests
         }
 
         [Test]
-        public void GunlukYedek_YalnizDegisinceAlinirBesTaneSaklanir()
+        public void TekYedek_OncekiHalYazildikcaGuncellenir()
         {
             string d = NewDir();
             try
             {
                 string path = Path.Combine(d, "config.xml");
-                ConfigStore.Save(WithCard("10.0.0.1", "kayit"), path);
-                ConfigStore.BackupDaily(path, new DateTime(2026, 12, 1));
-                ConfigStore.BackupDaily(path, new DateTime(2026, 12, 2));   // değişmedi: yedek yok
-                Check.Equal(1, ConfigStore.DailyBackups(path).Count, "aynı içerik yeniden yedeklenmez");
-                for (int i = 0; i < 8; i++)
-                {
-                    AppConfig c = WithCard("10.0.0.1", "kayit");
-                    c.Settings.UpdateFolder = "k" + i;   // her gün değişiyor
-                    ConfigStore.Save(c, path);
-                    ConfigStore.BackupDaily(path, new DateTime(2026, 12, 3).AddDays(i));
-                }
-                ConfigStore.BackupDaily(path, new DateTime(2026, 12, 10));   // aynı gün ikinci kez: yeni yedek yok
-                List<string> b = ConfigStore.DailyBackups(path);
-                Check.Equal(ConfigStore.DailyBackupCount, b.Count, "en fazla 5 yedek");
-                Check.True(b[0].EndsWith("2026-12-10"), "en yenisi önce: " + Path.GetFileName(b[0]));
-                Check.True(b[4].EndsWith("2026-12-06"), "en eskileri silindi: " + Path.GetFileName(b[4]));
-                ConfigStore.BackupDailyAll(path, new DateTime(2026, 12, 11));
-                Check.Equal(1, ConfigStore.DailyBackups(ConfigStore.BootRecordsPath(path)).Count, "boot kayıtlarının yedeği de alınır");
+                AppConfig cfg = WithCard("10.0.0.1", "bir");
+                ConfigStore.Save(cfg, path);
+                cfg.Groups[0].Cards[0].BootRecords.Add(new BootRecord { Name = "iki", Command = "bspBootChange" });
+                ConfigStore.Save(cfg, path);
+                cfg.Groups[0].Cards[0].BootRecords.Add(new BootRecord { Name = "uc", Command = "bspBootChange" });
+                ConfigStore.Save(cfg, path);
+                string boot = ConfigStore.BootRecordsPath(path);
+                string prev = Text(boot + ConfigStore.PreviousSuffix);
+                Check.True(prev.Contains("iki") && !prev.Contains("uc"), "yedek bir önceki hal");
+                Check.Equal(4, Directory.GetFiles(d).Length, "üç dosya + bir yedek (kartlar ve config değişmedi): " +
+                            string.Join(", ", Directory.GetFiles(d).Select(Path.GetFileName)));
+
+                // 1.12'nin ilk derlemelerinden kalan günlük yedekler silinir
+                File.WriteAllText(path + ".yedek-2026-12-03", "x");
+                File.WriteAllText(boot + ".yedek-2026-12-03", "x");
+                ConfigStore.RemoveOldDailyBackups(path);
+                Check.True(!Directory.GetFiles(d, "*.yedek-*").Any(), "günlük yedekler silindi");
             }
             finally { Directory.Delete(d, true); }
         }
@@ -176,9 +175,11 @@ namespace VisionTests
             try
             {
                 string path = Path.Combine(d, "config.xml");
-                ConfigStore.Save(WithCard("10.0.0.7", "saklı"), path);
+                AppConfig first = WithCard("10.0.0.7", "saklı");
+                ConfigStore.Save(first, path);
+                first.Groups[0].Cards[0].BootRecords.Add(new BootRecord { Name = "yeni", Command = "bspBootChange" });
+                ConfigStore.Save(first, path);   // boot-kayitlari.xml.onceki = yalnız "saklı"
                 string boot = ConfigStore.BootRecordsPath(path);
-                ConfigStore.BackupDailyAll(path, new DateTime(2026, 12, 3));
                 File.WriteAllText(boot, "<BootKayitlari><bozuk");
                 string from;
                 bool failed;

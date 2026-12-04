@@ -519,36 +519,11 @@ namespace Vision
             return new XmlSerializer(typeof(CardsFile), o);
         }
 
-        /// <summary>Günlük yedeklerin sayısı (dosya.yedek-yyyy-MM-dd); fazlası silinir (G62.3).</summary>
-        public const int DailyBackupCount = 5;
-        public const string PreviousSuffix = ".onceki";
-        public const string DailyPrefix = ".yedek-";
-
-        /// <summary>Üç dosyanın da günlük yedeği (<see cref="BackupDaily"/>).</summary>
-        public static void BackupDailyAll(string configPath, DateTime today)
-        {
-            foreach (string p in AllPaths(configPath)) BackupDaily(p, today);
-        }
-
         /// <summary>
-        /// Dosyanın günlük yedeği (dosya.yedek-2026-12-03); en yeni 5 yedek saklanır (G62.3). Dosya en yeni yedekten bu yana
-        /// değişmediyse yedek alınmaz: beş yedek birbirinin aynısı olmaz, değişen beş günü geriye doğru kapsar.
+        /// Her dosyanın tek yedeği: bir önceki hali (dosya.onceki), dosya her yazıldığında eskisiyle güncellenir (G62.3).
         /// </summary>
-        public static void BackupDaily(string path, DateTime today)
-        {
-            try
-            {
-                if (!File.Exists(path) || new FileInfo(path).Length == 0) return;
-                string target = path + DailyPrefix + today.ToString("yyyy-MM-dd");
-                if (File.Exists(target)) return;
-                List<string> daily = DailyBackups(path);
-                if (daily.Count > 0 && SameBytes(File.ReadAllBytes(path), daily[0])) return;
-                File.Copy(path, target);
-                daily = DailyBackups(path);
-                for (int i = DailyBackupCount; i < daily.Count; i++) { try { File.Delete(daily[i]); } catch { } }
-            }
-            catch (Exception ex) { ErrorText.LogTechnical("yapılandırma günlük yedeği " + path, ex); }
-        }
+        public const string PreviousSuffix = ".onceki";
+        private const string OldDailyPrefix = ".yedek-";   // 1.12'nin ilk derlemelerindeki günlük yedekler (artık tutulmaz)
 
         private static bool SameBytes(byte[] data, string file)
         {
@@ -561,24 +536,24 @@ namespace Vision
             catch { return false; }
         }
 
-        /// <summary>Günlük yedekler, en yeniden eskiye.</summary>
-        public static List<string> DailyBackups(string path)
+        /// <summary>1.12'nin ilk derlemelerinin bıraktığı günlük yedekleri (config.xml.yedek-2026-12-03 …) siler.</summary>
+        public static void RemoveOldDailyBackups(string configPath)
         {
             try
             {
-                string dir = Path.GetDirectoryName(path), name = Path.GetFileName(path) + DailyPrefix;
-                if (!Directory.Exists(dir)) return new List<string>();
-                return Directory.GetFiles(dir, name + "*").OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).ToList();
+                string dir = Path.GetDirectoryName(configPath);
+                if (!Directory.Exists(dir)) return;
+                foreach (string p in AllPaths(configPath))
+                    foreach (string f in Directory.GetFiles(dir, Path.GetFileName(p) + OldDailyPrefix + "*"))
+                        try { File.Delete(f); } catch { }
             }
-            catch { return new List<string>(); }
+            catch (Exception ex) { ErrorText.LogTechnical("eski günlük yedekler", ex); }
         }
 
-        /// <summary>Kurtarmada denenecek dosyalar: önce bir önceki kayıt (.onceki), sonra günlük yedekler (yeniden eskiye).</summary>
+        /// <summary>Kurtarmada denenecek dosya: bir önceki hali (.onceki).</summary>
         public static List<string> RecoveryCandidates(string path)
         {
-            var list = new List<string> { path + PreviousSuffix };
-            list.AddRange(DailyBackups(path));
-            return list;
+            return new List<string> { path + PreviousSuffix };
         }
 
         public static AppConfig Load(string path)
@@ -591,7 +566,7 @@ namespace Vision
         /// <summary>
         /// Üç dosyayı okur (G62.3, G62.6). Bir dosya o an başka bir süreç tarafından yazılıyorsa kısa aralıklarla yeniden
         /// denenir. Dosya yoksa ya da okunamıyorsa (bozuk dosya .bozuk olarak saklanır) o dosyanın yedekleri denenir: bir
-        /// önceki kayıt (.onceki) ve günlük yedekler. recoveredFrom: yedekten gelen dosyaların adları (yoksa null).
+        /// önceki hali (.onceki). recoveredFrom: yedekten gelen dosyaların adları (yoksa null).
         /// failed: dosyalardan biri okunamadı ve yedeği de yok.
         /// config.xml'de eski biçimdeki gruplar / kartlar / boot kayıtları varsa kartlar.xml ve boot-kayitlari.xml'e taşınır,
         /// geri okunarak doğrulanır, sonra config.xml'den silinir (eski config.xml .tasinmadan-once olarak saklanır).
