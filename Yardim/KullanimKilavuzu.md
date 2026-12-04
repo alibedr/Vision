@@ -758,7 +758,9 @@ Seri pencereye **iki yoldan** yazılır:
 - **Sağda** seçilen kartın sayfası görünür. Sayfa kendini kendisi yeniler; elle yenilemek için **Yenile** (F5).
 - Sunucu çalışmıyorsa sayfanın yerine açıklama çıkar; sağ üstteki **Başlat** ile buradan da başlatabilirsiniz (çalışırken **Durdur**).
 - Sunucu sayfa açıkken kapanırsa (ör. kart reboot oldu) sayfa kapanır ve açıklama görünür; yeniden açılınca sayfa kendiliğinden gelir.
-- Başka sekmeye geçince sayfa **arka planda açık kalır**: bağlantı kopmaz, sayfadaki "bağlı kalma süresi" gibi sayaçlar sıfırlanmaz; sekmeye dönünce kaldığı yerden görünür. Listeden başka bir kart seçilince o kartın sayfası açılır. Sekme hiç açılmadıysa hiçbir karta bağlanılmaz.
+- Sentinel'i başlatılan ya da çalışan **her kartın sayfası arka planda açık tutulur**, Sentinel sekmesi hiç açılmamış olsa da. Kart böylece Sentinel'e bağlı bir tarayıcı görür ve terminale *"Browser bağlandı / Browser bağlantısı kapandı; yeni client bekleniyor"* loglarını basmaz. Sekmeye geçince seçilen kartın sayfası kaldığı yerden görünür; bağlantı kopmaz, sayfadaki sayaçlar sıfırlanmaz. Sentinel durdurulunca ya da kart bağlantısı kopunca o kartın sayfası kapatılır.
+- Aynı anda en fazla **8 kartın** sayfası açık tutulur (her sayfa bir tarayıcıdır ve bellek kullanır). Dokuzuncu kartta Sentinel yine çalışır, ancak sayfası açılmaz ve kart bu logları basmaya devam edebilir; o kart seçilince açıklama çıkar.
+- Başlatırken sunucu açılana kadar birkaç saniye geçer; bu arada terminale bir iki log satırı düşebilir.
 - Sayfa **Microsoft Edge (WebView2)** motoruyla gösterilir; sayfadaki düğmeler, veri çekme ve kendi yenilemesi tarayıcıdaki gibi çalışır. Edge WebView2 Runtime Windows 11'de ve güncel Windows 10'da hazır gelir.
 - Bilgisayarda Edge WebView2 Runtime yoksa sayfa Windows'un eski görüntüleyicisiyle açılır; üst çubukta sarı **"Edge görüntüleyicisi yok"** uyarısı çıkar ve sayfa her 2 sn'de yeniden yüklenir. Bu durumda sayfadaki betikler (düğmeler) çalışmayabilir; Microsoft'un **WebView2 Runtime** kurulumu yapılınca sayfa tam çalışır.
 

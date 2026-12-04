@@ -36,8 +36,23 @@ namespace Vision
         private readonly Label _overlay = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextMuted, BackColor = Theme.Input, Font = Theme.Ui };
         private readonly ToolTip _tips = new DarkToolTip();
         private readonly Label _engineNote = Theme.MakeLabel("", Theme.UiSmall, Theme.Warning);
-        private SentinelPage _page;
-        private DateTime _nextReloadUtc;
+        /// <summary>
+        /// Sentinel'i çalışan (ya da başlatılan) her kartın sayfası arka planda açık tutulur (G28.8): kart, Sentinel'e bağlı bir
+        /// tarayıcı olduğu için "Browser bağlandı / bağlantısı kapandı" loglarını basmaz. Görünen yalnız seçili kartınkidir.
+        /// </summary>
+        private sealed class Slot
+        {
+            public CardConfig Card;
+            public SentinelPage Page;
+            public string NavigatedUrl;     // tarayıcıda açık olan adres (yoksa null)
+            public DateTime RetryAtUtc;     // sayfa yüklenemediyse yeniden deneme zamanı
+            public DateTime NextReloadUtc;  // eski görüntüleyicide düzenli yeniden yükleme
+        }
+
+        /// <summary>Arka planda en fazla bu kadar kartın sayfası açık tutulur (her biri bir tarayıcı; bellek).</summary>
+        public const int MaxBackgroundPages = 8;
+        private readonly Dictionary<CardConfig, Slot> _slots = new Dictionary<CardConfig, Slot>();
+        private bool _legacy;                  // Edge görüntüleyicisi başlatılamadı: eski görüntüleyici kullanılır
 
         // Sayfa kendini yeniler (Vision ayrıca yeniden yüklemez). Yalnız eski görüntüleyicide (WebView2 yok, betikler
         // çalışmayabilir) sayfa bu aralıkla yeniden yüklenir.
@@ -45,9 +60,7 @@ namespace Vision
         private int _reloadEvery;              // 0: sayfanın kendi yenilemesi
 
         private CardConfig _selected;
-        private bool _everShown;               // sekme en az bir kez açıldı (sayfa ancak ondan sonra açılır)
-        private string _navigatedUrl;          // tarayıcıda açık olan Sentinel adresi (yoksa null)
-        private DateTime _retryAtUtc;          // sayfa yüklenemediyse yeniden deneme zamanı
+        private bool _everShown;               // sekme en az bir kez açıldı (liste ve görünen sayfa ondan sonra)
         private string _listSignature;
         private string _barSignature;
 
@@ -145,12 +158,13 @@ namespace Vision
         }
 
         /// <summary>
-        /// Ana pencerenin zamanlayıcısından her zaman çağrılır. Sekme bir kez açıldıktan sonra sayfa, başka sekmeye
-        /// geçilse de arka planda açık kalır (sayfanın bağlantısı ve sayaçları sıfırlanmaz — G28.6). Sekme hiç
-        /// açılmadıysa karta bağlanılmaz.
+        /// Ana pencerenin zamanlayıcısından her zaman çağrılır. Sentinel'i çalışan / başlatılan kartların sayfaları, sekme
+        /// hiç açılmamış olsa da arka planda açılır ve açık kalır (G28.6, G28.8); Sentinel durunca ya da kart bağlantısı
+        /// kopunca kapatılır.
         /// </summary>
         public void Tick()
         {
+            ManagePages();
             if (Visible) _everShown = true;
             if (!_everShown) return;
             RefreshList();
@@ -254,31 +268,27 @@ namespace Vision
             }
 
             // Sayfa / açıklama
-            if (st == SentinelStatus.Running && connected)
+            Slot shown = null;
+            if (st == SentinelStatus.Running && connected && _selected != null) _slots.TryGetValue(_selected, out shown);
+            foreach (Slot sl in _slots.Values)
             {
-                EnsurePage();
-                DateTime now = DateTime.UtcNow;
-                if (_navigatedUrl != url && now >= _retryAtUtc) Navigate(url);
-                else
-                {
-                    // Eski görüntüleyicide düzenli yeniden yükleme (Edge'de sayfa kendini yeniler)
-                    int every = _reloadEvery;
-                    if (every > 0 && _navigatedUrl != null && now >= _nextReloadUtc)
-                    {
-                        _page.Reload();
-                        _nextReloadUtc = now.AddSeconds(every);
-                    }
-                }
-                if (!_page.Control.Visible) _page.Control.Visible = true;
+                bool vis = sl == shown;
+                if (sl.Page.Control.Visible != vis) sl.Page.Control.Visible = vis;
+            }
+            if (shown != null)
+            {
+                shown.Page.Control.BringToFront();
                 if (_overlay.Visible) _overlay.Visible = false;
                 return;
             }
 
-            ClosePage();
             string text;
             if (_selected == null) text = "Bağlı kart yok.\n\nSentinel sayfası, bağlı ve Sentinel'i çalışan bir kart için gösterilir.";
             else if (st == SentinelStatus.Starting) text = "Sentinel başlatılıyor…\n\nKartın " + SentinelTracker.Port + " portu açılınca sayfa burada görünecek.";
             else if (st == SentinelStatus.Stopping) text = "Sentinel durduruluyor…";
+            else if (st == SentinelStatus.Running)
+                text = "Sentinel çalışıyor, ancak aynı anda en fazla " + MaxBackgroundPages + " kartın sayfası açık tutulabiliyor.\n\n" +
+                       "Başka bir kartın Sentinel'ini durdurun.";
             else
             {
                 string msg = s != null ? s.Sentinel.Message : null;
@@ -287,36 +297,81 @@ namespace Vision
             }
             if (_overlay.Text != text) _overlay.Text = text;
             if (!_overlay.Visible) { _overlay.Visible = true; _overlay.BringToFront(); }
-            if (_page != null && _page.Control.Visible) _page.Control.Visible = false;
         }
 
-        /// <summary>Görüntüleyiciyi ilk gerektiğinde oluşturur: önce Edge (WebView2), olmazsa eski görüntüleyici.</summary>
-        private void EnsurePage()
+        /// <summary>
+        /// Sentinel'i çalışan ya da başlatılan bağlı kartların sayfalarını açık tutar (en fazla <see cref="MaxBackgroundPages"/>;
+        /// seçili kart ve çalışanlar önce). Listeden çıkan kartın sayfası kapatılır.
+        /// </summary>
+        private void ManagePages()
         {
-            if (_page != null) return;
-            try { CreatePage(true); }
-            catch (Exception ex)
+            var wanted = new List<CardConfig>();
+            foreach (CardConfig c in _cards())
             {
-                // Edge kitaplığı yüklenemedi (ör. lib klasörü eksik): eski görüntüleyiciyle devam
-                ErrorText.LogTechnical("Sentinel Edge WebView2", ex);
-                if (_page != null) { try { _pageHost.Controls.Remove(_page.Control); _page.Dispose(); } catch { } }
-                _page = new LegacySentinelPage();
-                ShowLegacyNote(ex);
-                _page.LoadFailed = () => { _navigatedUrl = null; _retryAtUtc = DateTime.UtcNow.AddSeconds(2); };
-                _page.Control.Visible = true;
-                _pageHost.Controls.Add(_page.Control);
-                _page.Control.BringToFront();
+                CardSession s = _sessionOf(c);
+                if (s == null || s.State != CardState.Connected) continue;
+                SentinelStatus st = s.Sentinel.Status;
+                if (st == SentinelStatus.Running || st == SentinelStatus.Starting) wanted.Add(c);
+            }
+            wanted = wanted.OrderBy(c => c == _selected ? 0 : 1)
+                           .ThenBy(c => _slots.ContainsKey(c) ? 0 : 1)   // açık sayfa yerini korur
+                           .ThenBy(c => _sessionOf(c).Sentinel.Status == SentinelStatus.Running ? 0 : 1)
+                           .Take(MaxBackgroundPages).ToList();
+
+            foreach (CardConfig c in _slots.Keys.Where(k => !wanted.Contains(k)).ToList()) CloseSlot(c);
+
+            DateTime now = DateTime.UtcNow;
+            foreach (CardConfig c in wanted)
+            {
+                Slot slot;
+                if (!_slots.TryGetValue(c, out slot)) slot = OpenSlot(c);
+                if (slot == null) continue;
+                string url = SentinelTracker.UrlFor(c.Ip);
+                if (slot.NavigatedUrl != url)
+                {
+                    if (now >= slot.RetryAtUtc)
+                    {
+                        slot.NavigatedUrl = url;
+                        slot.NextReloadUtc = now.AddSeconds(Math.Max(_reloadEvery, 1));
+                        slot.Page.Navigate(url);
+                    }
+                }
+                else if (_reloadEvery > 0 && now >= slot.NextReloadUtc)
+                {
+                    // Eski görüntüleyicide düzenli yeniden yükleme (Edge'de sayfa kendini yeniler)
+                    slot.Page.Reload();
+                    slot.NextReloadUtc = now.AddSeconds(_reloadEvery);
+                }
             }
         }
 
-        private void CreatePage(bool modern)
+        /// <summary>Kart için görüntüleyici açar: önce Edge (WebView2), olmazsa eski görüntüleyici.</summary>
+        private Slot OpenSlot(CardConfig card)
         {
-            SentinelPage page = modern ? (SentinelPage)new EdgeSentinelPage() : new LegacySentinelPage();
+            var slot = new Slot { Card = card };
+            SentinelPage page = null;
+            if (!_legacy)
+            {
+                try { page = new EdgeSentinelPage(); }
+                catch (Exception ex)
+                {
+                    // Edge kitaplığı yüklenemedi (ör. lib klasörü eksik): eski görüntüleyiciyle devam
+                    ErrorText.LogTechnical("Sentinel Edge WebView2", ex);
+                    _legacy = true;
+                    ShowLegacyNote(ex);
+                }
+            }
+            if (page == null) page = new LegacySentinelPage();
             page.LoadFailed = () =>
             {
                 // Sunucu henüz cevap veremedi: 2 sn sonra tekrar dene
-                _navigatedUrl = null;
-                _retryAtUtc = DateTime.UtcNow.AddSeconds(2);
+                slot.NavigatedUrl = null;
+                slot.RetryAtUtc = DateTime.UtcNow.AddSeconds(2);
+            };
+            page.Loaded = () =>
+            {
+                CardSession s = _sessionOf(card);
+                if (s != null) s.Sentinel.ReportPageLoaded(DateTime.UtcNow);
             };
             var edge = page as EdgeSentinelPage;
             if (edge != null)
@@ -325,25 +380,32 @@ namespace Vision
                     if (IsHandleCreated) BeginInvoke(new Action(() => FallBack(ex)));
                     else FallBack(ex);
                 };
-            _page = page;
-            page.Control.Visible = true;
+            slot.Page = page;
+            page.Control.Visible = false;
             _pageHost.Controls.Add(page.Control);
-            page.Control.BringToFront();
+            _slots[card] = slot;
             page.Start();
+            return slot;
         }
 
-        /// <summary>Edge görüntüleyicisi başlatılamadı: eski görüntüleyiciye geçilir, sayfa düzenli yeniden yüklenir.</summary>
+        private void CloseSlot(CardConfig card)
+        {
+            Slot slot;
+            if (!_slots.TryGetValue(card, out slot)) return;
+            _slots.Remove(card);
+            try { slot.Page.Blank(); } catch { }
+            try { _pageHost.Controls.Remove(slot.Page.Control); slot.Page.Dispose(); } catch { }
+        }
+
+        /// <summary>Edge görüntüleyicisi başlatılamadı: sayfalar eski görüntüleyiciyle yeniden açılır, düzenli yeniden yüklenir.</summary>
         private void FallBack(Exception ex)
         {
-            if (_page == null || !_page.IsModern || IsDisposed) return;
-            _pageHost.Controls.Remove(_page.Control);
-            _page.Dispose();
-            _page = null;
-            _navigatedUrl = null;
-            _retryAtUtc = DateTime.MinValue;
-            CreatePage(false);
+            if (_legacy || IsDisposed) return;
+            _legacy = true;
+            foreach (CardConfig c in _slots.Keys.ToList()) CloseSlot(c);
             ShowLegacyNote(ex);
-            RefreshPage();
+            ManagePages();
+            if (_everShown) RefreshPage();
         }
 
         private void ShowLegacyNote(Exception ex)
@@ -358,25 +420,11 @@ namespace Vision
             LayoutPageBar();
         }
 
-        private void Navigate(string url)
-        {
-            _navigatedUrl = url;
-            _nextReloadUtc = DateTime.UtcNow.AddSeconds(Math.Max(_reloadEvery, 1));
-            _page.Navigate(url);
-        }
-
         private void ReloadPage()
         {
-            if (_page == null || _navigatedUrl == null) return;
-            _page.Reload();
-        }
-
-        /// <summary>Sayfayı kapatır: görüntüleyici boş sayfaya geçer, kart artık sorgulanmaz.</summary>
-        private void ClosePage()
-        {
-            if (_navigatedUrl == null || _page == null) return;
-            _navigatedUrl = null;
-            _page.Blank();
+            Slot slot;
+            if (_selected == null || !_slots.TryGetValue(_selected, out slot) || slot.NavigatedUrl == null) return;
+            slot.Page.Reload();
         }
 
         private async Task ToggleAsync()
@@ -402,7 +450,7 @@ namespace Vision
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && _page != null) _page.Dispose();
+            if (disposing) foreach (Slot sl in _slots.Values) { try { sl.Page.Dispose(); } catch { } }
             base.Dispose(disposing);
         }
 
