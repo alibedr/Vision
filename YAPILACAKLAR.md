@@ -39,7 +39,7 @@ durur.
 ### ⭐ ÖNCELİKLİ — Sürüm ve ayar taşıma (1.13)
 
 *Kaynak:* Ali · 04.12.2026 · **Onaylandı; 1.12 mergelendikten sonra ilk iş olarak yapılacak.** Kararlar aşağıda
-kesinleşmiştir, yeniden sorulmaz. Önerilen sıra: 2, 1, 3. Yeni düğme eklenmez; her şey mevcut **Yardım** menüsünde
+kesinleşmiştir, yeniden sorulmaz. Sıra: 2 (1.13'te yapıldı, G63.1), 1, 3. 3. madde için ek öneri: içe aktarırken **Birleştir** (öntanımlı) / **Değiştir** (onayla) / **Vazgeç** — Ali'nin onayı bekleniyor. Yeni düğme eklenmez; her şey mevcut **Yardım** menüsünde
 (`MainForm.BuildHeaderButtons`).
 
 - [ ] **1) Güncellemeden sonra "Bu sürümde neler yeni" penceresi.**
@@ -49,13 +49,6 @@ kesinleşmiştir, yeniden sorulmaz. Önerilen sıra: 2, 1, 3. Yeni düğme eklen
   - Yeni kurulumda açılmaz. Ayar alanı ilk kez eklendiğinde (1.12'den güncellenen) `kartlar.xml` ya da eski ayarlar
     varsa güncelleme sayılır ve gösterilir.
   - Yardım menüsüne **Sürüm notları** satırı (isteyen sonra yine açar).
-- [ ] **2) Açık kalan Vision'da yeni sürüm uyarısı.**
-  - Vision açıkken arka planda ara ara (ör. 30 dk) güncelleme klasörüne bakılır (`AppUpdater.FindNewer`, açılıştaki
-    denetimle aynı; erişilemezse sessiz). Kullanıcı bekletilmez.
-  - Yeni sürüm varsa **Yardım** düğmesinin köşesinde telefondaki bildirim gibi **sarı nokta**. Açılır pencere yok.
-  - Yardım menüsünün başında **"Yeni sürüm var: X — Güncelle…"**: bugünkü Güncelle / Şimdi değil penceresi
-    (`AppUpdater.CheckAfterShown` içindeki `UpdateDialog`) açılır.
-  - Menüde ayrıca **Güncellemeleri denetle** (elle).
 - [ ] **3) Ayarları dışa / içe aktar** (Yardım menüsü: **Ayarları dışa aktar…**, **Ayarları içe aktar…**).
   - **Dışa aktar:** `%APPDATA%\TelnetCards` içindeki **bütün xml ve txt dosyaları** (Vision ayarları `config.xml`,
     `kartlar.xml`, `boot-kayitlari.xml`, komut geçmişleri `*.txt`) tek dosyada: `kullanici_ayarlari_YYYY-AA-GG.zip`.

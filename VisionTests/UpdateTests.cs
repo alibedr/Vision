@@ -141,6 +141,26 @@ namespace VisionTests
         }
 
         [Test]
+        public void Arama_SonucVeNeden()
+        {
+            AppUpdater.SearchResult off = AppUpdater.SearchAsync("").Result;
+            Check.NotNull(off.Problem, "klasör boş: güncelleme kapalı");
+            Check.Null(off.Found, "boş klasörde sürüm yok");
+            string root = NewTemp();
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "v99.0"));   // exe'siz: atlanır
+                AppUpdater.SearchResult r = AppUpdater.SearchAsync(root).Result;
+                Check.Null(r.Problem, "klasöre bakıldı");
+                Check.Null(r.Found, "yeni sürüm yok");
+            }
+            finally { Clean(root); }
+            Check.Equal("1.13", AppUpdater.Short(new Version(1, 13, 0, 0)), "kısa");
+            Check.Equal("1.12.1", AppUpdater.Short(new Version(1, 12, 1, 0)), "yama");
+            Check.True(UpdateWatcher.Interval == TimeSpan.FromHours(24), "günde bir kez");
+        }
+
+        [Test]
         public void Klasor_EskiVarsayilanYenisineCevrilir()
         {
             Check.Equal(@"\\18.210.6.81\HSEIR\Vision\", AppUpdater.DefaultFolder, "yeni varsayılan");

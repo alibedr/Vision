@@ -923,6 +923,20 @@ namespace Vision
         private readonly TabStripButton _helpBtn = new TabStripButton("Yardım", IconKind.Info) { IsTab = false };
         private readonly TabStripButton _themeBtn = new TabStripButton("Temalar", IconKind.Palette) { IsTab = false };
         private readonly ContextMenuStrip _helpMenu = new ContextMenuStrip();
+        private readonly ToolStripMenuItem _updateItem = new ToolStripMenuItem { Visible = false };
+        private readonly ToolStripSeparator _updateSeparator = new ToolStripSeparator { Visible = false };
+        private UpdateWatcher _updates;
+        private const string HelpTip = "Kullanım kılavuzu, uygulama turu, log ve olay günlüğü klasörleri, güncellemeler, hakkında  (F1: kılavuz)";
+
+        /// <summary>Yeni sürüm bildirimi (G63.1): Yardım düğmesindeki nokta, ipucu ve menünün ilk satırı.</summary>
+        private void RefreshUpdateNotice()
+        {
+            UpdateCandidate u = _updates != null ? _updates.Available : null;
+            _helpBtn.Badge = u != null;
+            _updateItem.Visible = _updateSeparator.Visible = u != null;
+            if (u != null) _updateItem.Text = "Yeni sürüm var: Vision " + AppUpdater.Short(u.Version) + " — Güncelle…";
+            _headerTips.SetToolTip(_helpBtn, u != null ? "Yeni sürüm var: Vision " + AppUpdater.Short(u.Version) + " (menüden güncelleyebilirsiniz)\n" + HelpTip : HelpTip);
+        }
         private readonly ContextMenuStrip _themeMenu = new ContextMenuStrip();
         private readonly List<Image> _themeMenuImages = new List<Image>();
         private readonly DarkToolTip _headerTips = new DarkToolTip();
@@ -938,6 +952,13 @@ namespace Vision
                 it.Click += (s, e) => action();
                 _helpMenu.Items.Add(it);
             };
+            // Yeni sürüm bulunduysa en üstte (G63.1); menü açılırken görünürlüğü ayarlanır
+            _updateItem.Font = new Font(_helpMenu.Font, FontStyle.Bold);
+            _updateItem.ForeColor = Theme.Warning;
+            _updateItem.Click += (s, e) => { if (_updates != null) _updates.OfferAvailable(); };
+            _helpMenu.Items.Add(_updateItem);
+            _helpMenu.Items.Add(_updateSeparator);
+            _helpMenu.Opening += (s, e) => RefreshUpdateNotice();
             item("Kullanım Kılavuzu", "F1", () => ShowHelp(HelpPage.Guide));
             item("Uygulama turu", null, StartTour);
             _helpMenu.Items.Add(new ToolStripSeparator());
@@ -946,6 +967,7 @@ namespace Vision
             item("Log klasörünü aç", null, () => OpenFolder(TerminalSnapshot.DefaultFolder, "log klasörü"));
             item("Olay günlükleri klasörünü aç", null, () => OpenFolder(CardEventLog.Folder, "olay günlükleri klasörü"));
             _helpMenu.Items.Add(new ToolStripSeparator());
+            item("Güncellemeleri denetle", null, async () => { if (_updates != null) await _updates.CheckAsync(false, true); });
             item("Hakkında", null, () => ShowHelp(HelpPage.About));
 
             _helpBtn.Dock = DockStyle.Right;
@@ -957,7 +979,7 @@ namespace Vision
                 BuildThemeMenu();
                 _themeMenu.Show(_themeBtn, new Point(0, _themeBtn.Height));
             };
-            _headerTips.SetToolTip(_helpBtn, "Kullanım kılavuzu, uygulama turu, log ve olay günlüğü klasörleri, hakkında  (F1: kılavuz)");
+            _headerTips.SetToolTip(_helpBtn, HelpTip);
             tabStrip.Controls.Add(_helpBtn);    // Dock=Right: son eklenen en sağda → [Yardım] [Temalar]
             tabStrip.Controls.Add(_themeBtn);
             RefreshThemeItem();
@@ -1191,8 +1213,12 @@ namespace Vision
                 t.Tick += (s, a) => { t.Stop(); t.Dispose(); if (!IsDisposed && WindowState != FormWindowState.Minimized) StartTour(); };
                 t.Start();
             }
-            // Yeni sürüm (G62.4): pencere açıldıktan sonra arka planda bakılır; varsa önde bir pencere sorar
-            AppUpdater.CheckAfterShown(this, _config.Settings.UpdateFolder == null ? AppUpdater.DefaultFolder : AppUpdater.MigrateFolder(_config.Settings.UpdateFolder));
+            // Yeni sürüm (G62.4, G63.1): pencere açıldıktan sonra arka planda bakılır; varsa önde bir pencere sorar. Açık
+            // kaldıkça günde bir kez yeniden bakılır; o zaman yalnız Yardım düğmesinde bildirim noktası yanar.
+            _updates = new UpdateWatcher(this, () => _config.Settings.UpdateFolder == null ? AppUpdater.DefaultFolder : AppUpdater.MigrateFolder(_config.Settings.UpdateFolder));
+            _updates.Changed += RefreshUpdateNotice;
+            _updates.Start();
+            FormClosed += (s2, e2) => _updates.Dispose();
         }
 
         /// <summary>Denetimlerin ekrandaki birleşik alanı (görünmeyenler atlanır); hiçbiri görünmüyorsa null.</summary>
@@ -1951,6 +1977,15 @@ namespace Vision
         /// <summary>Simge rengi (boşsa yazı rengi).</summary>
         public Color IconColor { get; set; }
 
+        private bool _badge;
+
+        /// <summary>Simgenin sağ üstünde bildirim noktası (ör. yeni sürüm var — G63.1).</summary>
+        public bool Badge
+        {
+            get { return _badge; }
+            set { if (_badge == value) return; _badge = value; Invalidate(); }
+        }
+
         /// <summary>Genişliği yazıya göre yeniden hesaplar (metin değişince).</summary>
         public void FitToText()
         {
@@ -1976,6 +2011,14 @@ namespace Vision
             int x = (Width - (16 + 8 + ts.Width)) / 2;
             Color iconColor = _active ? Theme.Accent : !IconColor.IsEmpty ? IconColor : fore;
             IconRenderer.Draw(g, _icon, new RectangleF(x, (Height - 16) / 2f - 1, 16, 16), iconColor);
+            if (_badge)
+            {
+                // Telefondaki bildirim noktası gibi: simgenin sağ üstünde, arka plan renginde halkayla ayrılmış sarı nokta
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                float cx = x + 14.5f, cy = (Height - 16) / 2f + 1;
+                using (var ring = new SolidBrush(Theme.Sidebar)) g.FillEllipse(ring, cx - 5.5f, cy - 5.5f, 11, 11);
+                using (var dot = new SolidBrush(Theme.Warning)) g.FillEllipse(dot, cx - 4f, cy - 4f, 8, 8);
+            }
             TextRenderer.DrawText(g, Text, Font, new Rectangle(x + 24, 0, ts.Width + 4, Height - 2), fore,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             if (_active && IsTab)

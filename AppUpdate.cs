@@ -331,54 +331,166 @@ namespace Vision
             }
         }
 
-        /// <summary>
-        /// Ana pencere açıldıktan sonra arka planda yeni sürüm aranır (G62.4); bulunursa önde bir pencere sorar:
-        /// Güncelle (ilerlemeyle; bitince Vision kapanıp yeni sürümle açılır) ya da Şimdi değil (bu sürümle devam;
-        /// sonraki açılışta yine sorulur). Klasöre ulaşılamazsa hiçbir şey gösterilmez (hatalar.log'a yazılır).
-        /// </summary>
-        public static async void CheckAfterShown(Form owner, string folder)
+        /// <summary>Bir arama sonucu: bulunan daha yeni sürüm (yoksa null) ya da klasöre bakılamadıysa nedeni.</summary>
+        internal sealed class SearchResult
         {
-            try
+            public UpdateCandidate Found;
+            public string Problem;   // null: klasöre bakıldı
+        }
+
+        /// <summary>
+        /// Güncelleme klasöründe daha yeni sürüm arar (arka planda; sunucu cevap vermezse ya da tarama uzarsa beklemeden
+        /// vazgeçer, nedeni hatalar.log'a yazılır).
+        /// </summary>
+        internal static Task<SearchResult> SearchAsync(string folder)
+        {
+            return Task.Run(() =>
             {
-                if (string.IsNullOrWhiteSpace(folder)) return;   // config.xml'de boş: güncelleme kapalı
+                if (string.IsNullOrWhiteSpace(folder)) return new SearchResult { Problem = "güncelleme klasörü ayarlanmamış (güncelleme kapalı)" };
                 string appDir = AppDomain.CurrentDomain.BaseDirectory;
                 if (IsUnder(appDir, folder))
                 {
                     ErrorText.LogDetail("güncelleme: Vision güncelleme klasörünün içinden çalışıyor (" + appDir + "); atlandı", null);
-                    return;
+                    return new SearchResult { Problem = "Vision güncelleme klasörünün içinden çalışıyor" };
                 }
-                UpdateCandidate found = await Task.Run(() =>
+                string host = UncHost(folder);
+                if (host != null && !Reachable(host))
                 {
-                    string host = UncHost(folder);
-                    if (host != null && !Reachable(host))
-                    {
-                        ErrorText.LogDetail("güncelleme: " + folder + " ulaşılamadı (sunucu yanıt vermedi); atlandı", null);
-                        return null;
-                    }
-                    Task<UpdateCandidate> scan = Task.Run(() => FindNewer(folder, CurrentVersion));
-                    if (!scan.Wait(ScanTimeoutMs))
-                    {
-                        ErrorText.LogDetail("güncelleme: " + folder + " taraması zaman aşımına uğradı; atlandı", null);
-                        return null;
-                    }
-                    return scan.Result;
-                });
-                if (found == null || owner == null || owner.IsDisposed) return;
-                using (var d = new UpdateDialog(found, CurrentVersion, appDir))
-                {
-                    d.ShowDialog(owner);
-                    if (!d.Succeeded) return;
+                    ErrorText.LogDetail("güncelleme: " + folder + " ulaşılamadı (sunucu yanıt vermedi); atlandı", null);
+                    return new SearchResult { Problem = "güncelleme klasörüne ulaşılamadı (" + folder + ")" };
                 }
-                RestartAfterExit = true;
-                owner.Close();   // ayarlar kaydedilir; Program.Main yeni sürümü başlatır
-                if (!owner.IsDisposed && owner.Visible)
-                    MessageBox.Show(owner, "Vision güncellendi. Kapattığınızda yeni sürümle yeniden açılacak.", "Vision",
-                                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Task<UpdateCandidate> scan = Task.Run(() => FindNewer(folder, CurrentVersion));
+                if (!scan.Wait(ScanTimeoutMs))
+                {
+                    ErrorText.LogDetail("güncelleme: " + folder + " taraması zaman aşımına uğradı; atlandı", null);
+                    return new SearchResult { Problem = "güncelleme klasörü zamanında cevap vermedi (" + folder + ")" };
+                }
+                return new SearchResult { Found = scan.Result };
+            });
+        }
+
+        /// <summary>
+        /// Güncelle / Şimdi değil penceresini gösterir (G62.4). Güncellendiyse Vision kapanır ve yeni sürümle açılır (true).
+        /// </summary>
+        internal static bool Offer(Form owner, UpdateCandidate found)
+        {
+            if (found == null || owner == null || owner.IsDisposed) return false;
+            using (var d = new UpdateDialog(found, CurrentVersion, AppDomain.CurrentDomain.BaseDirectory))
+            {
+                d.ShowDialog(owner);
+                if (!d.Succeeded) return false;
+            }
+            RestartAfterExit = true;
+            owner.Close();   // ayarlar kaydedilir; Program.Main yeni sürümü başlatır
+            if (!owner.IsDisposed && owner.Visible)
+                MessageBox.Show(owner, "Vision güncellendi. Kapattığınızda yeni sürümle yeniden açılacak.", "Vision",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return true;
+        }
+
+        /// <summary>Sürümü kısa yazar: 1.13, 1.12.1.</summary>
+        internal static string Short(Version v)
+        {
+            if (v == null) return "?";
+            if (v.Revision > 0) return v.ToString(4);
+            if (v.Build > 0) return v.ToString(3);
+            return v.ToString(2);
+        }
+    }
+
+    /// <summary>
+    /// Yeni sürüm denetimi (G62.4, G63.1). Açılışta bakılır; bulunursa sorulur. Vision açık kaldıkça günde bir kez yeniden
+    /// bakılır; bulunursa yalnız Yardım düğmesinde bildirim noktası yanar ve menüde "Yeni sürüm var" satırı çıkar (pencere
+    /// açılmaz, işi bölmez). "Güncellemeleri denetle" ile elle de bakılır.
+    /// </summary>
+    internal sealed class UpdateWatcher : IDisposable
+    {
+        /// <summary>Açık kalan Vision'ın yeniden bakma aralığı.</summary>
+        public static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+
+        private readonly Form _owner;
+        private readonly Func<string> _folder;
+        private readonly Timer _timer = new Timer { Interval = 10 * 60 * 1000 };   // 10 dk'da bir "24 saat doldu mu?"
+        private DateTime _lastCheckUtc = DateTime.MinValue;
+        private bool _checking;
+
+        /// <summary>Bulunan, henüz kurulmamış yeni sürüm (yoksa null).</summary>
+        public UpdateCandidate Available { get; private set; }
+
+        /// <summary>Available değişti (Yardım düğmesi ve menü yenilenir).</summary>
+        public event Action Changed;
+
+        public UpdateWatcher(Form owner, Func<string> folder)
+        {
+            _owner = owner;
+            _folder = folder;
+            _timer.Tick += async (s, e) =>
+            {
+                if (DateTime.UtcNow - _lastCheckUtc >= Interval) await CheckAsync(false, false);
+            };
+        }
+
+        /// <summary>Açılıştaki denetim: bulunursa sorulur; sonra günlük denetim başlar.</summary>
+        public async void Start()
+        {
+            await CheckAsync(true, false);
+            _timer.Start();
+        }
+
+        /// <summary>
+        /// Klasöre bakar. ask: bulunursa Güncelle / Şimdi değil sorulur. manual: "Güncellemeleri denetle" — sonuç ne olursa
+        /// olsun kullanıcıya söylenir.
+        /// </summary>
+        public async Task CheckAsync(bool ask, bool manual)
+        {
+            if (_checking) return;
+            _checking = true;
+            try
+            {
+                AppUpdater.SearchResult r = await AppUpdater.SearchAsync(_folder());
+                _lastCheckUtc = DateTime.UtcNow;
+                if (_owner.IsDisposed) return;
+                if (r.Problem == null && !SameCandidate(r.Found, Available))
+                {
+                    Available = r.Found;
+                    Action h = Changed;
+                    if (h != null) h();
+                }
+                if (r.Found != null && (ask || manual)) { AppUpdater.Offer(_owner, r.Found); return; }
+                if (!manual) return;
+                string current = AppUpdater.Short(AppUpdater.CurrentVersion);
+                if (r.Problem != null)
+                    ChoiceDialog.Ask(_owner, "Güncellemeleri denetle", "Güncelleme denetlenemedi.",
+                        "Neden: " + r.Problem + ".\n\nVision " + current + " ile çalışmaya devam edebilirsiniz; bir sonraki açılışta yeniden bakılır.",
+                        new[] { "Tamam" }, 0, -1);
+                else
+                    ChoiceDialog.Ask(_owner, "Güncellemeleri denetle", "Vision güncel.",
+                        "Kullandığınız sürüm: " + current + ". Güncelleme klasöründe daha yeni bir sürüm yok.",
+                        new[] { "Tamam" }, 0, -1);
             }
             catch (Exception ex)
             {
                 ErrorText.LogTechnical("güncelleme denetimi", ex.GetBaseException());
             }
+            finally { _checking = false; }
+        }
+
+        /// <summary>Menüdeki "Yeni sürüm var — Güncelle…": bulunan sürüm için pencere açılır.</summary>
+        public void OfferAvailable()
+        {
+            if (Available != null) AppUpdater.Offer(_owner, Available);
+        }
+
+        private static bool SameCandidate(UpdateCandidate a, UpdateCandidate b)
+        {
+            if (a == null || b == null) return a == b;
+            return a.Version == b.Version && string.Equals(a.Folder, b.Folder, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public void Dispose()
+        {
+            _timer.Stop();
+            _timer.Dispose();
         }
     }
 
@@ -440,13 +552,7 @@ namespace Vision
             Controls.AddRange(new Control[] { title, sub, _bar, _status, _notes, _later, _update });
         }
 
-        private static string Short(Version v)
-        {
-            if (v == null) return "?";
-            if (v.Revision > 0) return v.ToString(4);
-            if (v.Build > 0) return v.ToString(3);
-            return v.ToString(2);
-        }
+        private static string Short(Version v) { return AppUpdater.Short(v); }
 
         private string NotesPath
         {
