@@ -926,7 +926,7 @@ namespace Vision
         private readonly ToolStripMenuItem _updateItem = new ToolStripMenuItem { Visible = false };
         private readonly ToolStripSeparator _updateSeparator = new ToolStripSeparator { Visible = false };
         private UpdateWatcher _updates;
-        private const string HelpTip = "Kullanım kılavuzu, uygulama turu, log ve olay günlüğü klasörleri, güncellemeler, hakkında  (F1: kılavuz)";
+        private const string HelpTip = "Kullanım kılavuzu, uygulama turu, log ve olay günlüğü klasörleri, sürüm notları, güncellemeler, hakkında  (F1: kılavuz)";
 
         /// <summary>Yeni sürüm bildirimi (G63.1): Yardım düğmesindeki nokta, ipucu ve menünün ilk satırı.</summary>
         private void RefreshUpdateNotice()
@@ -961,6 +961,7 @@ namespace Vision
             _helpMenu.Opening += (s, e) => RefreshUpdateNotice();
             item("Kullanım Kılavuzu", "F1", () => ShowHelp(HelpPage.Guide));
             item("Uygulama turu", null, StartTour);
+            item("Sürüm notları", null, () => ShowWhatsNew(null, true));
             _helpMenu.Items.Add(new ToolStripSeparator());
             // Kullanıcının bakabileceği klasörler (ayar klasörü bilerek yok: ayarlar uygulamadan değiştirilir, elle düzenlenen
             // config.xml bozulabilir)
@@ -1217,8 +1218,40 @@ namespace Vision
             // kaldıkça günde bir kez yeniden bakılır; o zaman yalnız Yardım düğmesinde bildirim noktası yanar.
             _updates = new UpdateWatcher(this, () => _config.Settings.UpdateFolder == null ? AppUpdater.DefaultFolder : AppUpdater.MigrateFolder(_config.Settings.UpdateFolder));
             _updates.Changed += RefreshUpdateNotice;
-            _updates.Start();
             FormClosed += (s2, e2) => _updates.Dispose();
+
+            // Güncellemeden sonraki ilk açılış (G63.2): "Bu sürümde neler yeni" bir kez; kapanınca güncelleme denetimi başlar.
+            // Tur açılacaksa (yeni kurulum / yeni tur) pencere gösterilmez, yalnız sürüm işaretlenir.
+            AppSettings st = _config.Settings;
+            bool tourPending = st.TourVersionSeen < AppSettings.CurrentTourVersion;
+            bool show = !tourPending && ReleaseNotes.ShouldShow(st.LastSeenVersion, AppInfo.Version, st.TourVersionSeen > 0);
+            Version previous = ReleaseNotes.ParseVersion(st.LastSeenVersion);
+            if (st.LastSeenVersion != AppInfo.Version)
+            {
+                st.LastSeenVersion = AppInfo.Version;
+                SaveConfig();
+            }
+            if (!show) { _updates.Start(); return; }
+            var w = new Timer { Interval = 500 };
+            w.Tick += (s, a) =>
+            {
+                w.Stop();
+                w.Dispose();
+                if (IsDisposed) return;
+                ShowWhatsNew(previous, false);
+                _updates.Start();
+            };
+            w.Start();
+        }
+
+        /// <summary>"Bu sürümde neler yeni" penceresi (G63.2): güncellemeden sonra ya da Yardım → Sürüm notları.</summary>
+        private void ShowWhatsNew(Version previous, bool fromMenu)
+        {
+            try
+            {
+                using (var d = new WhatsNewDialog(ReleaseNotes.LoadEmbedded(), previous, fromMenu)) d.ShowDialog(this);
+            }
+            catch (Exception ex) { ErrorText.LogTechnical("sürüm notları", ex); }
         }
 
         /// <summary>Denetimlerin ekrandaki birleşik alanı (görünmeyenler atlanır); hiçbiri görünmüyorsa null.</summary>

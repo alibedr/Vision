@@ -39,16 +39,9 @@ durur.
 ### ⭐ ÖNCELİKLİ — Sürüm ve ayar taşıma (1.13)
 
 *Kaynak:* Ali · 04.12.2026 · **Onaylandı; 1.12 mergelendikten sonra ilk iş olarak yapılacak.** Kararlar aşağıda
-kesinleşmiştir, yeniden sorulmaz. Sıra: 2 (1.13'te yapıldı, G63.1), 1, 3. 3. madde için ek öneri: içe aktarırken **Birleştir** (öntanımlı) / **Değiştir** (onayla) / **Vazgeç** — Ali'nin onayı bekleniyor. Yeni düğme eklenmez; her şey mevcut **Yardım** menüsünde
+kesinleşmiştir, yeniden sorulmaz. 1 ve 2 yapıldı (G63.2, G63.1). 3. madde için karar (Ali, 04.12.2026): içe aktarırken **Birleştir** (öntanımlı) / **Değiştir** (bir kez daha onay) / **Vazgeç**. Yeni düğme eklenmez; her şey mevcut **Yardım** menüsünde
 (`MainForm.BuildHeaderButtons`).
 
-- [ ] **1) Güncellemeden sonra "Bu sürümde neler yeni" penceresi.**
-  - Sürüm notları (`release/SurumNotlari.md`) kullanım kılavuzu gibi exe'ye gömülür (bkz. `HelpDialog`, G32).
-  - Son gösterilen sürüm `config.xml`'de (`AppSettings`) tutulur. Açılışta sürüm değişmişse pencere **bir kez** açılır;
-    birkaç sürüm atlandıysa atlananların notları da gösterilir. Kullanıcı kapatıp devam eder.
-  - Yeni kurulumda açılmaz. Ayar alanı ilk kez eklendiğinde (1.12'den güncellenen) `kartlar.xml` ya da eski ayarlar
-    varsa güncelleme sayılır ve gösterilir.
-  - Yardım menüsüne **Sürüm notları** satırı (isteyen sonra yine açar).
 - [ ] **3) Ayarları dışa / içe aktar** (Yardım menüsü: **Ayarları dışa aktar…**, **Ayarları içe aktar…**).
   - **Dışa aktar:** `%APPDATA%\TelnetCards` içindeki **bütün xml ve txt dosyaları** (Vision ayarları `config.xml`,
     `kartlar.xml`, `boot-kayitlari.xml`, komut geçmişleri `*.txt`) tek dosyada: `kullanici_ayarlari_YYYY-AA-GG.zip`.

@@ -178,6 +178,7 @@
     <Compile Include="BootRecords.cs" />
     <Compile Include="BootRecordsDialog.cs" />
     <Compile Include="RebootOffer.cs" />
+    <Compile Include="WhatsNew.cs" />
     <Compile Include="EventLogDialog.cs" />
     <Compile Include="CardGrid.cs">
       <SubType>Component</SubType>
@@ -186,6 +187,9 @@
   <ItemGroup>
     <EmbeddedResource Include="Yardim\KullanimKilavuzu.md">
       <LogicalName>Yardim.KullanimKilavuzu.md</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="release\SurumNotlari.md">
+      <LogicalName>Yardim.SurumNotlari.md</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
