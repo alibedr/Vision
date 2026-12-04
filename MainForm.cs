@@ -100,7 +100,7 @@ namespace Vision
                 _configNote = "Ayarlar okunamadı; yedekten geri yüklendi (" + System.IO.Path.GetFileName(recoveredFrom) + ")";
                 try { ConfigStore.Save(_config, _configPath); } catch (Exception ex) { ErrorText.LogTechnical("yedekten geri yükleme kaydı", ex); }
             }
-            else if (readFailed) _configNote = "Ayarlar okunamadı (config.xml.bozuk olarak saklandı) ve yedek bulunamadı";
+            else if (readFailed) _configNote = "Ayarlar okunamadı (okunamayan dosya .bozuk olarak saklandı) ve yedek bulunamadı";
             if (fallback) _configNote = "Ayarlar kaydedilemiyor (%APPDATA%\\" + AppInfo.DataFolder + " klasörüne yazılamadı)";
             // FTP bilgisi artık her karttan otomatik alınır: eski sürümlerde elle girilmiş parola dosyada tutulmaz
             if (_config.Settings.Transfer != null) _config.Settings.Transfer.ClearLegacyCredentials();

@@ -365,6 +365,9 @@ namespace Vision
 
         public bool ShouldSerializeSerialPorts() { return SerialPorts != null && SerialPorts.Count > 0; }
         public AppSettings Settings { get; set; }
+
+        /// <summary>boot-kayitlari.xml'de olup kartı bulunamayan kayıtlar (G62.6): kaydedilirken aynen geri yazılır.</summary>
+        [XmlIgnore] public List<CardBootRecords> UnattachedBootRecords { get; set; }
     }
 
     /// <summary>
@@ -476,14 +479,60 @@ namespace Vision
             return null;
         }
 
-        /// <summary>Günlük yedeklerin sayısı (config.xml.yedek-yyyy-MM-dd); fazlası silinir (G62.3).</summary>
+        // ---------- Üç dosya (G62.6) ----------
+        // config.xml          : Vision'ın kendi ayarları (Settings, seri portlar)
+        // kartlar.xml         : gruplar ve kartlar (boot ayarı kayıtları hariç)
+        // boot-kayitlari.xml  : kartların kaydedilmiş boot ayarları
+        // Bellekteki model değişmez (AppConfig.Groups → kartlar → BootRecords); yalnız diske üç dosya olarak yazılır. Her dosya
+        // yalnız içeriği değişince yazılır: boot kayıtları dosyası ancak bir kayıt eklenince / değişince / silinince yazılır.
+
+        public const string CardsFileName = "kartlar.xml";
+        public const string BootRecordsFileName = "boot-kayitlari.xml";
+        public const string BeforeSplitSuffix = ".tasinmadan-once";
+
+        /// <summary>config.xml'in yanındaki kartlar dosyası.</summary>
+        public static string CardsPath(string configPath) { return Path.Combine(Path.GetDirectoryName(configPath), CardsFileName); }
+
+        /// <summary>config.xml'in yanındaki boot ayarı kayıtları dosyası.</summary>
+        public static string BootRecordsPath(string configPath) { return Path.Combine(Path.GetDirectoryName(configPath), BootRecordsFileName); }
+
+        /// <summary>Üç dosya: config.xml, kartlar.xml, boot-kayitlari.xml.</summary>
+        public static string[] AllPaths(string configPath) { return new[] { configPath, CardsPath(configPath), BootRecordsPath(configPath) }; }
+
+        // XmlAttributeOverrides ile oluşturulan serileştiriciler her seferinde yeni derleme üretir: bir kez oluşturulur
+        private static readonly XmlSerializer FullSerializer = new XmlSerializer(typeof(AppConfig));
+        private static readonly XmlSerializer SettingsSerializer = MakeSettingsSerializer();
+        private static readonly XmlSerializer CardsSerializer = MakeCardsSerializer();
+        private static readonly XmlSerializer BootSerializer = new XmlSerializer(typeof(BootRecordsFile));
+
+        private static XmlSerializer MakeSettingsSerializer()
+        {
+            var o = new XmlAttributeOverrides();
+            o.Add(typeof(AppConfig), "Groups", new XmlAttributes { XmlIgnore = true });
+            return new XmlSerializer(typeof(AppConfig), o);
+        }
+
+        private static XmlSerializer MakeCardsSerializer()
+        {
+            var o = new XmlAttributeOverrides();
+            o.Add(typeof(CardConfig), "BootRecords", new XmlAttributes { XmlIgnore = true });
+            return new XmlSerializer(typeof(CardsFile), o);
+        }
+
+        /// <summary>Günlük yedeklerin sayısı (dosya.yedek-yyyy-MM-dd); fazlası silinir (G62.3).</summary>
         public const int DailyBackupCount = 5;
         public const string PreviousSuffix = ".onceki";
         public const string DailyPrefix = ".yedek-";
 
+        /// <summary>Üç dosyanın da günlük yedeği (<see cref="BackupDaily"/>).</summary>
+        public static void BackupDailyAll(string configPath, DateTime today)
+        {
+            foreach (string p in AllPaths(configPath)) BackupDaily(p, today);
+        }
+
         /// <summary>
-        /// Günün ilk açılışında config.xml'in yedeği alınır (config.xml.yedek-2026-12-03); en yeni 5 yedek saklanır.
-        /// Ayarlar bir gün kaybolursa önceki günlerden geri getirilebilir (G62.3).
+        /// Dosyanın günlük yedeği (dosya.yedek-2026-12-03); en yeni 5 yedek saklanır (G62.3). Dosya en yeni yedekten bu yana
+        /// değişmediyse yedek alınmaz: beş yedek birbirinin aynısı olmaz, değişen beş günü geriye doğru kapsar.
         /// </summary>
         public static void BackupDaily(string path, DateTime today)
         {
@@ -491,11 +540,25 @@ namespace Vision
             {
                 if (!File.Exists(path) || new FileInfo(path).Length == 0) return;
                 string target = path + DailyPrefix + today.ToString("yyyy-MM-dd");
-                if (!File.Exists(target)) File.Copy(path, target);
+                if (File.Exists(target)) return;
                 List<string> daily = DailyBackups(path);
+                if (daily.Count > 0 && SameBytes(File.ReadAllBytes(path), daily[0])) return;
+                File.Copy(path, target);
+                daily = DailyBackups(path);
                 for (int i = DailyBackupCount; i < daily.Count; i++) { try { File.Delete(daily[i]); } catch { } }
             }
-            catch (Exception ex) { ErrorText.LogTechnical("yapılandırma günlük yedeği", ex); }
+            catch (Exception ex) { ErrorText.LogTechnical("yapılandırma günlük yedeği " + path, ex); }
+        }
+
+        private static bool SameBytes(byte[] data, string file)
+        {
+            try
+            {
+                if (!File.Exists(file)) return false;
+                byte[] other = File.ReadAllBytes(file);
+                return other.Length == data.Length && other.SequenceEqual(data);
+            }
+            catch { return false; }
         }
 
         /// <summary>Günlük yedekler, en yeniden eskiye.</summary>
@@ -526,37 +589,157 @@ namespace Vision
         }
 
         /// <summary>
-        /// config.xml'i okur (G62.3). Dosya başka bir süreç tarafından o an yazılıyorsa kısa aralıklarla yeniden dener.
-        /// Dosya yoksa ya da okunamıyorsa (bozuk dosya .bozuk olarak saklanır) boş ayarla devam etmeden önce yedekler
-        /// denenir: bir önceki kayıt (.onceki) ve günlük yedekler; okunan ilk yedek kullanılır (recoveredFrom).
-        /// failed: config.xml okunamadı (yoksa false). Hiçbiri yoksa boş yapılandırma döner.
+        /// Üç dosyayı okur (G62.3, G62.6). Bir dosya o an başka bir süreç tarafından yazılıyorsa kısa aralıklarla yeniden
+        /// denenir. Dosya yoksa ya da okunamıyorsa (bozuk dosya .bozuk olarak saklanır) o dosyanın yedekleri denenir: bir
+        /// önceki kayıt (.onceki) ve günlük yedekler. recoveredFrom: yedekten gelen dosyaların adları (yoksa null).
+        /// failed: dosyalardan biri okunamadı ve yedeği de yok.
+        /// config.xml'de eski biçimdeki gruplar / kartlar / boot kayıtları varsa kartlar.xml ve boot-kayitlari.xml'e taşınır,
+        /// geri okunarak doğrulanır, sonra config.xml'den silinir (eski config.xml .tasinmadan-once olarak saklanır).
         /// </summary>
         public static AppConfig LoadSafe(string path, out string recoveredFrom, out bool failed)
         {
-            recoveredFrom = null;
+            var recovered = new List<string>();
             failed = false;
-            bool exists;
-            AppConfig cfg = TryRead(path, true, out exists);
-            if (cfg == null && exists) failed = true;
-            if (cfg == null)
-            {
-                foreach (string b in RecoveryCandidates(path))
-                {
-                    bool e2;
-                    AppConfig c = TryRead(b, false, out e2);
-                    if (c == null) continue;
-                    // Yeni kurulum (hiç dosya ve kart yok) yedekten geri gelmesin diye yalnız gerçekten içeriği olan yedek alınır
-                    if (!exists && (c.Groups == null || c.Groups.Count == 0)) continue;
-                    cfg = c;
-                    recoveredFrom = b;
-                    ErrorText.LogDetail("yapılandırma: " + path + (exists ? " okunamadı" : " bulunamadı") + "; yedekten geri yüklendi: " + b, null);
-                    break;
-                }
-            }
-            return Prepare(cfg ?? new AppConfig());
+
+            bool f1;
+            AppConfig cfg = ReadPart<AppConfig>(path, FullSerializer, recovered, out f1,
+                                                c => c.Groups != null && c.Groups.Count > 0 || c.Settings != null);
+            bool f2;
+            CardsFile cards = ReadPart<CardsFile>(CardsPath(path), CardsSerializer, recovered, out f2,
+                                                  c => c.Groups != null && c.Groups.Count > 0);
+            bool f3;
+            BootRecordsFile boot = ReadPart<BootRecordsFile>(BootRecordsPath(path), BootSerializer, recovered, out f3,
+                                                             b => b.Cards != null && b.Cards.Count > 0);
+            failed = f1 || f2 || f3;
+            recoveredFrom = recovered.Count > 0 ? string.Join(", ", recovered) : null;
+
+            cfg = cfg ?? new AppConfig();
+            List<CardGroup> legacy = cfg.Groups ?? new List<CardGroup>();
+            bool hasLegacy = legacy.Count > 0;
+            cfg.Groups = cards != null && cards.Groups != null ? cards.Groups : new List<CardGroup>();
+            List<CardBootRecords> orphans = boot != null ? AttachBootRecords(cfg.Groups, boot.Cards) : new List<CardBootRecords>();
+            if (hasLegacy) MergeGroups(cfg.Groups, legacy);   // config.xml'deki eski biçim (ya da eski bir sürümün eklediği kartlar)
+            if (orphans.Count > 0) orphans = AttachBootRecords(cfg.Groups, orphans);
+            foreach (CardBootRecords o in orphans)
+                ErrorText.LogDetail("yapılandırma: " + o.Ip + " kartı bulunamadığı için " + o.Records.Count + " boot ayarı kaydı bağlanamadı (" +
+                                    BootRecordsFileName + " içinde saklanmaya devam ediyor)", null);
+            cfg.UnattachedBootRecords = orphans;   // kaybolmasın: bir sonraki kayıtta dosyaya aynen yazılır
+            cfg = Prepare(cfg);
+
+            if (hasLegacy && !f1) SplitLegacy(cfg, path);
+            return cfg;
         }
 
-        private static AppConfig TryRead(string path, bool keepBroken, out bool exists)
+        /// <summary>
+        /// config.xml'deki eski biçimi üç dosyaya taşır: önce kartlar.xml ve boot-kayitlari.xml yazılır ve geri okunur; ikisi
+        /// de doğruysa config.xml grupsuz yazılır. Bir adım başarısız olursa config.xml'e dokunulmaz (bir sonraki açılışta
+        /// yeniden denenir).
+        /// </summary>
+        private static void SplitLegacy(AppConfig cfg, string path)
+        {
+            try
+            {
+                byte[] cardsBytes = Bytes(CardsSerializer, CardsFile.From(cfg));
+                byte[] bootBytes = Bytes(BootSerializer, BootRecordsFile.From(cfg));
+                WriteIfChanged(CardsPath(path), cardsBytes);
+                WriteIfChanged(BootRecordsPath(path), bootBytes);
+                if (!SameBytes(cardsBytes, CardsPath(path)) || !SameBytes(bootBytes, BootRecordsPath(path)))
+                    throw new IOException("taşınan dosyalar geri okunamadı");
+                // Geri okunup çözülebildiği de denetlenir
+                bool e;
+                if (TryRead<CardsFile>(CardsPath(path), CardsSerializer, false, out e) == null ||
+                    TryRead<BootRecordsFile>(BootRecordsPath(path), BootSerializer, false, out e) == null)
+                    throw new IOException("taşınan dosyalar çözülemedi");
+                string keep = path + BeforeSplitSuffix;
+                if (File.Exists(keep)) keep += "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                File.Copy(path, keep);
+                WriteIfChanged(path, Bytes(SettingsSerializer, cfg));
+                ErrorText.LogDetail("yapılandırma: gruplar, kartlar ve boot ayarı kayıtları config.xml'den " + CardsFileName + " ve " +
+                                    BootRecordsFileName + " dosyalarına taşındı (eski dosya: " + Path.GetFileName(keep) + ")", null);
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("yapılandırma üç dosyaya taşınamadı (config.xml olduğu gibi kaldı)", ex);
+            }
+        }
+
+        /// <summary>Eski biçimdeki grupları ekler: aynı adlı grup varsa kartları birleştirilir, aynı IP'li kart yeniden eklenmez.</summary>
+        private static void MergeGroups(List<CardGroup> into, List<CardGroup> from)
+        {
+            foreach (CardGroup g in from)
+            {
+                if (g == null) continue;
+                CardGroup same = into.FirstOrDefault(x => string.Equals(x.Name, g.Name, StringComparison.Ordinal) && x.Port == g.Port);
+                if (same == null) { into.Add(g); continue; }
+                foreach (CardConfig c in g.Cards ?? new List<CardConfig>())
+                {
+                    CardConfig existing = same.Cards.FirstOrDefault(x => string.Equals(x.Ip, c.Ip, StringComparison.OrdinalIgnoreCase));
+                    if (existing == null) { same.Cards.Add(c); continue; }
+                    MergeRecords(existing, c.BootRecords);
+                }
+            }
+        }
+
+        private static void MergeRecords(CardConfig card, List<BootRecord> records)
+        {
+            if (records == null || records.Count == 0) return;
+            if (card.BootRecords == null) card.BootRecords = new List<BootRecord>();
+            foreach (BootRecord r in records)
+                if (!card.BootRecords.Any(x => string.Equals(x.Name, r.Name, StringComparison.Ordinal))) card.BootRecords.Add(r);
+        }
+
+        /// <summary>
+        /// boot-kayitlari.xml'deki kayıtları kartlara bağlar: önce grup adı + IP, bulunamazsa port + IP. Kartı bulunamayanlar
+        /// döndürülür.
+        /// </summary>
+        private static List<CardBootRecords> AttachBootRecords(List<CardGroup> groups, List<CardBootRecords> entries)
+        {
+            var rest = new List<CardBootRecords>();
+            foreach (CardBootRecords e in entries ?? new List<CardBootRecords>())
+            {
+                if (e == null || e.Records == null || e.Records.Count == 0) continue;
+                CardConfig card = null;
+                foreach (CardGroup g in groups)
+                {
+                    if (!string.Equals(g.Name, e.Group, StringComparison.Ordinal)) continue;
+                    card = (g.Cards ?? new List<CardConfig>()).FirstOrDefault(c => string.Equals(c.Ip, e.Ip, StringComparison.OrdinalIgnoreCase));
+                    if (card != null) break;
+                }
+                if (card == null)
+                    foreach (CardGroup g in groups)
+                    {
+                        if (g.Port != e.Port) continue;
+                        card = (g.Cards ?? new List<CardConfig>()).FirstOrDefault(c => string.Equals(c.Ip, e.Ip, StringComparison.OrdinalIgnoreCase));
+                        if (card != null) break;
+                    }
+                if (card == null) { rest.Add(e); continue; }
+                MergeRecords(card, e.Records);
+            }
+            return rest;
+        }
+
+        /// <summary>Bir dosyayı okur; okunamazsa yedeklerini dener (yeni kurulumda boş yedek alınmaz).</summary>
+        private static T ReadPart<T>(string path, XmlSerializer serializer, List<string> recovered, out bool failed, Func<T, bool> hasContent) where T : class
+        {
+            failed = false;
+            bool exists;
+            T value = TryRead<T>(path, serializer, true, out exists);
+            if (value != null) return value;
+            foreach (string b in RecoveryCandidates(path))
+            {
+                bool e2;
+                T c = TryRead<T>(b, serializer, false, out e2);
+                if (c == null) continue;
+                if (!exists && !hasContent(c)) continue;
+                recovered.Add(Path.GetFileName(b));
+                ErrorText.LogDetail("yapılandırma: " + path + (exists ? " okunamadı" : " bulunamadı") + "; yedekten geri yüklendi: " + b, null);
+                return c;
+            }
+            failed = exists;
+            return null;
+        }
+
+        private static T TryRead<T>(string path, XmlSerializer serializer, bool keepBroken, out bool exists) where T : class
         {
             exists = false;
             for (int attempt = 0; attempt < 8; attempt++)
@@ -571,7 +754,7 @@ namespace Vision
                     }
                     exists = true;
                     using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                        return (AppConfig)new XmlSerializer(typeof(AppConfig)).Deserialize(fs);
+                        return (T)serializer.Deserialize(fs);
                 }
                 catch (IOException) { System.Threading.Thread.Sleep(150); }   // dosya o an kilitli: yeniden dene
                 catch (Exception ex)
@@ -601,20 +784,84 @@ namespace Vision
             return cfg;
         }
 
-        /// <summary>Kaydeder: önce geçici dosyaya, sonra yerine; bir önceki kayıt config.xml.onceki olarak saklanır (G62.3).</summary>
+        /// <summary>
+        /// Üç dosyaya kaydeder (G62.6); yalnız içeriği değişen dosya yazılır. Her yazmada önce geçici dosyaya yazılır, sonra
+        /// yerine konur; bir önceki hâli dosya.onceki olarak saklanır (G62.3).
+        /// </summary>
         public static void Save(AppConfig cfg, string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
+            // Önce kartlar ve kayıtlar: config.xml'de eski biçim kalmışsa onlar yazılmadan config.xml'den silinmesin
+            WriteIfChanged(CardsPath(path), Bytes(CardsSerializer, CardsFile.From(cfg)));
+            WriteIfChanged(BootRecordsPath(path), Bytes(BootSerializer, BootRecordsFile.From(cfg)));
+            WriteIfChanged(path, Bytes(SettingsSerializer, cfg));
+        }
+
+        private static byte[] Bytes(XmlSerializer serializer, object value)
+        {
+            using (var ms = new MemoryStream())
+            {
+                serializer.Serialize(ms, value);
+                return ms.ToArray();
+            }
+        }
+
+        /// <summary>İçerik aynıysa dokunmaz (false); değilse geçici dosya + yer değiştirme ile yazar, eskisini .onceki yapar.</summary>
+        private static bool WriteIfChanged(string path, byte[] data)
+        {
+            if (SameBytes(data, path)) return false;
             string tmp = path + ".tmp";
-            using (var fs = File.Create(tmp))
-                new XmlSerializer(typeof(AppConfig)).Serialize(fs, cfg);
+            File.WriteAllBytes(tmp, data);
             if (File.Exists(path))
             {
-                try { File.Copy(path, path + PreviousSuffix, true); } catch (Exception ex) { ErrorText.LogTechnical("yapılandırma önceki kopya", ex); }
+                try { File.Copy(path, path + PreviousSuffix, true); } catch (Exception ex) { ErrorText.LogTechnical("yapılandırma önceki kopya " + path, ex); }
                 File.Delete(path);
             }
             File.Move(tmp, path);
+            return true;
         }
+    }
+
+    /// <summary>kartlar.xml: gruplar ve kartlar (boot ayarı kayıtları boot-kayitlari.xml'de; G62.6).</summary>
+    [XmlRoot("Kartlar")]
+    public sealed class CardsFile
+    {
+        public CardsFile() { Groups = new List<CardGroup>(); }
+
+        [XmlArray("Groups"), XmlArrayItem("Group")] public List<CardGroup> Groups { get; set; }
+
+        public static CardsFile From(AppConfig cfg) { return new CardsFile { Groups = cfg.Groups ?? new List<CardGroup>() }; }
+    }
+
+    /// <summary>boot-kayitlari.xml: kartların kaydedilmiş boot ayarları (G62.6). Kart, grup adı + port + IP ile bulunur.</summary>
+    [XmlRoot("BootKayitlari")]
+    public sealed class BootRecordsFile
+    {
+        public BootRecordsFile() { Cards = new List<CardBootRecords>(); }
+
+        [XmlElement("Kart")] public List<CardBootRecords> Cards { get; set; }
+
+        public static BootRecordsFile From(AppConfig cfg)
+        {
+            var f = new BootRecordsFile();
+            foreach (CardGroup g in cfg.Groups ?? new List<CardGroup>())
+                foreach (CardConfig c in g.Cards ?? new List<CardConfig>())
+                    if (c.BootRecords != null && c.BootRecords.Count > 0)
+                        f.Cards.Add(new CardBootRecords { Group = g.Name, Port = g.Port, Ip = c.Ip, Records = c.BootRecords });
+            // Kartı bulunamayan kayıtlar silinmez (ör. kartlar.xml kaybolduysa kart yeniden eklenince geri bağlanır)
+            if (cfg.UnattachedBootRecords != null) f.Cards.AddRange(cfg.UnattachedBootRecords);
+            return f;
+        }
+    }
+
+    public sealed class CardBootRecords
+    {
+        public CardBootRecords() { Records = new List<BootRecord>(); }
+
+        [XmlAttribute("Grup")] public string Group { get; set; }
+        [XmlAttribute("Port")] public int Port { get; set; }
+        [XmlAttribute("Ip")] public string Ip { get; set; }
+        [XmlElement("Kayit")] public List<BootRecord> Records { get; set; }
     }
 
     public static class IpUtil

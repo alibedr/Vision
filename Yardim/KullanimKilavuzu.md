@@ -144,11 +144,19 @@ Kartın ne için kullanıldığını göstermek için isteğe bağlı bir ad ver
 - Ad yalnız gösterim içindir; bağlantı ve tüm komutlar her zaman **IP adresiyle** yapılır.
 - Ad Kart Gezgini'nde, kart penceresinin başlığında, Kart Dosya Gezgini'nin kart seçiminde ve uyarılarda görünür; Kart Gezgini aramasında da aranır.
 - Değiştirmek için yine **Adı değiştir…**; kaldırmak için alanı boş bırakın. Adı yazıp **Enter** (ya da **Tamam**) kaydeder, **Esc** vazgeçer; bu, ad / metin isteyen bütün pencerelerde (grup adı, yeni klasör, yeniden adlandırma, kayıt adı) aynıdır. Tamam / Vazgeç düğmesi olan diğer pencerelerde de (Seri port ayarları, Kart ekle, tema düzenleme …) **Enter** Tamam'a / Kaydet'e, **Esc** Vazgeç'e basar.
-- Ad `config.xml` dosyasında saklanır; bağlantı kopsa da, yeniden bağlansa da kartla birlikte kalır.
+- Ad `kartlar.xml` dosyasında saklanır; bağlantı kopsa da, yeniden bağlansa da kartla birlikte kalır.
 
 ### Gruplar nerede saklanır?
 
-Gruplar, kartlar ve tüm ayarlar bilgisayarınızda, **`%APPDATA%\TelnetCards\config.xml`** dosyasında tutulur ve uygulama her açıldığında geri gelir. Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uygulama kapanınca dosya yazılır.
+Gruplar, kartlar ve tüm ayarlar bilgisayarınızda, **`%APPDATA%\TelnetCards`** klasöründe üç dosyada tutulur ve uygulama her açıldığında geri gelir:
+
+- **`config.xml`**: Vision'ın kendi ayarları (terminal, tema, izleme, FTP, güncelleme klasörü, seri portlar…).
+- **`kartlar.xml`**: gruplar ve kartlar (adları, hızlı komutları, reboot seçimleri).
+- **`boot-kayitlari.xml`**: kartların kaydedilmiş boot ayarları.
+
+Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uygulama kapanınca yazılır; **yalnız içeriği değişen dosya** yazılır. Böylece boot ayarı kayıtları dosyası ancak bir kayıt eklenince, değişince ya da silinince yazılır ve bir ayar dosyası bozulsa bile diğerleri etkilenmez.
+
+1.12'den önceki sürümler her şeyi `config.xml` içinde tutuyordu. Yeni sürüm ilk açılışta `config.xml` içindeki grupları, kartları ve boot ayarı kayıtlarını `kartlar.xml` ve `boot-kayitlari.xml`'e taşır, doğru yazıldığını denetler ve sonra `config.xml`'den siler; taşımadan önceki dosya `config.xml.tasinmadan-once` olarak saklanır. Taşımadan sonra aynı bilgisayarda eski bir sürüm açılırsa kart listesi boş görünür (eski sürüm yeni dosyaları tanımaz); eski sürümde eklenen kartlar yeni sürüm açılınca yeniden taşınıp birleştirilir.
 
 | Geri gelir | Geri gelmez |
 |---|---|
@@ -160,9 +168,9 @@ Gruplar, kartlar ve tüm ayarlar bilgisayarınızda, **`%APPDATA%\TelnetCards\co
 - Dosya exe'den bağımsızdır: yeni bir Vision sürümünü indirip başka bir klasörden çalıştırdığınızda gruplarınız, kartlarınız ve ayarlarınız **aynen gelir**; her sürümde yeniden girmeniz gerekmez.
 - Visual Studio'dan çalıştırılan uygulama (`bin\Debug`) ile `HazirExe` klasöründeki uygulama **aynı** ayar dosyasını kullanır.
 - Bir önceki sürüm ayarları exe'nin yanındaki `Konfig\config.xml` içinde tutuyordu. `%APPDATA%\TelnetCards\config.xml` henüz yoksa, ilk açılışta exe'nin yanındaki `Konfig\config.xml` oraya **kopyalanır**; eski dosya yedek olarak yerinde kalır.
-- Ayarları başka bir bilgisayara taşımak için `config.xml` dosyasını kopyalayın. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
+- Ayarları başka bir bilgisayara taşımak için üç dosyayı kopyalayın; yalnız kart listesini paylaşmak için `kartlar.xml` yeterlidir. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
 - `%APPDATA%\TelnetCards` klasörüne yazılamıyorsa durum çubuğunda uyarı gösterilir.
-- Dosya bozulursa uygulama çökmez: bozuk dosyayı `config.xml.bozuk` olarak yedekleyip boş listeyle açılır.
+- Dosyalardan biri bozulursa uygulama çökmez: bozuk dosya `.bozuk` uzantısıyla saklanır ve o dosya yedeğinden geri yüklenir (yedek yoksa boş açılır).
 
 ## Kart Gezgini
 
@@ -264,7 +272,7 @@ Her kartın komut satırının sağında iki bölmeli bir **hızlı komut** dü�
 - **Sağ bölme (▾)** ya da **sağ tık**: komut listesi açılır.
   - Listedeki bir komuta tıklamak onu **seçer** (göndermez; ● seçili olanı gösterir).
   - **Komut ekle…** (5'e kadar; eklenen komut seçili olur), **Seçili komutu düzenle…**, **yukarı / aşağı taşı**, **kaldır**.
-- Her kartın hızlı komutları ayrıdır ve kartla birlikte `config.xml`'e kaydedilir. Önceki sürümlerdeki tek hızlı komut listenin ilk komutu olur.
+- Her kartın hızlı komutları ayrıdır ve kartla birlikte `kartlar.xml`'e kaydedilir. Önceki sürümlerdeki tek hızlı komut listenin ilk komutu olur.
 - Kart bağlı değilken düğme pasiftir. Çift tıklama komutu iki kez göndermez.
 - Kart penceresi daraldığında düğme yalnız simge olarak görünür (ipucunda komut yazar); çok dar kartlarda gizlenir.
 
@@ -397,7 +405,7 @@ Kartın boot ayarlarını adıyla saklayıp sonra aynı karta ya da başka bir k
 - **Pencere açılınca kartın şu anki ayarları kendiliğinden okunur** ("Karttaki (şu an)" sütunu dolar); kart bağlı değilse bağlanınca okunur. Boot ayarları penceresinde komut bittiyse oradaki değerler kullanılır, kart yeniden okunmaz — kayıt penceresi açıkken Boot ayarları penceresinde bir değişiklik yapıp bitirirseniz sütun da güncellenir.
 - **Kartı oku:** kartın şu anki ayarlarını yeniden okur. Vision komutu gönderir ve kartın sorduğu her alanı **değiştirmeden geçer** — kartta hiçbir şey değişmez. Bu sırada komut ve alanlar terminalde görünür; işlem bitene kadar o karta başka komut gönderilmez. Araya giren log yüzünden bir alan okunamazsa kart bir kez daha okunur.
 - **Karttan oku ve kaydet…:** bir ad verirsiniz (ör. "Fabrika ayarı"), kart okunur ve kayıt alınır. Kayıtlar **otomatik alınmaz**; yalnız siz kaydettiğinizde oluşur. Kart başına en fazla **5** kayıt tutulur; doluysa en eski kaydın yerine kaydetmek önerilir. Bir alan güvenle okunamadıysa kayıt alınmaz (tekrar deneyin).
-- Kartın sorduğu **her alan** kaydedilir, **FTP parolası** (`ftp password (pw)`) dahil; geri yüklemede o da kayıttaki değere getirilir. Kayıtlar `config.xml`'de düz metin olarak tutulur.
+- Kartın sorduğu **her alan** kaydedilir, **FTP parolası** (`ftp password (pw)`) dahil; geri yüklemede o da kayıttaki değere getirilir. Kayıtlar `boot-kayitlari.xml`'de düz metin olarak tutulur.
 - **Karşılaştırma:** soldan bir kayıt seçin; sağda her alan için **kayıttaki** ve **karttaki (şu an)** değer yan yana görünür, farklı olanlar vurgulanır. Karttaki değerler pencere açılınca kendiliğinden okunur.
 - **Karta uygula…:**
   1. Kart yeniden okunur ve **önizleme** açılır: hangi alanın neyden neye değişeceği, uygulanmayacak alanlar ve kartın sormadığı alanlar. Varsayılan düğme **Vazgeç**.
@@ -406,7 +414,7 @@ Kartın boot ayarlarını adıyla saklayıp sonra aynı karta ya da başka bir k
   4. Başarılıysa kartı yeniden başlatmak önerilir (**Sonra** ya da kartın seçili `reboot` / `reboot 2` komutuyla). Yeni boot ayarları genellikle kart yeniden başlayınca geçerli olur.
 - **Başka kartın kaydı:** listede diğer kartların kayıtları da (kartın adıyla, soluk) görünür ve bu karta uygulanabilir. O zaman bu kartın **kendi IP adresi alanları** (`inet on ethernet (e)`, `inet on backplane (b)`) uygulanmaz, kartın adresi korunur.
 - Kayıtlar yeniden adlandırılabilir ve silinebilir (yalnız Vision'daki kayıt silinir, kart değişmez). Kaydetme, uygulama, silme ve yeniden adlandırma olay günlüğüne yazılır.
-- Kayıtlar `config.xml`'de kartla birlikte tutulur.
+- Kayıtlar `boot-kayitlari.xml`'de kartın grubu, portu ve IP'siyle tutulur.
 
 ### Bağlı olmayan kart
 
@@ -921,8 +929,9 @@ Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) hiçbir şey sorulmaz; durum `log
 
 | Konum | İçerik |
 |---|---|
-| `%APPDATA%\TelnetCards\config.xml.onceki`, `config.xml.yedek-YYYY-AA-GG` | Ayarların yedekleri: her kayıtta bir önceki hali ve günün ilk açılışında günlük yedek (son 5 gün). `config.xml` okunamazsa ya da kaybolursa Vision bunlardan kendiliğinden geri yükler ve durum çubuğunda bildirir; elle geri dönmek için Vision kapalıyken bir yedeğin adını `config.xml` yapın. |
-| `%APPDATA%\TelnetCards\config.xml` | Gruplar, kartlar (adları, hızlı komutları, reboot seçimleri, boot ayarı kayıtları), seri port ayarları ve adları, sol menülerin açık / kapalı durumu, terminal, yakınlaştırma, izleme ve ortak FTP ayarları (otomatik kaydedilir; Dosya Gezgini'nin FTP parolası dosyada tutulmaz — yalnız kullanıcının kaydettiği boot ayarı kayıtlarında kartın `pw` alanı da bulunur). |
+| `%APPDATA%\TelnetCards\*.onceki`, `*.yedek-YYYY-AA-GG` | Üç ayar dosyasının yedekleri: her yazmada bir önceki hali (`.onceki`) ve günün ilk açılışında günlük yedek; günlük yedek yalnız dosya bir önceki yedekten bu yana değiştiyse alınır, her dosya için en yeni 5 yedek saklanır. Bir dosya okunamazsa ya da kaybolursa Vision onu yedeğinden kendiliğinden geri yükler ve durum çubuğunda bildirir; elle geri dönmek için Vision kapalıyken bir yedeğin adını asıl dosyanın adı yapın. `config.xml.tasinmadan-once`: üç dosyaya geçişten önceki tek dosya. |
+| `%APPDATA%\TelnetCards\kartlar.xml`, `boot-kayitlari.xml` | Gruplar ve kartlar (adları, hızlı komutları, reboot seçimleri); kartların kaydedilmiş boot ayarları. |
+| `%APPDATA%\TelnetCards\config.xml` | Seri port ayarları ve adları, sol menülerin açık / kapalı durumu, terminal, yakınlaştırma, izleme ve ortak FTP ayarları (otomatik kaydedilir; Dosya Gezgini'nin FTP parolası dosyada tutulmaz — yalnız kullanıcının kaydettiği boot ayarı kayıtlarında kartın `pw` alanı da bulunur). |
 | `%APPDATA%\TelnetCards\KartKomutGecmisi.txt` | Her kartın kendi komut geçmişi (kartın IP'sine göre; satır başına `IP<sekme>komut`; kart başına en fazla 500, en fazla 64 kart). Otomatik tamamlama ve ↑ / ↓ önce bunu kullanır. |
 | `%APPDATA%\TelnetCards\SeriPortKomutGecmisi.txt` | Her seri portun kendi komut geçmişi (aynı biçim, anahtar port adı). |
 | `%APPDATA%\TelnetCards\SeriKomutGecmisi.txt` | Seri Kanal sekmesinin komut geçmişi: Telnet geçmişinden ayrı, aynı biçimde (satır başına bir komut, en fazla 5.000). |
