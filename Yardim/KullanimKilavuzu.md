@@ -387,14 +387,14 @@ Kart terminalinde (komut satırı ya da hızlı komut) `bspBootChange` veya `boo
 - Bütün alanlar (boş olanlar dahil) beklemeden okunur ve listelenir: solda alan adı, sağda kartın değeri.
 - **Değiştirmek için değere tıklayın** (ya da satırı seçip **Enter** / **F2**), yazın ve **Enter**'a basın. **Esc** vazgeçer; **Tab** / **↑** / **↓** sonraki ya da önceki alana geçer. Değeri silip onaylamak alanı **boşaltır** (karta `.` gönderilir). Seçili satırda **Delete** o alandaki değişikliği geri alır.
 - Değişen alanlar sarı işaretlenir; yeni değerin altında kartın şimdiki değeri görünür. **Değişiklikleri geri al** hepsini bırakır.
-- **Karta kaydet (Ctrl+S)**: komut yeniden çalıştırılır; değişen alanlara yeni değer, diğerlerine Enter gönderilir. Ardından kart yeniden okunur ve doğrulanır: "✓ N alan karta kaydedildi ve doğrulandı" ya da istenen değere getirilemeyen alanlar yazılır. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
+- **Karta uygula (Ctrl+S)**: komut yeniden çalıştırılır; değişen alanlara yeni değer, diğerlerine Enter gönderilir. Ardından kart yeniden okunur ve doğrulanır: "✓ N alan karta uygulandı ve doğrulandı" ya da istenen değere getirilemeyen alanlar yazılır. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
 - **Yeniden oku (F5)** kartın ayarlarını tekrar getirir.
-- Pencere kaydedilmemiş değişiklikle kapatılırsa sorulur: **Karta kaydet ve kapat**, **Kaydetmeden kapat** ya da **Vazgeç**. Karta yazma sürerken pencere kapatılırsa yazma bitince kapanır.
+- Pencere uygulanmamış değişiklikle kapatılırsa sorulur: **Karta uygula ve kapat**, **Uygulamadan kapat** ya da **Vazgeç**. Karta yazma sürerken pencere kapatılırsa yazma bitince kapanır.
 - Pencere kapanınca ikinci bağlantı `logout` ile kapatılır. Kart ikinci bağlantıyı kabul etmezse pencere bunu yazar.
 - Karta yazılan değişiklikler kartın olay günlüğüne yazılır (eski → yeni).
-- **Genel komut çubuğunda** `bspBootChange` yazılınca komut kartların terminaline gönderilmez; **tek pencere** açılır: solda bağlı kartlar durumlarıyla (*Okunuyor…*, *N değişiklik kaydedilmedi*, *✓ Kaydedildi*, *✕ …*), sağda seçilen kartın ayarları (tek kart penceresiyle aynı). Her kart kendi ikinci bağlantısında okunur; değişiklikleri her kartta **Karta kaydet** ile yazın. Pencere kaydedilmemiş değişiklikle kapatılırsa hepsini kaydedip kapatmak ya da kaydetmeden kapatmak sorulur.
+- **Genel komut çubuğunda** `bspBootChange` yazılınca komut kartların terminaline gönderilmez; **tek pencere** açılır: solda bağlı kartlar durumlarıyla (*Okunuyor…*, *N değişiklik uygulanmadı*, *✓ Uygulandı*, *✕ …*), sağda seçilen kartın ayarları (tek kart penceresiyle aynı). Her kart kendi ikinci bağlantısında okunur; değişiklikleri her kartta **Karta uygula** ile yazın. Pencere uygulanmamış değişiklikle kapatılırsa hepsini kaydedip kapatmak ya da kaydetmeden kapatmak sorulur.
 - Bütün kartlara **aynı** ayarları vermek için: bir kartın ayarlarını **Bu ayarları kaydet…** ile kaydedip **Boot ayarı kayıtları** penceresinden diğer kartlara uygulayın (aşağıya bakın).
-- **Bu ayarları kaydet…**: kartın okunan boot ayarlarını adıyla saklar (önce değişiklikleri karta kaydedin).
+- **Bu ayarları kaydet…**: kartın okunan boot ayarlarını adıyla saklar (önce değişiklikleri karta uygulayın).
 - **Boot ayarı kayıtları…**: bu kartın kayıt penceresini açar.
 
 ### Boot ayarı kayıtları (kaydet, karşılaştır, geri yükle)

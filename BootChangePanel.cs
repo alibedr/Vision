@@ -13,7 +13,7 @@ namespace Vision
     /// çubuğundan bspBootChange / bootChange yazılınca komut ekrandaki terminale GÖNDERİLMEZ: karta kullanıcının görmediği
     /// ikinci bir telnet bağlantısı açılır (<see cref="BackgroundBootConsole"/>; kartın logları ilk oturuma gittiği için bu
     /// bağlantıya log karışmaz). Komut orada çalıştırılır, bütün alanlara Enter basılarak okunur ve liste halinde
-    /// gösterilir. Kullanıcı istediği satırın değerini yerinde düzenler; "Karta kaydet" komutu yeniden çalıştırıp
+    /// gösterilir. Kullanıcı istediği satırın değerini yerinde düzenler; "Karta uygula" komutu yeniden çalıştırıp
     /// değişen alanlara yeni değeri, diğerlerine Enter gönderir, ardından kart yeniden okunup doğrulanır. Pencere
     /// kapanınca arka bağlantı "logout" ile kapatılır. İki yerde kullanılır: tek kartın Boot ayarları penceresi ve genel
     /// komut çubuğundan açılan çok kartlı pencere.
@@ -46,7 +46,7 @@ namespace Vision
         }
 
         public event Action<BootChangePanel> CloseRequested;
-        /// <summary>Karta kaydetme bitti (başarılı ya da değil).</summary>
+        /// <summary>Karta uygulama bitti (başarılı ya da değil).</summary>
         public event Action<BootChangePanel> Finished;
         public event Action<BootChangePanel> StateChanged;
 
@@ -68,8 +68,8 @@ namespace Vision
         private readonly FieldList _list = new FieldList();
         private readonly TextBox _editor = new TextBox { Visible = false, BorderStyle = BorderStyle.FixedSingle };
         private readonly Label _empty = Theme.MakeLabel("", Theme.Ui, Theme.TextMuted);
-        private readonly Label _footerHint = Theme.MakeLabel("Bir değere tıklayıp düzenleyin  ·  Enter: onayla  ·  Esc: vazgeç  ·  Ctrl+S: karta kaydet", Theme.UiSmall, Theme.TextFaint);
-        private readonly Button _save = Theme.MakeButton("Karta kaydet", Theme.ButtonKind.Primary);
+        private readonly Label _footerHint = Theme.MakeLabel("Bir değere tıklayıp düzenleyin  ·  Enter: onayla  ·  Esc: vazgeç  ·  Ctrl+S: karta uygula", Theme.UiSmall, Theme.TextFaint);
+        private readonly Button _save = Theme.MakeButton("Karta uygula", Theme.ButtonKind.Primary);
         private readonly Button _undo = Theme.MakeButton("Değişiklikleri geri al", Theme.ButtonKind.Secondary);
         private readonly Button _reread = Theme.MakeButton("Yeniden oku", Theme.ButtonKind.Secondary);
         private readonly Button _saveRecord = Theme.MakeButton("Bu ayarları kaydet…", Theme.ButtonKind.Secondary);
@@ -116,7 +116,7 @@ namespace Vision
             _list.MouseWheel += (s, e) => CommitEdit(true);
             _editor.KeyDown += Editor_KeyDown;
             _editor.LostFocus += (s, e) => { if (_editing >= 0) CommitEdit(true, false); };
-            _tips.SetToolTip(_list, "Değere tıklayın (ya da Enter / F2) ve düzenleyin. Değeri silip onaylamak alanı boşaltır.\nDeğişen alanlar işaretlenir; \"Karta kaydet\" ile karta yazılır.");
+            _tips.SetToolTip(_list, "Değere tıklayın (ya da Enter / F2) ve düzenleyin. Değeri silip onaylamak alanı boşaltır.\nDeğişen alanlar işaretlenir; \"Karta uygula\" ile karta yazılır.");
 
             // --- Alt: düğmeler
             var footer = new Panel { Dock = DockStyle.Bottom, Height = FooterHeight, BackColor = Theme.Surface };
@@ -170,7 +170,7 @@ namespace Vision
 
         /// <summary>Okuma ya da kaydetme sürmüyor.</summary>
         public bool IsOver { get { return !Busy; } }
-        /// <summary>Okuma / kaydetme sürüyor ya da kaydedilmemiş değişiklik var.</summary>
+        /// <summary>Okuma / kaydetme sürüyor ya da uygulanmamış değişiklik var.</summary>
         public bool IsUnfinished { get { return Busy || HasChanges; } }
         /// <summary>Karta yazma sürüyor (pencere kapanırken beklenir).</summary>
         public bool IsSaving { get { return _stage == Stage.Saving; } }
@@ -190,11 +190,11 @@ namespace Vision
                 {
                     case Stage.Connecting: return "Bağlanılıyor…";
                     case Stage.Reading: return "Okunuyor…";
-                    case Stage.Saving: return "Karta kaydediliyor…";
+                    case Stage.Saving: return "Karta uygulanıyor…";
                     case Stage.Failed: return "✕  " + (_message ?? "Yapılamadı");
                 }
-                if (HasChanges) return ChangeCount + " değişiklik kaydedilmedi";
-                return _lastSaveOk ? "✓  Kaydedildi" : _rows.Count + " alan okundu";
+                if (HasChanges) return ChangeCount + " değişiklik uygulanmadı";
+                return _lastSaveOk ? "✓  Uygulandı" : _rows.Count + " alan okundu";
             }
         }
 
@@ -211,7 +211,7 @@ namespace Vision
 
         public void FocusInput() { if (_list.Visible) _list.Focus(); }
 
-        /// <summary>Kapatırken: kaydedilmemiş değişiklik varsa karta kaydeder (bitince Finished).</summary>
+        /// <summary>Kapatırken: uygulanmamış değişiklik varsa karta uygular (bitince Finished).</summary>
         public void FinishRest() { if (HasChanges && !Busy) { var t = SaveAsync(); } }
 
         private IWin32Window OwnerWindow
@@ -264,7 +264,7 @@ namespace Vision
             if (Busy && _stage != Stage.Connecting) return;
             if (HasChanges && _stage == Stage.Ready)
             {
-                int c = ChoiceDialog.Ask(FindForm() ?? (IWin32Window)this, "Yeniden oku", ChangeCount + " değişiklik karta kaydedilmedi.",
+                int c = ChoiceDialog.Ask(FindForm() ?? (IWin32Window)this, "Yeniden oku", ChangeCount + " değişiklik karta uygulanmadı.",
                     "Yeniden okursanız bu değişiklikler bırakılır.", new[] { "Yeniden oku", "Vazgeç" }, 1, 1);
                 if (c != 0) return;
             }
@@ -282,7 +282,7 @@ namespace Vision
             _rows = r.Fields.Select(f => new Row { Label = f.Label, CardValue = (f.CardValue ?? "").Trim(), Uncertain = f.Uncertain }).ToList();
             _lastSaveOk = false;
             BootRecordsDialog.ProvideCurrent(_session.Card, r.Fields, _command);
-            SetStage(Stage.Ready, r.Fields.Count + " alan okundu. Değiştirmek istediğiniz değere tıklayın; bitince \"Karta kaydet\".", Theme.TextMuted);
+            SetStage(Stage.Ready, r.Fields.Count + " alan okundu. Değiştirmek istediğiniz değere tıklayın; bitince \"Karta uygula\".", Theme.TextMuted);
             if (_list.Items.Count > 0 && _list.SelectedIndex < 0) _list.SelectedIndex = 0;
             FocusInput();
         }
@@ -300,7 +300,7 @@ namespace Vision
             finally { _cts.Dispose(); _cts = null; }
         }
 
-        /// <summary>Karta kaydet: değişen alanlara yeni değer, diğerlerine Enter; ardından okunup doğrulanır.</summary>
+        /// <summary>Karta uygula: değişen alanlara yeni değer, diğerlerine Enter; ardından okunup doğrulanır.</summary>
         private async Task SaveAsync()
         {
             CommitEdit(true);
@@ -360,7 +360,7 @@ namespace Vision
             else
             {
                 _lastSaveOk = true;
-                SetStage(Stage.Ready, "✓  " + changes.Count + " alan karta kaydedildi ve doğrulandı. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.", Theme.Success);
+                SetStage(Stage.Ready, "✓  " + changes.Count + " alan karta uygulandı ve doğrulandı. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.", Theme.Success);
             }
             RaiseFinished();
         }
@@ -373,14 +373,14 @@ namespace Vision
             return string.Equals(n(a), n(b), StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>"Bu ayarları kaydet…": okunan değerler boot ayarı kaydı olarak saklanır (değişiklikler karta kaydedildikten sonra).</summary>
+        /// <summary>"Bu ayarları kaydet…": okunan değerler boot ayarı kaydı olarak saklanır (değişiklikler karta uygulandıktan sonra).</summary>
         private void SaveAsRecord()
         {
             if (_stage != Stage.Ready || _readFields == null) return;
             if (HasChanges)
             {
-                ChoiceDialog.Ask(OwnerWindow, "Önce karta kaydedin", ChangeCount + " değişiklik henüz karta kaydedilmedi.",
-                    "Kayıt, kartın okunan ayarlarıyla oluşturulur. Değişiklikleri önce \"Karta kaydet\" ile yazın ya da geri alın.", new[] { "Tamam" }, 0, -1);
+                ChoiceDialog.Ask(OwnerWindow, "Önce karta uygulayın", ChangeCount + " değişiklik henüz karta uygulanmadı.",
+                    "Kayıt, kartın okunan ayarlarıyla oluşturulur. Değişiklikleri önce \"Karta uygula\" ile yazın ya da geri alın.", new[] { "Tamam" }, 0, -1);
                 return;
             }
             List<string> unknown = _readFields.Where(f => f.Uncertain).Select(f => f.Label).ToList();
@@ -467,7 +467,7 @@ namespace Vision
             }
         }
 
-        /// <summary>Pencerenin klavye önizlemesinden: Ctrl+S karta kaydet, F5 yeniden oku. İşlendiyse true.</summary>
+        /// <summary>Pencerenin klavye önizlemesinden: Ctrl+S karta uygula, F5 yeniden oku. İşlendiyse true.</summary>
         public bool HandleKey(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.S && e.Control) { e.Handled = e.SuppressKeyPress = true; var t = SaveAsync(); return true; }
@@ -497,7 +497,7 @@ namespace Vision
             bool ready = _stage == Stage.Ready;
             bool changes = HasChanges;
             _save.Enabled = ready && changes;
-            _save.Text = changes ? "Karta kaydet (" + ChangeCount + ")" : "Karta kaydet";
+            _save.Text = changes ? "Karta uygula (" + ChangeCount + ")" : "Karta uygula";
             _undo.Visible = changes;
             _reread.Enabled = !Busy;
             _saveRecord.Enabled = ready && !changes && _readFields != null && _readFields.Count > 0;
@@ -521,7 +521,7 @@ namespace Vision
             if (_detached) return;
             _detached = true;
             if (HasChanges)
-                _session.LogEvent(CardEventLog.Boot, _command + " penceresi kaydedilmemiş " + ChangeCount + " değişiklikle kapatıldı (karta yazılmadı).");
+                _session.LogEvent(CardEventLog.Boot, _command + " penceresi uygulanmamış " + ChangeCount + " değişiklikle kapatıldı (karta yazılmadı).");
             try { if (_cts != null) _cts.Cancel(); } catch { }
             BackgroundBootConsole c = _console;
             _console = null;

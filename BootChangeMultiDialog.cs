@@ -206,12 +206,12 @@ namespace Vision
             int failed = _panels.Count(p => p.Failed);
             var parts = new List<string> { _panels.Count + " kart" };
             if (running > 0) parts.Add(running + " sürüyor");
-            if (pending > 0) parts.Add(pending + " kaydedilmemiş");
+            if (pending > 0) parts.Add(pending + " uygulanmamış");
             if (saved > 0) parts.Add(saved + " kaydedildi");
             if (failed > 0) parts.Add(failed + " yapılamadı");
             _summary.Text = string.Join("  ·  ", parts) + "\n" +
-                            (_closing ? "Değişiklikler karta kaydediliyor; bitince pencere kapanır…"
-                                      : "Bir karta tıklayıp ayarlarını görün; değişiklikleri her kartta \"Karta kaydet\" ile yazın.");
+                            (_closing ? "Değişiklikler karta uygulanıyor; bitince pencere kapanır…"
+                                      : "Bir karta tıklayıp ayarlarını görün; değişiklikleri her kartta \"Karta uygula\" ile yazın.");
             _summary.ForeColor = _closing ? Theme.Warning : Theme.TextMuted;
         }
 
@@ -225,9 +225,9 @@ namespace Vision
             if (unsaved.Count == 0) return;
             string names = string.Join(", ", unsaved.Take(6).Select(p => p.Session.Card.Label)) + (unsaved.Count > 6 ? " …" : "");
             int c = ChoiceDialog.Ask(this, "Kaydedilmemiş değişiklik",
-                (unsaved.Count == 1 ? "1 kartta" : unsaved.Count + " kartta") + " değişiklikler karta kaydedilmedi.",
-                names + "\n\nKarta kaydedip kapatabilir (bitince pencere kendiliğinden kapanır) ya da değişiklikleri bırakıp kapatabilirsiniz.",
-                new[] { "Karta kaydet ve kapat", "Kaydetmeden kapat", "Vazgeç" }, 0, 2);
+                (unsaved.Count == 1 ? "1 kartta" : unsaved.Count + " kartta") + " değişiklikler karta uygulanmadı.",
+                names + "\n\nKarta uygulayıp kapatabilir (bitince pencere kendiliğinden kapanır) ya da değişiklikleri bırakıp kapatabilirsiniz.",
+                new[] { "Karta uygula ve kapat", "Uygulamadan kapat", "Vazgeç" }, 0, 2);
             if (c == 1) return;
             e.Cancel = true;
             if (c != 0) return;

@@ -1505,8 +1505,8 @@ namespace Vision
                  "Kartın sorduğu alanların hepsi (boş olanlar dahil) okunup listelenir. Değiştirmek istediğiniz değere tıklayın (ya da Enter / F2), " +
                  "yazın ve Enter'a basın; değeri silip onaylamak alanı boşaltır. Değişen alanlar sarı işaretlenir, kartın değeri altında görünür.",
                  d => new[] { d.TourList });
-            boot("Karta kaydet",
-                 "Karta kaydet (Ctrl+S) komutu yeniden çalıştırır: değişen alanlara yeni değeri, diğerlerine Enter gönderir; ardından kartı yeniden " +
+            boot("Karta uygula",
+                 "Karta uygula (Ctrl+S) komutu yeniden çalıştırır: değişen alanlara yeni değeri, diğerlerine Enter gönderir; ardından kartı yeniden " +
                  "okuyup doğrular. Yeniden oku (F5) kartın ayarlarını tekrar getirir.",
                  d => d.TourActions);
             boot("Boot ayarı kayıtları",
@@ -1518,7 +1518,7 @@ namespace Vision
             {
                 Title = "Boot penceresini kapatın",
                 Body = () => "Pencere kapanınca tur kaldığı yerden devam eder.",
-                Task = "Bir şey değiştirmediyseniz Kapat'a basın (değiştirdiyseniz kaydetmeden kapatabilirsiniz).",
+                Task = "Bir şey değiştirmediyseniz Kapat'a basın (değiştirdiyseniz uygulamadan kapatabilirsiniz).",
                 Host = bootDialog,
                 Target = () => TourWhole(TourBootDialog()),
                 WaitFor = () => TourBootDialog() == null,

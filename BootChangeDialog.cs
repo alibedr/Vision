@@ -31,7 +31,7 @@ namespace Vision
             _panel = new BootChangePanel(session, command) { Dock = DockStyle.Fill };
             Controls.Add(_panel);
             _panel.CloseRequested += p => Close();
-            // "Kaydet ve kapat" istendiyse karta kaydetme bitince pencere kapanır
+            // "Uygula ve kapat" istendiyse karta uygulama bitince pencere kapanır
             _panel.Finished += p => { if (_closeWhenDone) { _closeWhenDone = false; BeginInvoke(new Action(Close)); } };
 
             KeyDown += (s, e) =>
@@ -95,9 +95,9 @@ namespace Vision
                 return;
             }
             int c = ChoiceDialog.Ask(this, "Kaydedilmemiş değişiklik",
-                _panel.ChangeCount + " değişiklik karta kaydedilmedi.",
-                "Karta kaydedip kapatabilir ya da değişiklikleri bırakıp kapatabilirsiniz.",
-                new[] { "Karta kaydet ve kapat", "Kaydetmeden kapat", "Vazgeç" }, 0, 2);
+                _panel.ChangeCount + " değişiklik karta uygulanmadı.",
+                "Karta uygulayıp kapatabilir ya da değişiklikleri bırakıp kapatabilirsiniz.",
+                new[] { "Karta uygula ve kapat", "Uygulamadan kapat", "Vazgeç" }, 0, 2);
             if (c == 0) { e.Cancel = true; _closeWhenDone = true; _panel.FinishRest(); }
             else if (c != 1) e.Cancel = true;
         }
