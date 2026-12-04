@@ -156,6 +156,21 @@ namespace Vision
 
         /// <param name="dangerIndices">Tehlikeli (kırmızı) düğmeler; birden çok olabilir (ör. reboot: "Yeniden başlat" ve "Temizleyip yeniden başlat").</param>
         public ChoiceDialog(string title, string message, string detail, string[] buttons, int primaryIndex, int[] dangerIndices)
+            : this(title, message, detail, buttons, primaryIndex, dangerIndices, null, null, 0)
+        {
+        }
+
+        private readonly List<RadioButton> _options = new List<RadioButton>();
+
+        /// <summary>Seçilen düğmenin sırası (iptal: -1).</summary>
+        public int Choice { get { return _choice; } }
+
+        /// <summary>Seçenek satırındaki seçili seçeneğin sırası (seçenek yoksa -1).</summary>
+        public int OptionIndex { get { return _options.FindIndex(r => r.Checked); } }
+
+        /// <param name="optionLabel">Düğmelerin üstünde bir seçenek satırı (ör. "Komut:" reboot / reboot 2); null: yok.</param>
+        public ChoiceDialog(string title, string message, string detail, string[] buttons, int primaryIndex, int[] dangerIndices,
+                            string optionLabel, string[] options, int selectedOption)
             : base(title, new Size(540, 200))
         {
             _danger = dangerIndices.Length > 0;
@@ -178,6 +193,28 @@ namespace Vision
                 det.Size = TextRenderer.MeasureText(detail, Theme.Ui, new Size(textW, 0), TextFormatFlags.WordBreak);
                 Controls.Add(det);
                 bottom = det.Bottom;
+            }
+            if (options != null && options.Length > 0)
+            {
+                var cap = Theme.MakeLabel(optionLabel ?? "", Theme.UiBold, Theme.Text);
+                cap.Location = new Point(textX, bottom + 14);
+                cap.Size = cap.PreferredSize;
+                Controls.Add(cap);
+                int ox = cap.Right + 12;
+                for (int i = 0; i < options.Length; i++)
+                {
+                    var r = new RadioButton
+                    {
+                        Text = options[i], AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Text,
+                        BackColor = Color.Transparent, Font = Theme.Mono, Checked = i == selectedOption,
+                        Location = new Point(ox, bottom + 12),
+                    };
+                    r.Size = r.PreferredSize;
+                    Controls.Add(r);
+                    _options.Add(r);
+                    ox = r.Right + 18;
+                }
+                bottom = bottom + 12 + _options[0].Height;
             }
             // İçeriğe göre yükseklik (simge en az 68 px), altta düğme bandı
             ClientSize = new Size(ClientSize.Width, Math.Max(68, bottom) + 26 + FooterHeight);

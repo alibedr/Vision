@@ -83,6 +83,7 @@ namespace Vision
             Session = session;
             DoubleBuffered = true;
             Theme.Changed += OnThemeChanged;
+            RebootOffer.ClearScreenRequested += OnClearScreenRequested;
             BackColor = Theme.Surface;
             Padding = new Padding(1);   // 1px kenarlık için
             MinimumSize = new Size(260, 160);
@@ -806,6 +807,14 @@ namespace Vision
             _input.Focus();
         }
 
+        /// <summary>Boot ayarından sonraki "Temizleyip yeniden başlat" (G62.8): bu kartsa ekran temizlenir.</summary>
+        private void OnClearScreenRequested(CardSession s)
+        {
+            if (s != Session || IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(ClearTerminal)); return; }
+            ClearTerminal();
+        }
+
         /// <summary>Kartın terminal ekranını ve geçmişini temizler (kart silgisi ve genel silgi aynı işi yapar).</summary>
         public void ClearTerminal()
         {
@@ -1205,6 +1214,7 @@ namespace Vision
             if (disposing)
             {
                 Theme.Changed -= OnThemeChanged;
+                RebootOffer.ClearScreenRequested -= OnClearScreenRequested;
                 Session.DetachView();
                 if (_search != null) _search.Dispose();
                 _tips.Dispose();
