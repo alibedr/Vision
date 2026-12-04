@@ -12,10 +12,10 @@ All in `AppInfo.cs`, changed together:
 
 | Location | Example (current) | Used for |
 |---|---|---|
-| `[assembly: AssemblyVersion("…")]` | `1.11.0.0` | .NET assembly identity |
-| `[assembly: AssemblyFileVersion("…")]` | `1.11.0.0` | Windows file properties |
-| `[assembly: AssemblyInformationalVersion("…")]` | `1.11` | Product version shown by Windows |
-| `public const string Version = "…"` in `AppInfo` | `1.11` | UI (`AppInfo.Signature`: "Vision v1.11 · Geliştiren: Ali Bedir"), About, **and CI** (release tag) |
+| `[assembly: AssemblyVersion("…")]` | `1.12.0.0` | .NET assembly identity |
+| `[assembly: AssemblyFileVersion("…")]` | `1.12.0.0` | Windows file properties |
+| `[assembly: AssemblyInformationalVersion("…")]` | `1.12` | Product version shown by Windows |
+| `public const string Version = "…"` in `AppInfo` | `1.12` | UI (`AppInfo.Signature`: "Vision v1.12 · Geliştiren: Ali Bedir"), About, **and CI** (release tag) |
 
 CI extracts the version with the regex `public const string Version = "([0-9.]+)"`; keep that line's exact shape.
 
@@ -66,6 +66,7 @@ released.
 | 1.10 | `v1.10` | Serial fixes, VT100 screen |
 | 1.10.1 | `v1.10.1` | Unique FTP temp names for parallel uploads; card name in transfer windows |
 | 1.11 | `v1.11` | Auto-update from `\\18.210.6.81\Vision\`; card-first completion and history, Tab cycling, library suggestions; terminal search; explorer column sort and in-folder search; faster folder delete (no EFI scan); "Seri Kanal" |
+| 1.12 | `v1.12` | Boot settings over a second hidden telnet connection (read all, edit in place, apply + verify, reboot / reboot 2 prompt); settings split into `config.xml` / `kartlar.xml` / `boot-kayitlari.xml` with migration and `.onceki` backup; update asks first, new share `\\18.210.6.81\HSEIR\Vision\`; explorer hides inaccessible devices (background probe); unsigned return values parsed; Sentinel page kept open in background (no connect/disconnect logs) |
 
 Full history: "Sürüm notları" table in [`../Yardim/Gereksinimler.md`](../Yardim/Gereksinimler.md) and
 "Önceki sürümlerde gelenler" in [`../release/SurumNotlari.md`](../release/SurumNotlari.md).
