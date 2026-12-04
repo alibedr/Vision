@@ -70,7 +70,9 @@ Turkish, for users. Structure (keep it):
 
 ## Distribution outside GitHub
 
-Since 1.11 (G61.8) Vision updates itself at startup from `\\18.210.6.81\Vision\` (config.xml `GuncellemeKlasoru`).
+Since 1.11 (G61.8) Vision updates itself at startup from the share in config.xml `GuncellemeKlasoru`. Since 1.12 the
+default is `\\18.210.6.81\HSEIR\Vision\` (G62.7); 1.11 still looks in the old `\\18.210.6.81\Vision\`, so 1.12 must
+also be placed there once. 1.12 replaces the old default in config.xml with the new one (case-insensitive).
 After a release, the product owner unzips it into `v<version>_hazirlaniyor` on the share and renames the folder to
 `v<version>` when the copy is complete; every Vision that starts afterwards installs it and restarts. 1.11 itself is
 distributed by hand once.

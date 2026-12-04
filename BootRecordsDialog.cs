@@ -184,7 +184,13 @@ namespace Vision
                 e.Cancel = true;
                 SetMessage("İşlem sürüyor; bitmesini bekleyin ya da Durdur'a basın.", Theme.Warning);
             };
-            FormClosed += (s, e) => { _timer.Stop(); BootRecordsDialog d; if (Open.TryGetValue(_card, out d) && d == this) Open.Remove(_card); };
+            FormClosed += (s, e) =>
+            {
+                _timer.Stop();
+                if (_bg != null) { _bg.Release(); _bg = null; }   // son kullanansa logout ile kapanır
+                BootRecordsDialog d;
+                if (Open.TryGetValue(_card, out d) && d == this) Open.Remove(_card);
+            };
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape && _cts == null) Close(); };
 
             FillRecords(null);
@@ -253,6 +259,18 @@ namespace Vision
         }
 
         private CardSession Session { get { return SessionOf != null ? SessionOf(_card) : null; } }
+
+        // Pencere açık kaldıkça karta açılan arka bağlantı (Boot ayarları penceresiyle ortak; her okumada yeniden açılmaz, G62)
+        private BackgroundBootConsole _bg;
+
+        private async Task<BackgroundBootConsole> Background()
+        {
+            CardSession s = Session;
+            if (_bg != null && _bg.Connected && _bg.Session == s) return _bg;
+            if (_bg != null) { _bg.Release(); _bg = null; }
+            _bg = await BackgroundBootConsole.AcquireAsync(s);
+            return _bg;
+        }
         private string Command { get { return (string)_command.SelectedItem ?? BootRecordLogic.Commands[0]; } }
         private bool Busy { get { return _cts != null; } }
 
@@ -361,7 +379,7 @@ namespace Vision
             CardSession s = Session;
             if (s == null || s.State != CardState.Connected) return "Kart bağlı değil.";
             if (s.TransferActive) return CardSession.TransferBusyMessage;
-            if (s.InteractiveInputActive || s.BootAutomationActive)
+            if (s.InteractiveInputActive || s.BootAutomationActive || BackgroundBootConsole.IsBusy(s))
                 return "Kartta boot ayarları zaten açık (Boot ayarları penceresi ya da başka bir işlem). Bitince tekrar deneyin.";
             return null;
         }
@@ -374,7 +392,8 @@ namespace Vision
             SetMessage(what + " — kart " + Command + " ile okunuyor (alanlar değiştirilmeden geçiliyor)…", Theme.Accent);
             try
             {
-                BootRunResult r = await BootChangeRunner.ReadAsync(new SessionBootConsole(Session), Command, _cts.Token);
+                CancellationToken tk = _cts.Token;
+                BootRunResult r = await (await Background()).UseAsync(c => BootChangeRunner.ReadAsync(c, Command, tk));   // arka bağlantı (G62)
                 if (r.Ok)
                 {
                     _current = r.Fields;
@@ -532,7 +551,8 @@ namespace Vision
             BootApplyResult res;
             try
             {
-                res = await BootChangeRunner.ApplyAsync(new SessionBootConsole(Session), rec, Command, other, _cts.Token);
+                CancellationToken tk = _cts.Token;
+                res = await (await Background()).UseAsync(c => BootChangeRunner.ApplyAsync(c, rec, Command, other, tk));   // arka bağlantı (G62)
             }
             catch (Exception ex)
             {
@@ -570,31 +590,19 @@ namespace Vision
             }
         }
 
-        private void OfferReboot(BootRecord rec)
+        private async void OfferReboot(BootRecord rec)
         {
             CardSession s = Session;
-            if (s == null || s.State != CardState.Connected) return;
-            string cmd = RebootCommands.CommandFor(_card.RebootOption);
-            int c = ChoiceDialog.Ask(this, "Kartı yeniden başlat",
-                "\"" + rec.Name + "\" uygulandı. Kart şimdi yeniden başlatılsın mı?",
-                "Yeni boot ayarları genellikle kart yeniden başlayınca geçerli olur. Kart yeniden başlarken bağlantı kopar; " +
-                "kart açılınca Vision kendiliğinden yeniden bağlanır.",
-                new[] { "Sonra", "\"" + cmd + "\" ile yeniden başlat" }, 0, 1);
-            if (c != 1) return;
-            Task.Run(async () =>
+            try
             {
-                try
-                {
-                    s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (boot ayarı kaydı uygulandıktan sonra).");
-                    await s.SendCommandAsync(cmd, "boot ayarı kaydı");
-                }
-                catch (Exception ex)
-                {
-                    ErrorText.LogTechnical(_card.DisplayName + " reboot", ex);
-                    BeginInvoke(new Action(() => SetMessage("✕  " + cmd + " gönderilemedi: " + ErrorText.Describe(ex), Theme.Danger)));
-                }
-            });
-            SetMessage("✓  Uygulandı; \"" + cmd + "\" gönderildi. Kart açılınca Vision yeniden bağlanır.", Theme.Success);
+                string sent = await RebootOffer.AskAsync(this, s, "\"" + rec.Name + "\" uygulandı.", "boot ayarı kaydı uygulandıktan sonra");
+                if (sent != null && !IsDisposed) SetMessage("✓  Uygulandı; \"" + sent + "\" gönderildi. Kart açılınca Vision yeniden bağlanır.", Theme.Success);
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical(_card.DisplayName + " reboot", ex);
+                if (!IsDisposed) SetMessage("✕  Reboot gönderilemedi: " + ErrorText.Describe(ex), Theme.Danger);
+            }
         }
 
         private void LogEvent(string category, string message)

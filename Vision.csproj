@@ -78,6 +78,7 @@
     <Compile Include="DarkControls.cs" />
     <Compile Include="ReadOnlyOpen.cs" />
     <Compile Include="CardFtp.cs" />
+    <Compile Include="BootBackground.cs" />
     <Compile Include="BootChange.cs" />
     <Compile Include="Sentinel.cs" />
     <Compile Include="SentinelPage.cs" />
@@ -176,6 +177,7 @@
     <Compile Include="SerialView.cs" />
     <Compile Include="BootRecords.cs" />
     <Compile Include="BootRecordsDialog.cs" />
+    <Compile Include="RebootOffer.cs" />
     <Compile Include="EventLogDialog.cs" />
     <Compile Include="CardGrid.cs">
       <SubType>Component</SubType>

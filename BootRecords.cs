@@ -235,6 +235,9 @@ namespace Vision
                 try { await console.SendCommandAsync(command).ConfigureAwait(false); }
                 catch (Exception ex) { result.Error = ErrorText.Describe(ex); return result; }
 
+                // Arka bağlantıda (log karışmaz) istemlere hemen cevap verilir; ana oturumda değer ayrı parçada gelebilir
+                var timing = console as IBootConsoleTiming;
+                int settleMs = timing != null ? timing.SettleMs : PromptSettleMs;
                 DateTime lastProgress = DateTime.UtcNow;
                 int lastVersion = -1, answered = -1, seenSerial = -1, steps = 0;
                 DateTime seenAt = DateTime.MinValue;
@@ -258,7 +261,7 @@ namespace Vision
                     if (p.AwaitingInput && p.PromptSerial != answered)
                     {
                         if (p.PromptSerial != seenSerial) { seenSerial = p.PromptSerial; seenAt = now; }
-                        if ((now - seenAt).TotalMilliseconds >= PromptSettleMs)
+                        if ((now - seenAt).TotalMilliseconds >= settleMs)
                         {
                             if (++steps > MaxSteps) { p.Fail("Çok fazla alan soruldu; durduruldu."); break; }
                             answered = p.PromptSerial;
@@ -277,7 +280,9 @@ namespace Vision
                         if (prompting) { try { await console.SendQuitAsync().ConfigureAwait(false); } catch { } }
                         break;
                     }
-                    await Task.Delay(25).ConfigureAwait(false);
+                    // Arka bağlantıda veri gelir gelmez devam edilir (yoklama gecikmesi yok); ana oturumda yoklanır
+                    if (timing != null) await timing.WaitForDataAsync(p.AwaitingInput && p.PromptSerial != answered ? Math.Max(1, settleMs) : 50).ConfigureAwait(false);
+                    else await Task.Delay(25).ConfigureAwait(false);
                 }
             }
             finally

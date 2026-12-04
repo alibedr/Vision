@@ -83,6 +83,7 @@ namespace Vision
             Session = session;
             DoubleBuffered = true;
             Theme.Changed += OnThemeChanged;
+            RebootOffer.ClearScreenRequested += OnClearScreenRequested;
             BackColor = Theme.Surface;
             Padding = new Padding(1);   // 1px kenarlık için
             MinimumSize = new Size(260, 160);
@@ -806,6 +807,14 @@ namespace Vision
             _input.Focus();
         }
 
+        /// <summary>Boot ayarından sonraki "Temizleyip yeniden başlat" (G62.8): bu kartsa ekran temizlenir.</summary>
+        private void OnClearScreenRequested(CardSession s)
+        {
+            if (s != Session || IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(ClearTerminal)); return; }
+            ClearTerminal();
+        }
+
         /// <summary>Kartın terminal ekranını ve geçmişini temizler (kart silgisi ve genel silgi aynı işi yapar).</summary>
         public void ClearTerminal()
         {
@@ -1025,7 +1034,7 @@ namespace Vision
             // Komut gönderen kullanıcı yeni çıktıyı görmek ister: en alta in
             ScrollToEnd();
             HideNewLinesPill();
-            OpenBootChangeIfNeeded(cmd);
+            if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
             try
             {
                 await Session.SendCommandAsync(cmd);
@@ -1038,15 +1047,24 @@ namespace Vision
         }
 
         /// <summary>
-        /// bspBootChange / bootChange gönderilmeden hemen önce Boot ayarları penceresini açar (G27): kartın sorduğu alanlar
-        /// araya giren loglardan ayrı orada gösterilir. Kart zaten bir boot alanında bekliyorsa (yazılan bir alan değeridir)
-        /// pencere açılmaz.
+        /// bspBootChange / bootChange yazılınca Boot ayarları penceresini açar (G27, G62). Komut bu terminale GÖNDERİLMEZ:
+        /// pencere karta ayrı (görünmeyen) bir bağlantı açıp komutu orada çalıştırır; loglar burada akmaya devam eder.
+        /// Pencere açıldıysa true (çağıran komutu göndermez).
         /// </summary>
-        private void OpenBootChangeIfNeeded(string cmd)
+        private bool OpenBootChangeIfNeeded(string cmd)
         {
-            if (!BootChangeParser.IsBootChangeCommand(cmd) || Session.InteractiveInputActive) return;
-            try { BootChangeDialog.Begin(Session, FindForm(), cmd); }
-            catch (Exception ex) { ErrorText.LogTechnical(Session.Card.DisplayName + " boot ayarları penceresi", ex); }
+            if (!BootChangeParser.IsBootChangeCommand(cmd) || Session.InteractiveInputActive) return false;
+            try
+            {
+                BootChangeDialog.Begin(Session, FindForm(), cmd);
+                AppendOutput("\n*** " + cmd.Trim() + ": Boot ayarları penceresinde, karta açılan ayrı bağlantıda çalışıyor (bu terminale gönderilmedi).\n");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical(Session.Card.DisplayName + " boot ayarları penceresi", ex);
+                return false;
+            }
         }
 
         /// <summary>Ctrl+F: terminalde arama; arama açıkken F3 / Shift+F3 sonraki / önceki, Esc kapatır (G61.5). İşlendiyse true.</summary>
@@ -1196,6 +1214,7 @@ namespace Vision
             if (disposing)
             {
                 Theme.Changed -= OnThemeChanged;
+                RebootOffer.ClearScreenRequested -= OnClearScreenRequested;
                 Session.DetachView();
                 if (_search != null) _search.Dispose();
                 _tips.Dispose();

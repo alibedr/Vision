@@ -7,41 +7,47 @@ namespace Vision
     internal static class Program
     {
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
             InstallCrashHandlers();
+            // Güncellemeden sonra yeniden başlatıldıysa eski Vision kapanana kadar beklenir; eski sürüm dosyaları silinir
+            try { AppUpdater.PrepareAtStartup(args); }
+            catch (Exception ex) { ErrorText.LogCrash("güncelleme hazırlığı", ex); }
             LibFolder.Setup();   // yanında gelen DLL'ler "lib" klasöründen yüklensin (WebView2 türlerine dokunmadan önce)
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             ReadOnlyCopies.CleanupStale(TimeSpan.FromHours(12));   // önceki oturumlardan kalan salt okunur kopyalar
             DragOutCopies.CleanupStale(TimeSpan.FromHours(12));    // karttan sürüklemede kalan geçici kopyalar
             // Tema, hiçbir pencere / denetim oluşturulmadan önce seçilmeli (denetimler renklerini oluşurken alır)
-            string updateFolder = AppUpdater.DefaultFolder;
             try
             {
                 bool fallback;
                 string path = ConfigStore.ResolvePath(out fallback);
                 ConfigStore.MigrateIfMissing(path);
-                AppConfig cfg = ConfigStore.Load(path);
+                ConfigStore.RemoveOldDailyBackups(path);   // yedek olarak yalnız .onceki tutulur (G62.3)
+                string recoveredFrom;
+                bool readFailed;
+                AppConfig cfg = ConfigStore.LoadSafe(path, out recoveredFrom, out readFailed);
                 AppSettings st = cfg.Settings;
                 st.Normalize();
                 Theme.Initialize(st.UiThemeId, st.EffectiveThemeColors());
-                // Güncelleme klasörü (G61.8): config.xml'de yoksa varsayılan yazılır; boşsa güncelleme kapalı
-                if (st.UpdateFolder == null && System.IO.File.Exists(path))
+                // Güncelleme klasörü (G61.8): config.xml'de yoksa varsayılan yazılır; boşsa güncelleme kapalı.
+                // Yalnız config.xml sorunsuz okunduysa yazılır (okunamayan dosyanın üzerine boş ayar yazılmasın, G62.3)
+                // Eski varsayılan klasör (\\18.210.6.81\Vision\) yenisine (\\18.210.6.81\HSEIR\Vision\) çevrilir.
+                string folder = st.UpdateFolder == null ? AppUpdater.DefaultFolder : AppUpdater.MigrateFolder(st.UpdateFolder);
+                if (folder != st.UpdateFolder && recoveredFrom == null && !readFailed && System.IO.File.Exists(path))
                 {
-                    st.UpdateFolder = AppUpdater.DefaultFolder;
+                    st.UpdateFolder = folder;
                     try { ConfigStore.Save(cfg, path); }
                     catch (Exception ex) { ErrorText.LogTechnical("güncelleme klasörü config.xml'e yazılamadı", ex); }
                 }
-                updateFolder = st.UpdateFolder ?? AppUpdater.DefaultFolder;
             }
             catch { Theme.Initialize(ThemeMode.Dark); }
-            // Otomatik güncelleme (G61.8): yeni sürüm varsa dosyalar değiştirilir, Vision yeni sürümle yeniden başlatılır
-            try { if (AppUpdater.RunAtStartup(updateFolder)) return; }
-            catch (Exception ex) { ErrorText.LogCrash("güncelleme", ex); }
             SentinelView.EnableModernPageMode();   // Sentinel sayfası uygulama içinde IE11 kipinde gösterilsin
             try { Application.Run(new MainForm()); }
             finally { ReadOnlyCopies.CleanupSession(); DragOutCopies.CleanupSession(); }
+            // Güncelleme yapıldıysa (G62.4) Vision kapandıktan sonra yeni sürüm başlatılır
+            AppUpdater.RestartIfRequested();
         }
 
         // ---------- Beklenmeyen hatalar (G43) ----------

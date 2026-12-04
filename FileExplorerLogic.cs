@@ -12,9 +12,25 @@ namespace Vision
     /// </summary>
     public sealed class ShellResponse
     {
-        // "value = 0 = 0x0", "value = -1 = 0xffffffff" ...
+        // "value = 0 = 0x0", "value = -1 = 0xffffffff" ... Satır başında olmayabilir: bazı komutlar hata mesajını satır sonu
+        // koymadan basar ve kabuk dönüş değerini aynı satıra yazar (ör. "Can't open \"/x\".value = -1 = 0xffffffff").
         private static readonly Regex ValueLine =
-            new Regex(@"^\s*value\s*=\s*(-?\d+)\s*=\s*(0x[0-9a-fA-F]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            new Regex(@"(?:^|[^\w])value\s*=\s*(-?\d+)\s*=\s*(0x[0-9a-fA-F]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Dönüş değerini okur. Ondalık kısım int'e sığmazsa (ör. işaretsiz "4294967295" ya da 64 bit "-1 = 0xffffffffffffffff")
+        /// onaltılık kısmın alt 32 biti kullanılır.
+        /// </summary>
+        private static int? ReturnValue(string dec, string hex)
+        {
+            int rc;
+            if (int.TryParse(dec, out rc)) return rc;
+            ulong h;
+            string digits = hex.Substring(2);
+            if (digits.Length > 16) digits = digits.Substring(digits.Length - 16);
+            if (ulong.TryParse(digits, System.Globalization.NumberStyles.HexNumber, null, out h)) return unchecked((int)(uint)(h & 0xffffffffUL));
+            return null;
+        }
 
         // Yalnız istemden oluşan satırlar: "->", "-> ", "[vxWorks]# ", "SHELL> "
         private static readonly Regex PromptOnly =
@@ -90,15 +106,17 @@ namespace Vision
 
             // Dönüş değeri: SON "value = N" satırı. Ondan sonrası (istem) çıktıya dahil değildir.
             int valueIdx = -1;
+            string beforeValue = "";   // aynı satırda dönüş değerinden önce basılan çıktı (ör. hata mesajı)
             for (int i = lines.Count - 1; i >= 0; i--)
             {
                 Match m = ValueLine.Match(lines[i]);
                 if (m.Success)
                 {
-                    int rc;
-                    if (int.TryParse(m.Groups[1].Value, out rc)) r.ReturnCode = rc;
+                    r.ReturnCode = ReturnValue(m.Groups[1].Value, m.Groups[2].Value);
                     r.ReturnHex = m.Groups[2].Value;
                     valueIdx = i;
+                    int at = lines[i].IndexOf("value", m.Index, StringComparison.OrdinalIgnoreCase);
+                    beforeValue = at > 0 ? lines[i].Substring(0, at).TrimEnd() : "";
                     break;
                 }
             }
@@ -128,6 +146,7 @@ namespace Vision
                 if (stripPrompts && PromptOnly.IsMatch(line)) continue;
                 r.OutputLines.Add(line);
             }
+            if (beforeValue.Trim().Length > 0 && !PromptOnly.IsMatch(beforeValue) && valueIdx > echoIdx) r.OutputLines.Add(beforeValue);
             // Sondaki boş satırları at
             while (r.OutputLines.Count > 0 && r.OutputLines[r.OutputLines.Count - 1].Trim().Length == 0)
                 r.OutputLines.RemoveAt(r.OutputLines.Count - 1);
@@ -601,7 +620,7 @@ namespace Vision
 
         public Task<bool> LoadDevicesAsync()
         {
-            if (!Busy) { _notEnterable.Clear(); ClearSpace(); }   // kart yeniden seçildi / bağlandı: işaretler ve boyutlar sıfırlanır
+            if (!Busy) { _notEnterable.Clear(); ClearSpace(); ResetDeviceProbe(); }   // kart yeniden seçildi / bağlandı: işaretler, boyutlar ve cihaz denetimi sıfırlanır
             return NavigateAsync(FsLocation.Root, true, null);
         }
 
@@ -629,7 +648,7 @@ namespace Vision
 
         public Task<bool> RefreshAsync()
         {
-            if (Current.IsRoot && !Busy) { _notEnterable.Clear(); ClearSpace(); }   // Cihazlar'da Yenile: işaretler ve boyutlar yeniden
+            if (Current.IsRoot && !Busy) { _notEnterable.Clear(); ClearSpace(); ResetDeviceProbe(); }   // Cihazlar'da Yenile: işaretler, boyutlar ve cihaz denetimi yeniden
             return NavigateAsync(Current, false, null);
         }
 
@@ -689,7 +708,8 @@ namespace Vision
                 // Cihazlar önceden denetlenmez: hepsi gösterilir, girilip girilemeyeceği içine girilirken anlaşılır (G27).
                 List<string> devices = DevsParser.Parse(resp.OutputLines);
                 LastResponse = resp;
-                _lastListing = devices.Select(d => DeviceEntry(d)).ToList();
+                // Arka plandaki denetimde erişilemediği anlaşılan cihazlar gösterilmez (G62.5; F5 yeniden denetler)
+                _lastListing = devices.Where(d => !_hiddenDevices.Contains(d)).Select(d => DeviceEntry(d)).ToList();
                 if (devices.Count == 0)
                     return new OpResult { Ok = true, Message = "Kart \"devs\" komutuna cihaz döndürmedi." };
                 return new OpResult { Ok = true };
@@ -853,6 +873,162 @@ namespace Vision
                 catch (Exception ex) { ErrorText.LogTechnical("dosFsShow " + dev, ex); }
             }
             if (devices.Count > 0) Raise();
+        }
+
+        // ---------- Cihazları arka planda denetleme (G62.5) ----------
+
+        private readonly HashSet<string> _hiddenDevices = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _probedDevices = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Denetim sıfırlandıkça artar (süren eski denetim sonuçlarını bırakır).</summary>
+        public int ProbeGeneration { get; private set; }
+
+        /// <summary>Erişilemediği için listeden kaldırılan cihazlar.</summary>
+        public List<string> HiddenDevices { get { return _hiddenDevices.OrderBy(d => d, StringComparer.Ordinal).ToList(); } }
+
+        /// <summary>Cihazlar listesinde henüz denetlenmemiş cihazlar (cihazlar listesinde değilse boş).</summary>
+        public List<string> DevicesToProbe()
+        {
+            if (!_loaded || !Current.IsRoot) return new List<string>();
+            return Entries.Where(e => e.Kind == FsKind.Device && !_probedDevices.Contains(e.FullPath)).Select(e => e.FullPath).ToList();
+        }
+
+        /// <summary>Yenile / kart yeniden yüklendi: gizlenen cihazlar yeniden gösterilir ve yeniden denetlenir.</summary>
+        public void ResetDeviceProbe()
+        {
+            _hiddenDevices.Clear();
+            _probedDevices.Clear();
+            ProbeGeneration++;
+            ProbeRunning = false;
+            ProbeProblem = null;
+            _probeResults.Clear();
+        }
+
+        private readonly List<string> _probeResults = new List<string>();
+
+        /// <summary>Son denetimde her cihaz için kartın cevabı (ör. "/ata0a: 0", "/x: -1 → gizlendi"); ipucunda gösterilir.</summary>
+        public List<string> ProbeResults { get { return new List<string>(_probeResults); } }
+
+        /// <summary>
+        /// Cihazlar listesindeki cihazları denetler (G62.5). Karar, cihaza çift tıklayınca verilen kararın aynısıdır
+        /// (<see cref="ListAsync"/>: listeleme komutu, yoksa ls; <see cref="CheckReturn"/>): dönüş değeri 0 ise erişilebilir,
+        /// okunan bir dönüş değeri 0 dışındaysa erişilemez (gizlenir ve "girilemiyor" diye hatırlanır); cevap gelmediyse ya
+        /// da dönüş değeri okunamadıysa listede kalır. <paramref name="exec"/> komutu ikinci (görünmeyen) bağlantıda
+        /// çalıştırır; cevap gelmezse null döndürür. Liste bu sırada yenilenirse yarıda bırakılır (false).
+        /// </summary>
+        public async Task<bool> ProbeDevicesAsync(Func<string, Task<ShellResponse>> exec)
+        {
+            int gen = ProbeGeneration;
+            List<string> todo = DevicesToProbe();
+            foreach (string d in todo.Where(IsKnownNonFileSystem).ToList())
+            {
+                _probeResults.Add(d + ": adından dosya sistemi değil → gizlendi");
+                ReportDeviceProbe(gen, d, false);
+                todo.Remove(d);
+            }
+            if (todo.Count == 0) return true;
+            SetProbeState(gen, true, null);
+            var silent = new List<string>();
+            string problem = null;
+            try
+            {
+                foreach (string dev in todo)
+                {
+                    if (gen != ProbeGeneration) return false;
+                    string cmd = _listCommand + " " + FsPath.Quote(dev);
+                    ShellResponse lr = await exec(cmd);
+                    if (lr != null && lr.UndefinedSymbol != null && _listCommand == "ll")
+                    {
+                        _listCommand = "ls";
+                        cmd = "ls " + FsPath.Quote(dev);
+                        lr = await exec(cmd);
+                    }
+                    if (gen != ProbeGeneration) return false;
+                    if (lr == null)
+                    {
+                        silent.Add(dev);
+                        _probeResults.Add(dev + ": cevap gelmedi → listede kaldı");
+                        if (silent.Count >= MaxSilentProbes) { problem = "erişim denetimi durdu (" + silent.Count + " cihaz cevap vermedi)"; break; }
+                        continue;
+                    }
+                    if (lr.UndefinedSymbol != null) { problem = "erişim denetlenemedi (kartta " + lr.UndefinedSymbol + " komutu yok)"; break; }
+                    OpResult check = CheckReturn(lr, "\"" + dev + "\"", "");
+                    if (check == null)
+                    {
+                        _probeResults.Add(dev + ": 0");
+                        ReportDeviceProbe(gen, dev, true);
+                    }
+                    else if (check.MissingCommand == null && lr.Failure == null && lr.ReturnCode.HasValue)
+                    {
+                        _probeResults.Add(dev + ": " + lr.ReturnCode.Value + " → gizlendi");
+                        _notEnterable[dev] = lr.ReturnCode;
+                        ReportDeviceProbe(gen, dev, false);
+                    }
+                    else
+                    {
+                        _probeResults.Add(dev + ": dönüş değeri okunamadı → listede kaldı");
+                        ReportDeviceProbe(gen, dev, true);
+                    }
+                }
+                if (problem == null && silent.Count > 0) problem = silent.Count + " cihaz cevap vermedi";
+                return true;
+            }
+            finally
+            {
+                SetProbeState(gen, false, problem);
+            }
+        }
+
+        private const int MaxSilentProbes = 3;
+
+        /// <summary>Arka plan denetimi sürüyor (durum satırında gösterilir).</summary>
+        public bool ProbeRunning { get; private set; }
+        /// <summary>Denetim yapılamadıysa ya da bazı cihazlar cevap vermediyse kısa açıklama (yoksa null).</summary>
+        public string ProbeProblem { get; private set; }
+
+        /// <summary>Arayüz denetimi başlatınca / bitirince bildirir (eski kuşağın bildirimi yok sayılır).</summary>
+        public void SetProbeState(int generation, bool running, string problem)
+        {
+            if (generation != ProbeGeneration) return;
+            if (ProbeRunning == running && ProbeProblem == problem) return;
+            ProbeRunning = running;
+            ProbeProblem = problem;
+            Raise();
+        }
+
+        /// <summary>Durum satırı için: gizlenen cihazlar, süren denetim ve sorun (cihazlar listesinde değilse boş).</summary>
+        public string ProbeSummary()
+        {
+            if (!_loaded || !Current.IsRoot) return "";
+            var parts = new List<string>();
+            if (_hiddenDevices.Count > 0) parts.Add(_hiddenDevices.Count + " erişilemeyen cihaz gizlendi");
+            if (ProbeRunning) parts.Add("erişim denetleniyor…");
+            else if (ProbeProblem != null) parts.Add(ProbeProblem);
+            return string.Join("  ·  ", parts);
+        }
+
+        /// <summary>
+        /// Arka plan denetiminin sonucu: erişilemeyen cihaz listeden kaldırılır (cihazlar listesindeyse hemen) ve bu kart
+        /// için hatırlanır. Erişilebilen ya da sonucu belirsiz olan cihaz listede kalır.
+        /// </summary>
+        public void ReportDeviceProbe(int generation, string device, bool accessible)
+        {
+            if (generation != ProbeGeneration || string.IsNullOrEmpty(device)) return;
+            _probedDevices.Add(device);
+            if (accessible || !_hiddenDevices.Add(device)) return;
+            if (_loaded && Current.IsRoot && Entries.Any(e => e.FullPath == device))
+            {
+                Entries = Entries.Where(e => e.FullPath != device).ToList();
+                Raise();
+            }
+        }
+
+        /// <summary>Adından dosya sistemi olmadığı belli cihazlar (denetlenmeden gizlenir): /null, /tyCo/…, /pty…, /vio, /tgtsvr.</summary>
+        public static bool IsKnownNonFileSystem(string device)
+        {
+            if (string.IsNullOrEmpty(device)) return false;
+            string d = device.ToLowerInvariant();
+            return d == "/null" || d.StartsWith("/tyco") || d.StartsWith("/pty") || d.StartsWith("/vio") || d.StartsWith("/tgtsvr");
         }
 
         private FsEntry DeviceEntry(string device)

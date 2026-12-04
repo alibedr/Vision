@@ -100,6 +100,30 @@ namespace Vision
             }
         }
 
+        /// <summary>
+        /// Vision'ın arka planda açık tuttuğu Sentinel sayfası yüklendi (G28.8): sunucu çalışıyor. Sayfa bağlıyken sunucu port
+        /// denemesini kabul etmediği için (tek istemci) başlatma ancak bununla "çalışıyor"a geçebilir.
+        /// </summary>
+        public void ReportPageLoaded(DateTime nowUtc)
+        {
+            SentinelStatus before, after;
+            lock (_lock)
+            {
+                if (!_connected) return;
+                before = _status;
+                if (_status == SentinelStatus.Starting || _status == SentinelStatus.Stopped)
+                {
+                    _status = SentinelStatus.Running;
+                    _message = null;
+                    _refused = 0;
+                    _nextProbeUtc = nowUtc + IdleInterval;
+                    _version++;
+                }
+                after = _status;
+            }
+            RaiseChanged(before, after, null);
+        }
+
         /// <summary>Durdurma komutu gönderilirken çağrılır.</summary>
         public void BeginStop(DateTime nowUtc)
         {

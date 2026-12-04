@@ -1,6 +1,6 @@
-# Vision 1.11 — Sürüm notları
+# Vision 1.12 — Sürüm notları
 
-**Yayın tarihi:** 03.12.2026
+**Yayın tarihi:** 04.12.2026
 
 Bu klasörde Vision'ın yalnız **güncel sürümü** bulunur. Eski sürümler kullanılmamalıdır: her sürüm, öncekilerin hatalarını
 düzeltip iyileştirmelerini içerir.
@@ -23,28 +23,33 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 ## Bu sürümde yeni
 
-- **Otomatik güncelleme.** Vision her açılışta paylaşılan güncelleme klasörüne (`\\18.210.6.81\Vision\`) bakar; daha yeni
-  bir sürüm varsa kendiliğinden yüklenir ve **Yeniden başlat** ile yeni sürümle açılır. Kartlar, ayarlar ve geçmiş
-  değişmez. Klasöre ulaşılamazsa Vision her zamanki gibi açılır. Bu sürümden sonra yeni sürümleri elle kopyalamanız
-  gerekmez.
-- **Tamamlama önce o kartın geçmişinden.** Tab, ↑ / ↓ ve komut geçmişi penceresi (Ctrl+R) önce o kartta yazdığınız
-  komutları getirir; aynı komutun başka kartta yazılmış farklı sonu artık öne geçmez. Her kartın geçmişi kalıcıdır
-  (kart IP'siyle tanınır). Seri Kanal'da aynısı port başına.
-- **Tab ile eşleşmeler arasında gezinme.** Tab'a yeniden basınca sıradaki, Shift+Tab ile önceki eşleşme gelir; yanda
-  kaçıncı eşleşmede olduğunuz görünür (ör. `2/3`). Esc yazdığınız metne döner.
-- **Komut Kütüphanesi'nden öneri.** Geçmişte eşleşen komut yoksa kütüphanedeki komutlar, yanında kısa açıklamayla
-  önerilir (Telnet'te).
-- **Terminalde arama (Ctrl+F).** Kart penceresinde ve seri komut satırında: bütün eşleşmeler işaretlenir, Enter / F3
-  sonraki, Shift+Enter / Shift+F3 önceki, Esc kapatır.
-- **Kart Dosya Gezgini'nde sıralama.** Ad, Tür, Boyut ya da Değiştirilme başlığına tıklayınca artan, yeniden tıklayınca
-  azalan sıralanır; klasörler hep üstte kalır.
-- **Kart Dosya Gezgini'nde klasörde arama (Ctrl+F).** Adında aranan metin geçen dosyalar vurgulanır, ilk eşleşme
-  seçilir; Enter / F3 ile sonrakine gidilir.
-- **Klasör silme hızlandı.** İçindekilerle silme, taşıma ve yeniden adlandırma beklemeden başlar (önceden her alt klasör
-  "EFI denetimi" için tek tek taranıyordu). Kartın açılışı için gereken EFI klasörü korunmaya devam eder.
-- **Seri sekmesinin adı "Seri Kanal".**
-- **Açılamayan dosyalar kaydediliyor.** Bir dosya açılamazsa nedeni `logs\hatalar.log`'a yazılır; sorun bildirirken
-  bu dosyayı eklemeniz yeterli.
+- **Boot ayarları ikinci, görünmeyen bağlantıdan.** `bspBootChange` / `bootChange` yazınca komut terminale gitmez, Boot
+  ayarları penceresi açılır. Vision karta ayrı bir telnet bağlantısı açar; kartın logları araya girmez. Bütün alanlar
+  (boş olanlar dahil) önce hızlıca okunur; değere tıklayıp yerinde düzenlersiniz. **Karta uygula (Ctrl+S)** yalnız
+  değişen alanları yazar, kartı yeniden okuyup doğrular. Genel komut çubuğundan açılan çok kartlı pencere de böyle.
+- **Uygulamadan sonra yeniden başlatma sorusu.** Ayar doğrulanınca **Şimdi değil / Yeniden başlat / Temizleyip yeniden
+  başlat** sorulur; yeniden başlatılacaksa **reboot** mu **reboot 2** mi gideceğini siz seçersiniz. Boot ayarı
+  kayıtlarında da aynı.
+- **Boot ayarı kayıtları daha hızlı.** "Karttaki (şu an)" sütunu, karta yazma ve kontrol etme de ikinci bağlantıyı
+  kullanır.
+- **Ayarlar üç dosyada.** `config.xml` (Vision ayarları), `kartlar.xml` (gruplar ve kartlar), `boot-kayitlari.xml`
+  (kaydedilmiş boot ayarları). Yalnız değişen dosya yazılır; biri bozulsa diğerleri etkilenmez. Eski `config.xml`'deki
+  kartlar ve kayıtlar ilk açılışta kendiliğinden taşınır (eski dosya `config.xml.tasinmadan-once` olarak saklanır).
+- **Ayar yedeği.** Her dosyanın bir önceki hali (`.onceki`) saklanır; bir dosya okunamazsa Vision onu yedeğinden
+  kendiliğinden geri yükler ve durum çubuğunda bildirir.
+- **Güncelleme önce sorar.** Yeni sürüm bulununca **Güncelle** / **Şimdi değil** sorulur; "Şimdi değil" derseniz her
+  açılışta yeniden sorar. Güncellemede ilerleme çubuğu görünür, bitince Vision kendiliğinden kapanıp yeniden açılır.
+- **Yeni güncelleme klasörü:** `\\18.210.6.81\HSEIR\Vision\` (eski klasör ayarlarda yazıyorsa kendiliğinden değişir;
+  büyük / küçük harf fark etmez).
+- **Kart Dosya Gezgini'nde erişilemeyen cihazlar listeden kalkar.** Liste yine beklemeden gelir; ardından cihazlar arka
+  planda, ikinci bağlantıdan denenir ve girilemeyenler birer birer kalkar. Alt satırda kaç cihazın gizlendiği yazar
+  (üzerine gelince adları ve dönüş değerleri). **Yenile (F5)** yeniden denetler.
+- **Dönüş değeri doğru okunuyor.** Kartın `value = 4294967295 = 0xffffffff` diye yazdığı `-1` artık okunuyor;
+  "kartın cevabında dönüş değeri bulunamadı" yerine gerçek hata kodu görünür.
+- **Sentinel log basmıyor.** Sentinel başlatılınca kartın sayfası arka planda açık tutulur (en fazla 8 kart); kart
+  terminale "Browser bağlandı / bağlantısı kapandı" yazmaz. Sentinel sekmesine geçince sayfa hemen görünür.
+- **Düzeltmeler:** Komut geçmişi penceresinde (Ctrl+R) sayaç yazısı düğmelerin üstüne binmez; uygulama turunun karta
+  bağlanma adımı düzeltildi.
 
 ## Önemli notlar
 
@@ -54,7 +59,8 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 - Seri port aynı anda yalnız bir programda açılabilir: port TeraTerm'de açıksa Vision açamaz ve bunu söyler.
 - "Dosyaya kaydet" kayıtları artık `logs\TelnetLoglari` ve `logs\SeriKanalLoglari` altına gider; eski kayıtlar `logs`
   içinde kalır.
-- Boot ayarı kayıtları, FTP parolası dahil kartın tüm boot alanlarını `config.xml` içinde düz metin olarak saklar.
+- Boot ayarı kayıtları, FTP parolası dahil kartın tüm boot alanlarını `boot-kayitlari.xml` içinde düz metin olarak
+  saklar.
 - Sorun bildirirken `logs\hatalar.log` dosyasını eklemeniz sorunun bulunmasını kolaylaştırır (Yardım → Log klasörünü aç).
   Kartla ilgili olayların zaman çizelgesi için terminalde sağ tık → **Olay günlüğü…**
 
@@ -62,6 +68,7 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 | Sürüm | Değişiklikler |
 |---|---|
+| 1.11 | Otomatik güncelleme (paylaşılan klasörden açılışta); tamamlama, ↑ / ↓ ve geçmiş önce o kartın geçmişinden (kart başına kalıcı), Tab ile eşleşmeler arasında gezinme, Komut Kütüphanesi'nden öneri; terminalde arama (Ctrl+F); Kart Dosya Gezgini'nde sütuna göre sıralama ve klasörde arama; klasör silme / taşımada EFI taraması kaldırıldı; "Seri Kanal"; açılamayan dosyalar hatalar.log'a. |
 | 1.10.1 | 1.10'un hata düzeltmesi: aynı dosya / klasör aynı anda birden çok karta yüklenebiliyor (FTP'de her yüklemeye özel geçici ad); aktarım pencerelerinde kartın IP'si ve adı. |
 | 1.10 | Seri sekmesi TeraTerm'e yaklaştı: BIOS / boot manager tam ekran görünür (Ekran görünümü), Telnet'teki gibi alt komut satırı, F1–F12 / Home / End / PgUp / PgDn karta gider, Delete = DEL, Backspace = BS, Ctrl+C / Ctrl+V, yukarıdayken ekran kaymaz, UTF-8, çok satırlı yapıştırmada onay; ekran kayıtları `logs\TelnetLoglari` ve `logs\SeriKanalLoglari` altında; Tamam / Vazgeç pencerelerinde Enter ve Esc. |
 | 1.9 | Beta geri bildirimi: bütün kartlara bspBootChange tek pencerede (kart listesi + seçilen kartın boot ekranı), boot ayarı sürerken kilitler, Çık (Ctrl+D) her zaman görünür, Temizle onayı, komut satırında tekerlekle geçmiş, ızgarada grup ve IP sırası, Yardım'da log klasörleri, ad pencerelerinde Enter, Ctrl+Shift+L kaldırıldı. |

@@ -17,6 +17,9 @@ namespace Vision
         /// <summary>Sayfa yüklenemedi (sunucu henüz hazır değil vb.): görünüm kısa süre sonra yeniden dener.</summary>
         public Action LoadFailed;
 
+        /// <summary>Sentinel sayfası yüklendi (sunucu cevap verdi).</summary>
+        public Action Loaded;
+
         public abstract Control Control { get; }
         public abstract bool IsModern { get; }
         public abstract void Navigate(string url);
@@ -24,6 +27,12 @@ namespace Vision
         public abstract void Blank();
         public virtual void Start() { }
         public abstract void Dispose();
+
+        protected void RaiseLoaded()
+        {
+            Action h = Loaded;
+            if (h != null) h();
+        }
 
         protected void RaiseLoadFailed()
         {
@@ -52,6 +61,8 @@ namespace Vision
             _started = true;
             try
             {
+                // Sekme hiç açılmamış olsa da (sayfa arka planda açılır) pencere tutamacı oluşsun
+                IntPtr handle = _web.Handle;
                 // Tarayıcı verileri (önbellek vb.) kullanıcının yerel klasöründe; exe'nin yanına yazılmaz
                 string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                              AppInfo.DataFolder, "WebView2");
@@ -65,6 +76,7 @@ namespace Vision
                 _web.NavigationCompleted += (s, e) =>
                 {
                     if (!e.IsSuccess && e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) RaiseLoadFailed();
+                    else if (e.IsSuccess && _web.Source != null && _web.Source.Scheme.StartsWith("http")) RaiseLoaded();
                 };
                 _ready = true;
                 if (_pending != null)
@@ -129,6 +141,7 @@ namespace Vision
             {
                 // Windows'un "sayfa görüntülenemiyor" sayfası
                 if (e.Url != null && e.Url.Scheme == "res") RaiseLoadFailed();
+                else if (e.Url != null && e.Url.Scheme.StartsWith("http")) RaiseLoaded();
             };
         }
 

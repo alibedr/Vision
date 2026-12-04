@@ -282,7 +282,7 @@ namespace Vision
             // Boot ayarları süren kartlar atlanır (1.9): genel komut, hızlı komut ya da reboot kartın sorduğu boot alanına
             // değer olarak gidip ayarı bozardı. Pencereler açılmadan önce belirlenir (yeni açılanlar komutu almalı).
             List<CardSession> busy = targets.Where(t => t != null && t.InteractiveInputActive).Distinct().ToList();
-            OpenBootChangeWindows(targets, cmd);
+            if (OpenBootChangeWindows(targets, cmd)) { _sending = false; UpdateTargets(); return; }   // ayrı bağlantıda (G62)
             BroadcastResult r;
             try { r = await CommandBroadcaster.SendToAllAsync(targets.Where(t => !busy.Contains(t)).ToList(), cmd, source); }
             finally { _sending = false; UpdateTargets(); }
@@ -294,14 +294,16 @@ namespace Vision
         /// bspBootChange / bootChange: bağlı hedef kartlar için tek pencere açılır — solda kartlar ızgaradaki sırayla (grup,
         /// IP), sağda seçilen kartın boot ekranı (1.9; önceden her karta ayrı pencere açılıyordu). Tek kart: Boot ayarları penceresi.
         /// </summary>
-        private void OpenBootChangeWindows(IList<CardSession> targets, string cmd)
+        /// <returns>Komut boot komutuysa true: kartların terminaline gönderilmez (pencere ayrı bağlantı kullanır).</returns>
+        private bool OpenBootChangeWindows(IList<CardSession> targets, string cmd)
         {
-            if (!BootChangeParser.IsBootChangeCommand(cmd)) return;
+            if (!BootChangeParser.IsBootChangeCommand(cmd)) return false;
             List<CardSession> cards = targets.Where(t => t != null).Distinct()
                 .Where(s => s.State == CardState.Connected && !s.InteractiveInputActive && !s.TransferActive).ToList();
-            if (cards.Count == 0) return;
+            if (cards.Count == 0) { ShowResult("Boot ayarları için bağlı kart yok.", Theme.Warning, null); return true; }
             try { BootChangeMultiDialog.Begin(cards, FindForm(), cmd); }
             catch (Exception ex) { ErrorText.LogTechnical("boot ayarları penceresi (genel)", ex); }
+            return true;
         }
 
         private async void Input_KeyDown(object sender, KeyEventArgs e)
@@ -367,7 +369,15 @@ namespace Vision
 
             _sending = true;
             UpdateTargets();
-            OpenBootChangeWindows(targets, cmd);
+            if (OpenBootChangeWindows(targets, cmd))
+            {
+                // Komut kartların terminaline gönderilmez: her kart Boot ayarları penceresinde ayrı bağlantıda okunur (G62)
+                _sending = false;
+                UpdateTargets();
+                _history.Add(cmd);
+                _input.Clear();
+                return;
+            }
             BroadcastResult r;
             try
             {

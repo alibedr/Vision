@@ -28,6 +28,10 @@ namespace VisionTests
             FtpFiles = sharedFtp ?? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         }
         public readonly List<string> Commands = new List<string>();
+        /// <summary>"devs" komutunun döndürdüğü cihazlar.</summary>
+        public readonly List<string> Devices = new List<string>();
+        /// <summary>ll / ls'nin -1 döndürdüğü cihazlar (erişilemeyen cihaz).</summary>
+        public readonly List<string> BadDevices = new List<string>();
         /// <summary>Hedefi bu metinle biten copy -1 döndürür (kartta kopyalanamayan dosya).</summary>
         public readonly List<string> FailCopyOf = new List<string>();
         /// <summary>Hedefi bu metinle biten copy dosyayı bir bayt eksik yazar (boyut doğrulaması testi).</summary>
@@ -124,6 +128,12 @@ namespace VisionTests
             List<string> s = Strings(c);
             Match m;
 
+            if (c == "devs")
+            {
+                var sb = new System.Text.StringBuilder("drv refs name\n");
+                for (int i = 0; i < Devices.Count; i++) sb.Append("  " + (i + 1) + " [ 1] " + Devices[i] + "\n");
+                return Reply(cmd, 0, sb.ToString());
+            }
             if (c.StartsWith("open "))
             {
                 string path = s[0];
@@ -215,6 +225,7 @@ namespace VisionTests
             if (c.StartsWith("ls") || c.StartsWith("ll"))
             {
                 string dir = s.Count > 0 ? s[0] : "/";
+                if (BadDevices.Contains(dir)) return Reply(c, -1, "ll: Can't open \"" + dir + "\".");
                 var names = CardFiles.Keys.Where(k => k.StartsWith(dir + "/", StringComparison.OrdinalIgnoreCase))
                                           .Select(k => "-rwxrwxrwx  1 0       0  " + CardFiles[k].Length.ToString().PadLeft(12) + " Nov 17 10:00 " + k.Substring(dir.Length + 1));
                 return Reply(c, 0, string.Join("\n", names));

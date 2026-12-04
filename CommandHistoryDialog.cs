@@ -30,7 +30,7 @@ namespace Vision
         {
             _history = history;
             FormBorderStyle = FormBorderStyle.Sizable;
-            MinimumSize = new Size(460, 340);
+            MinimumSize = new Size(560, 340);   // dört düğme sığsın (1.12)
             KeyPreview = true;
 
             // --- Üst: arama
@@ -63,22 +63,17 @@ namespace Vision
             // --- Alt: sayaç + düğmeler
             var footer = new Panel { Dock = DockStyle.Bottom, Height = FooterHeight, BackColor = Theme.Sidebar };
             footer.Paint += (s, e) => { using (var p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, 0, 0, footer.Width, 0); };
-            _count.Location = new Point(16, (FooterHeight - _count.PreferredHeight) / 2);
+            // Sayaç düğmelerin solundaki alana sığdırılır (sığmazsa "…" ile kısalır, tamamı ipucunda); düğmeler hep görünür
+            _count.AutoSize = false;
+            _count.AutoEllipsis = true;
+            _count.TextAlign = ContentAlignment.MiddleLeft;
+            _count.BackColor = Color.Transparent;
             _accept.Width = 150;
             _close.Width = 90;
             _delete.Width = 80;
             _deleteAll.Width = 110;
             footer.Controls.AddRange(new Control[] { _count, _deleteAll, _delete, _close, _accept });
-            footer.Resize += (s, e) =>
-            {
-                int y = (FooterHeight - _accept.Height) / 2;
-                int x = footer.ClientSize.Width - 16;
-                x -= _accept.Width; _accept.Location = new Point(x, y);
-                x -= 8 + _close.Width; _close.Location = new Point(x, y);
-                x -= 8 + _delete.Width; _delete.Location = new Point(x, y);
-                x -= 8 + _deleteAll.Width; _deleteAll.Location = new Point(x, y);
-                _deleteAll.Visible = _deleteAll.Left > _count.Right + 8;
-            };
+            footer.Resize += (s, e) => LayoutFooter(footer);
             _tips.SetToolTip(_delete, "Seçili komutu geçmişten siler (Del)");
             _tips.SetToolTip(_deleteAll, "Tüm komut geçmişini siler (tüm kartlar için ortaktır)");
 
@@ -165,8 +160,26 @@ namespace Vision
             _list.Visible = any;
             _count.Text = q.Length == 0 ? _history.Count + " komut  ·  " + (_history.OwnCount > 0 ? "önce burada yazılanlar, " : "") + "en yeni üstte"
                                         : _list.Items.Count + " eşleşme  /  " + _history.Count + " komut";
-            _count.Size = _count.PreferredSize;
+            _tips.SetToolTip(_count, _count.Text);
+            if (_count.Parent != null) LayoutFooter(_count.Parent);
             UpdateButtons();
+        }
+
+        /// <summary>
+        /// Alt şerit: düğmeler sağdan dizilir ve her zaman görünür; sayaç kalan alana sığdırılır (dar pencerede kısalır ya da
+        /// gizlenir, düğmelerin üstüne binmez). 1.12: önceden sayaç uzayınca düğmelerin üstüne çıkıyor, "Tümünü sil" gizleniyordu.
+        /// </summary>
+        private void LayoutFooter(Control footer)
+        {
+            int y = (FooterHeight - _accept.Height) / 2;
+            int x = footer.ClientSize.Width - 16;
+            x -= _accept.Width; _accept.Location = new Point(x, y);
+            x -= 8 + _close.Width; _close.Location = new Point(x, y);
+            x -= 8 + _delete.Width; _delete.Location = new Point(x, y);
+            x -= 8 + _deleteAll.Width; _deleteAll.Location = new Point(x, y);
+            int w = _deleteAll.Left - 12 - 16;
+            _count.SetBounds(16, 1, Math.Max(0, w), FooterHeight - 2);
+            _count.Visible = w >= 60;
         }
 
         private void UpdateButtons()

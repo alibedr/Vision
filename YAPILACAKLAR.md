@@ -36,6 +36,39 @@ durur.
 
 ## Planlanan gruplar
 
+### ⭐ ÖNCELİKLİ — Sürüm ve ayar taşıma (1.13)
+
+*Kaynak:* Ali · 04.12.2026 · **Onaylandı; 1.12 mergelendikten sonra ilk iş olarak yapılacak.** Kararlar aşağıda
+kesinleşmiştir, yeniden sorulmaz. Önerilen sıra: 2, 1, 3. Yeni düğme eklenmez; her şey mevcut **Yardım** menüsünde
+(`MainForm.BuildHeaderButtons`).
+
+- [ ] **1) Güncellemeden sonra "Bu sürümde neler yeni" penceresi.**
+  - Sürüm notları (`release/SurumNotlari.md`) kullanım kılavuzu gibi exe'ye gömülür (bkz. `HelpDialog`, G32).
+  - Son gösterilen sürüm `config.xml`'de (`AppSettings`) tutulur. Açılışta sürüm değişmişse pencere **bir kez** açılır;
+    birkaç sürüm atlandıysa atlananların notları da gösterilir. Kullanıcı kapatıp devam eder.
+  - Yeni kurulumda açılmaz. Ayar alanı ilk kez eklendiğinde (1.12'den güncellenen) `kartlar.xml` ya da eski ayarlar
+    varsa güncelleme sayılır ve gösterilir.
+  - Yardım menüsüne **Sürüm notları** satırı (isteyen sonra yine açar).
+- [ ] **2) Açık kalan Vision'da yeni sürüm uyarısı.**
+  - Vision açıkken arka planda ara ara (ör. 30 dk) güncelleme klasörüne bakılır (`AppUpdater.FindNewer`, açılıştaki
+    denetimle aynı; erişilemezse sessiz). Kullanıcı bekletilmez.
+  - Yeni sürüm varsa **Yardım** düğmesinin köşesinde telefondaki bildirim gibi **sarı nokta**. Açılır pencere yok.
+  - Yardım menüsünün başında **"Yeni sürüm var: X — Güncelle…"**: bugünkü Güncelle / Şimdi değil penceresi
+    (`AppUpdater.CheckAfterShown` içindeki `UpdateDialog`) açılır.
+  - Menüde ayrıca **Güncellemeleri denetle** (elle).
+- [ ] **3) Ayarları dışa / içe aktar** (Yardım menüsü: **Ayarları dışa aktar…**, **Ayarları içe aktar…**).
+  - **Dışa aktar:** `%APPDATA%\TelnetCards` içindeki **bütün xml ve txt dosyaları** (Vision ayarları `config.xml`,
+    `kartlar.xml`, `boot-kayitlari.xml`, komut geçmişleri `*.txt`) tek dosyada: `kullanici_ayarlari_YYYY-AA-GG.zip`.
+    Kayıt penceresi Vision'ın klasöründe açılır. `.onceki` / `.bozuk` / `.tasinmadan-once` alınmaz.
+  - **İçe aktar:** dosya seçilir; biçimi ve içindeki xml'ler denetlenir (`ConfigStore` ile okunabiliyor mu). Uygun
+    değilse hata verilir ve **hiçbir şeye dokunulmaz**. Uygunsa özet gösterilir ("3 grup, 24 kart, 11 boot kaydı").
+  - İçe aktarmadan önce mevcut ayarlar kendiliğinden dışa aktarılır (geri dönülebilsin).
+  - **Kartlar birleştirilir:** eksik grup / kart / boot kaydı eklenir, var olanlar korunur (`ConfigStore.MergeGroups`
+    ile aynı kural: grup adı + port, kart IP'si, kayıt adı).
+  - **Vision ayarları da alınır** (kullanıcı kendi ayarlarını istiyor). **Komut geçmişleri de alınır** (birleştirme
+    kuralı: kart başına geçmişler eklenir, yinelenen satır alınmaz).
+  - Sonra Vision kendini yeniden başlatır (`AppUpdater.RestartAfterExit` gibi).
+
 ### Dosya aktarımı (1.12 adayı)
 
 İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.

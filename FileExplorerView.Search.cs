@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Vision
@@ -175,6 +176,80 @@ namespace Vision
             Control host = _findBar.Parent;
             int x = host.ClientSize.Width - _findBar.Width - SystemInformation.VerticalScrollBarWidth - 10;
             _findBar.Location = new Point(Math.Max(4, x), 34);   // sütun başlıklarının altında
+        }
+
+        // ---------- Cihazları arka planda denetleme (G62.5) ----------
+
+        private readonly HashSet<FileBrowser> _probing = new HashSet<FileBrowser>();
+
+        /// <summary>
+        /// Cihazlar listesi gelince: adından dosya sistemi olmadığı belli olanlar hemen, diğerleri karta açılan ikinci
+        /// (görünmeyen) bağlantıdan tek tek "ll" ile denenip erişilemeyenler listeden kaldırılır. Ana bağlantı ve kullanıcı
+        /// beklemez (Dosya Gezgini'nin komutları kartın kendi oturumundan gitmeye devam eder). Sonuç kart için hatırlanır;
+        /// Yenile (F5) yeniden denetler. İkinci bağlantı açılamazsa liste olduğu gibi kalır.
+        /// </summary>
+        private async void StartDeviceProbe(FileBrowser b)
+        {
+            // Listeyi doldurmak (ve gizlemek) FillList'i yeniden çağırır: denetim bir kez başlasın diye önce işaretlenir
+            if (b == null || _card == null || _probing.Contains(b)) return;
+            if (b.DevicesToProbe().Count == 0) return;
+            CardSession session = _sessionOf(_card);
+            if (session == null || session.State != CardState.Connected) return;
+            _probing.Add(b);
+            BackgroundBootConsole c = null;
+            bool finished = false;
+            try
+            {
+                // Komutlar ikinci (görünmeyen) bağlantıda çalışır; bir cihaz takılırsa o bağlantı bırakılıp yenisi açılır
+                Func<string, Task<ShellResponse>> exec = async cmd =>
+                {
+                    if (c == null || !c.Connected)
+                    {
+                        if (c != null) { c.Release(); c = null; }
+                        c = await BackgroundBootConsole.AcquireAsync(session);
+                    }
+                    BackgroundBootConsole cc = c;
+                    ShellResponse r = await cc.UseAsync(x => cc.ExecAsync(cmd, ProbeTimeoutMs));
+                    if (r == null) ErrorText.LogDetail("cihaz denetimi: " + session.Card.DisplayName + " " + cmd + " cevap vermedi", null);
+                    return r;
+                };
+                finished = await b.ProbeDevicesAsync(exec);
+                session.LogEvent(CardEventLog.Boot, "Dosya Gezgini cihaz denetimi (ikinci bağlantı): " + string.Join("; ", b.ProbeResults));
+            }
+            catch (Exception ex)
+            {
+                // İkinci bağlantı açılamadı ya da boot ayarları o an çalışıyor: liste olduğu gibi kalır
+                b.SetProbeState(b.ProbeGeneration, false, "erişim denetimi yapılamadı: " + ErrorText.Describe(ex));
+                ErrorText.LogDetail("cihaz denetimi yapılamadı (" + session.Card.DisplayName + "): " + ex.Message, null);
+                finished = true;
+            }
+            finally
+            {
+                if (c != null) c.Release();
+                _probing.Remove(b);
+            }
+            // Denetim sürerken liste yenilendiyse yeni liste için yeniden başlar
+            if (!finished && !IsDisposed && b == _browser) StartDeviceProbe(b);
+        }
+
+        /// <summary>Bir cihaz için en fazla bekleme; aşılırsa cihaz listede kalır.</summary>
+        private const int ProbeTimeoutMs = 8000;
+
+        private readonly ToolTip _probeTips = new DarkToolTip();
+
+        /// <summary>Durum satırının ipucu: gizlenen cihazların adları ve denetim sorunu.</summary>
+        private void UpdateProbeTip(FileBrowser b)
+        {
+            string tip = "";
+            if (b != null && b.Loaded && b.Current.IsRoot)
+            {
+                List<string> hidden = b.HiddenDevices;
+                if (hidden.Count > 0) tip = "Erişilemediği için gizlenen cihazlar: " + string.Join(", ", hidden) + "\nYeniden denetlemek için Yenile (F5).";
+                if (b.ProbeProblem != null) tip += (tip.Length > 0 ? "\n" : "") + "Arka plan denetimi: " + b.ProbeProblem;
+                List<string> results = b.ProbeResults;
+                if (results.Count > 0) tip += (tip.Length > 0 ? "\n\n" : "") + "Son denetim (dönüş değerleri):\n" + string.Join("\n", results);
+            }
+            if (_probeTips.GetToolTip(_status) != tip) _probeTips.SetToolTip(_status, tip);
         }
     }
 }

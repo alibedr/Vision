@@ -19,7 +19,8 @@ namespace Vision
     }
 
     /// <summary>
-    /// Otomatik güncelleme (G61.8). Vision açılışta, pencere açılmadan önce paylaşılan güncelleme klasörüne
+    /// Otomatik güncelleme (G61.8; 1.12'den beri önce sorar — G62.4: ana pencere açıldıktan sonra arka planda bakılır,
+    /// yeni sürüm varsa kullanıcıya sorulur). Vision paylaşılan güncelleme klasörüne
     /// (config.xml → GuncellemeKlasoru; yoksa <see cref="DefaultFolder"/> yazılır) bakar. Klasördeki "v1.12" gibi
     /// alt klasörlerden içindeki Vision.exe'nin dosya sürümü en yüksek olan, çalışan sürümden yeniyse:
     ///   1) yeni sürümün dosyaları Vision'ın klasöründe geçici bir klasöre kopyalanır (ağdan okuma; burada bir sorun
@@ -34,7 +35,28 @@ namespace Vision
     public static class AppUpdater
     {
         /// <summary>config.xml'de değer yoksa yazılan güncelleme klasörü.</summary>
-        public const string DefaultFolder = @"\\18.210.6.81\Vision\";
+        public const string DefaultFolder = @"\\18.210.6.81\HSEIR\Vision\";
+
+        /// <summary>1.11 ve 1.12'nin ilk derlemelerindeki varsayılan klasör; config.xml'de bu yazıyorsa yenisiyle değiştirilir.</summary>
+        public const string OldDefaultFolder = @"\\18.210.6.81\Vision\";
+
+        /// <summary>
+        /// Ayardaki klasör eski varsayılansa yeni varsayılanı döndürür, değilse olduğu gibi. Büyük / küçük harf ve sondaki "\"
+        /// fark etmez (paylaşım adı Windows'ta "HSEIR" ya da "hseir" görünebilir; ikisi aynı klasördür).
+        /// </summary>
+        public static string MigrateFolder(string folder)
+        {
+            if (folder == null) return null;
+            return SameFolder(folder, OldDefaultFolder) ? DefaultFolder : folder;
+        }
+
+        /// <summary>İki klasör yolu aynı mı (büyük / küçük harf ve sondaki ayırıcı fark etmez).</summary>
+        public static bool SameFolder(string a, string b)
+        {
+            if (a == null || b == null) return false;
+            return string.Equals(a.Trim().TrimEnd('\\', '/'), b.Trim().TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        }
+
         public const string OldSuffix = ".eski";
         public const string StagingFolderName = "_guncelleme";
         public const string LogsFolderName = "logs";
@@ -268,70 +290,102 @@ namespace Vision
             catch { return false; }
         }
 
+        /// <summary>Güncelleme yapıldı: Vision kapanınca yeni sürüm başlatılır (Program.Main).</summary>
+        public static bool RestartAfterExit { get; set; }
+
         /// <summary>
-        /// Açılışta çağrılır (pencere açılmadan, Program.Main). Güncellendiyse true: Vision yeniden başlatılmıştır,
-        /// çağıran hemen çıkmalıdır. Hiçbir hata dışarı sızmaz.
+        /// Açılışta, pencere açılmadan (Program.Main): önceki güncellemeden kalanlar silinir; Vision bir güncellemeden sonra
+        /// yeniden başlatıldıysa ("--bekle=pid") eski süreç kapanana kadar beklenir — iki Vision aynı anda config.xml'e
+        /// dokunmasın (G62.3).
         /// </summary>
-        public static bool RunAtStartup(string folder)
+        public static void PrepareAtStartup(string[] args)
         {
+            foreach (string a in args ?? new string[0])
+            {
+                if (!a.StartsWith("--bekle=", StringComparison.Ordinal)) continue;
+                int pid;
+                if (!int.TryParse(a.Substring(8), out pid)) continue;
+                try { using (Process p = Process.GetProcessById(pid)) p.WaitForExit(15000); }
+                catch { }   // süreç zaten kapanmış
+            }
             string appDir = AppDomain.CurrentDomain.BaseDirectory;
             int cleaned = CleanupOld(appDir);
             if (cleaned > 0) ErrorText.LogDetail("güncelleme: önceki sürümden kalan " + cleaned + " dosya silindi", null);
-            if (string.IsNullOrWhiteSpace(folder)) return false;   // config.xml'de boş: güncelleme kapalı
-            if (IsUnder(appDir, folder))
-            {
-                // Vision doğrudan paylaşılan klasörden çalıştırılıyor: oradaki sürüm klasörlerine yazılmaz
-                ErrorText.LogDetail("güncelleme: Vision güncelleme klasörünün içinden çalışıyor (" + appDir + "); atlandı", null);
-                return false;
-            }
+        }
 
-            UpdateCandidate found;
+        /// <summary>Vision kapandıktan sonra (Program.Main): güncelleme yapıldıysa yeni sürümü başlatır.</summary>
+        public static void RestartIfRequested()
+        {
+            if (!RestartAfterExit) return;
+            string appDir = AppDomain.CurrentDomain.BaseDirectory;
             try
             {
-                string host = UncHost(folder);
-                if (host != null && !Reachable(host))
-                {
-                    ErrorText.LogDetail("güncelleme: " + folder + " ulaşılamadı (sunucu yanıt vermedi); atlandı", null);
-                    return false;
-                }
-                Task<UpdateCandidate> scan = Task.Run(() => FindNewer(folder, CurrentVersion));
-                if (!scan.Wait(ScanTimeoutMs))
-                {
-                    ErrorText.LogDetail("güncelleme: " + folder + " taraması zaman aşımına uğradı; atlandı", null);
-                    return false;
-                }
-                found = scan.Result;
-            }
-            catch (Exception ex)
-            {
-                ErrorText.LogTechnical("güncelleme: " + folder + " taranamadı", ex.GetBaseException());
-                return false;
-            }
-            if (found == null) return false;
-
-            using (var d = new UpdateDialog(found, CurrentVersion, appDir))
-            {
-                d.ShowDialog();
-                if (!d.Succeeded) return false;
-            }
-            try
-            {
-                Process.Start(new ProcessStartInfo(Path.Combine(appDir, "Vision.exe")) { WorkingDirectory = appDir, UseShellExecute = false });
-                return true;
+                Process.Start(new ProcessStartInfo(Path.Combine(appDir, "Vision.exe"), "--bekle=" + Process.GetCurrentProcess().Id)
+                { WorkingDirectory = appDir, UseShellExecute = false });
             }
             catch (Exception ex)
             {
                 ErrorText.LogTechnical("güncelleme: yeni sürüm başlatılamadı", ex);
                 MessageBox.Show("Vision güncellendi ama yeniden başlatılamadı. Lütfen Vision'ı yeniden açın.\n\n" + ex.Message,
                                 "Vision", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return true;   // eski sürüm dosyaları .eski: bu süreç devam etmesin
+            }
+        }
+
+        /// <summary>
+        /// Ana pencere açıldıktan sonra arka planda yeni sürüm aranır (G62.4); bulunursa önde bir pencere sorar:
+        /// Güncelle (ilerlemeyle; bitince Vision kapanıp yeni sürümle açılır) ya da Şimdi değil (bu sürümle devam;
+        /// sonraki açılışta yine sorulur). Klasöre ulaşılamazsa hiçbir şey gösterilmez (hatalar.log'a yazılır).
+        /// </summary>
+        public static async void CheckAfterShown(Form owner, string folder)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(folder)) return;   // config.xml'de boş: güncelleme kapalı
+                string appDir = AppDomain.CurrentDomain.BaseDirectory;
+                if (IsUnder(appDir, folder))
+                {
+                    ErrorText.LogDetail("güncelleme: Vision güncelleme klasörünün içinden çalışıyor (" + appDir + "); atlandı", null);
+                    return;
+                }
+                UpdateCandidate found = await Task.Run(() =>
+                {
+                    string host = UncHost(folder);
+                    if (host != null && !Reachable(host))
+                    {
+                        ErrorText.LogDetail("güncelleme: " + folder + " ulaşılamadı (sunucu yanıt vermedi); atlandı", null);
+                        return null;
+                    }
+                    Task<UpdateCandidate> scan = Task.Run(() => FindNewer(folder, CurrentVersion));
+                    if (!scan.Wait(ScanTimeoutMs))
+                    {
+                        ErrorText.LogDetail("güncelleme: " + folder + " taraması zaman aşımına uğradı; atlandı", null);
+                        return null;
+                    }
+                    return scan.Result;
+                });
+                if (found == null || owner == null || owner.IsDisposed) return;
+                using (var d = new UpdateDialog(found, CurrentVersion, appDir))
+                {
+                    d.ShowDialog(owner);
+                    if (!d.Succeeded) return;
+                }
+                RestartAfterExit = true;
+                owner.Close();   // ayarlar kaydedilir; Program.Main yeni sürümü başlatır
+                if (!owner.IsDisposed && owner.Visible)
+                    MessageBox.Show(owner, "Vision güncellendi. Kapattığınızda yeni sürümle yeniden açılacak.", "Vision",
+                                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("güncelleme denetimi", ex.GetBaseException());
             }
         }
     }
 
     /// <summary>
-    /// Güncelleme penceresi (G61.8): açılınca kendiliğinden güncellemeye başlar; bitince yalnız "Yeniden başlat"
-    /// (kapatma düğmesi yok). Başarısızsa nedeni yazar, "Tamam" ile Vision eski sürümle açılır.
+    /// Güncelleme penceresi (G62.4): önce sorar — "Vision 1.13 hazır (sizdeki 1.12). Şimdi güncellensin mi?" Güncelle:
+    /// ilerleme çubuğuyla dosyalar yüklenir (bu sırada kapatılamaz), bitince pencere kendiliğinden kapanır ve Vision yeni
+    /// sürümle yeniden açılır. Şimdi değil: bu sürümle devam edilir. Başarısızsa nedeni yazar, Vision bu sürümle sürer.
     /// </summary>
     internal sealed class UpdateDialog : Form
     {
@@ -339,9 +393,10 @@ namespace Vision
         private readonly string _appDir;
         private readonly Label _status;
         private readonly ProgressBar _bar;
-        private readonly Button _button;
+        private readonly Button _update;
+        private readonly Button _later;
         private readonly LinkLabel _notes;
-        private bool _done;
+        private bool _working;
 
         public bool Succeeded { get; private set; }
 
@@ -349,36 +404,40 @@ namespace Vision
         {
             _found = found;
             _appDir = appDir;
-            Text = "Vision güncelleniyor";
+            Text = "Vision güncellemesi";
             FormBorderStyle = FormBorderStyle.FixedDialog;
-            ControlBox = false;
             MaximizeBox = MinimizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            ShowInTaskbar = true;
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            TopMost = true;
             BackColor = Theme.Surface;
             ForeColor = Theme.Text;
             Font = Theme.Ui;
-            ClientSize = new Size(460, 190);
+            ClientSize = new Size(480, 200);
 
-            var title = Theme.MakeLabel("Vision " + Short(found.Version) + " yükleniyor", Theme.Title, Theme.Text);
-            title.SetBounds(20, 18, 420, 28);
-            var sub = Theme.MakeLabel("Kullandığınız sürüm: " + Short(current) + "  ·  Kaynak: " + found.Folder, Theme.UiSmall, Theme.TextMuted);
+            var title = Theme.MakeLabel("Vision " + Short(found.Version) + " hazır", Theme.Title, Theme.Text);
+            title.SetBounds(20, 18, 440, 30);
+            var sub = Theme.MakeLabel("Kullandığınız sürüm: " + Short(current) + ". Şimdi güncellensin mi?", Theme.Ui, Theme.TextMuted);
             sub.AutoSize = false;
-            sub.AutoEllipsis = true;
-            sub.SetBounds(20, 48, 420, 20);
-            _bar = new ProgressBar { Minimum = 0, Maximum = 100 };
-            _bar.SetBounds(20, 80, 420, 14);
-            _status = Theme.MakeLabel("Yeni sürüm kopyalanıyor…", Theme.Ui, Theme.Text);
+            sub.SetBounds(20, 52, 440, 22);
+            _bar = new ProgressBar { Minimum = 0, Maximum = 100, Visible = false };
+            _bar.SetBounds(20, 84, 440, 14);
+            _status = Theme.MakeLabel("Güncelleme birkaç saniye sürer; bitince Vision kendiliğinden kapanıp yeni sürümle açılır. Kartlarınız ve ayarlarınız değişmez.",
+                                      Theme.UiSmall, Theme.TextMuted);
             _status.AutoSize = false;
-            _status.SetBounds(20, 102, 420, 40);
-            _notes = new LinkLabel { Text = "Neler yeni", AutoSize = true, Visible = false, LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent };
-            _notes.Location = new Point(20, 152);
+            _status.SetBounds(20, 104, 440, 40);
+            _notes = new LinkLabel { Text = "Neler yeni", AutoSize = true, LinkColor = Theme.Accent, ActiveLinkColor = Theme.Accent, Visible = NotesPath != null };
+            _notes.Location = new Point(20, 160);
             _notes.LinkClicked += (s, e) => OpenNotes();
-            _button = Theme.MakeButton("Yeniden başlat", Theme.ButtonKind.Primary);
-            _button.SetBounds(300, 146, 140, 32);
-            _button.Visible = false;
-            _button.Click += (s, e) => Close();
-            Controls.AddRange(new Control[] { title, sub, _bar, _status, _notes, _button });
+            _update = Theme.MakeButton("Güncelle", Theme.ButtonKind.Primary);
+            _update.SetBounds(340, 152, 120, 32);
+            _later = Theme.MakeButton("Şimdi değil", Theme.ButtonKind.Secondary);
+            _later.SetBounds(212, 152, 120, 32);
+            _update.Click += async (s, e) => await RunAsync();
+            _later.Click += (s, e) => Close();
+            AcceptButton = _update;
+            CancelButton = _later;
+            Controls.AddRange(new Control[] { title, sub, _bar, _status, _notes, _later, _update });
         }
 
         private static string Short(Version v)
@@ -408,16 +467,27 @@ namespace Vision
             catch (Exception ex) { ErrorText.LogTechnical("güncelleme: sürüm notları açılamadı", ex); }
         }
 
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            if (!_done) e.Cancel = true;   // güncelleme sürerken kapatılamaz (Alt+F4 dahil)
-            base.OnFormClosing(e);
-        }
-
-        protected override async void OnShown(EventArgs e)
+        protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             Theme.ApplyDarkTitleBar(this);
+            Activate();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (_working) e.Cancel = true;   // dosyalar yazılırken kapatılamaz (Alt+F4 dahil)
+            base.OnFormClosing(e);
+        }
+
+        private async Task RunAsync()
+        {
+            _working = true;
+            ControlBox = false;
+            _update.Visible = _later.Visible = false;
+            _bar.Visible = true;
+            _status.ForeColor = Theme.Text;
+            _status.Text = "Yeni sürüm kopyalanıyor…";
             var progress = new Progress<int>(p => _bar.Value = Math.Max(0, Math.Min(100, p)));
             try
             {
@@ -427,23 +497,25 @@ namespace Vision
                 Succeeded = true;
                 ErrorText.LogDetail("güncelleme: " + AppUpdater.CurrentVersion + " → " + _found.Version + " (" + _found.Folder + ")", null);
                 _bar.Value = 100;
-                _status.Text = "Güncelleme tamamlandı. Vision yeni sürümle yeniden başlatılacak.";
-                _notes.Visible = NotesPath != null;
-                _button.Text = "Yeniden başlat";
+                _status.Text = "Güncelleme tamamlandı. Vision yeniden başlatılıyor…";
+                await Task.Delay(900);
+                _working = false;
+                Close();
             }
             catch (Exception ex)
             {
                 ErrorText.LogTechnical("güncelleme yapılamadı (" + _found.Folder + ")", ex);
+                _working = false;
+                ControlBox = true;
+                _bar.Visible = false;
                 _status.ForeColor = Theme.Danger;
-                _status.Text = "Güncelleme yapılamadı: " + ErrorText.Describe(ex) + "\nVision bu sürümle açılacak; bir sonraki açılışta yeniden denenir.";
-                _button.Text = "Tamam";
-                ClientSize = new Size(ClientSize.Width, ClientSize.Height + 14);
-                _button.Top += 14;
+                _status.Text = "Güncelleme yapılamadı: " + ErrorText.Describe(ex) + "  Vision bu sürümle devam ediyor; bir sonraki açılışta yeniden sorulur.";
+                _later.Text = "Tamam";
+                _later.Visible = true;
+                _later.Left = _update.Left;
+                AcceptButton = _later;
+                _later.Focus();
             }
-            _done = true;
-            _button.Visible = true;
-            AcceptButton = _button;
-            _button.Focus();
         }
     }
 }

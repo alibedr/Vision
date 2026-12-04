@@ -144,11 +144,19 @@ Kartın ne için kullanıldığını göstermek için isteğe bağlı bir ad ver
 - Ad yalnız gösterim içindir; bağlantı ve tüm komutlar her zaman **IP adresiyle** yapılır.
 - Ad Kart Gezgini'nde, kart penceresinin başlığında, Kart Dosya Gezgini'nin kart seçiminde ve uyarılarda görünür; Kart Gezgini aramasında da aranır.
 - Değiştirmek için yine **Adı değiştir…**; kaldırmak için alanı boş bırakın. Adı yazıp **Enter** (ya da **Tamam**) kaydeder, **Esc** vazgeçer; bu, ad / metin isteyen bütün pencerelerde (grup adı, yeni klasör, yeniden adlandırma, kayıt adı) aynıdır. Tamam / Vazgeç düğmesi olan diğer pencerelerde de (Seri port ayarları, Kart ekle, tema düzenleme …) **Enter** Tamam'a / Kaydet'e, **Esc** Vazgeç'e basar.
-- Ad `config.xml` dosyasında saklanır; bağlantı kopsa da, yeniden bağlansa da kartla birlikte kalır.
+- Ad `kartlar.xml` dosyasında saklanır; bağlantı kopsa da, yeniden bağlansa da kartla birlikte kalır.
 
 ### Gruplar nerede saklanır?
 
-Gruplar, kartlar ve tüm ayarlar bilgisayarınızda, **`%APPDATA%\TelnetCards\config.xml`** dosyasında tutulur ve uygulama her açıldığında geri gelir. Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uygulama kapanınca dosya yazılır.
+Gruplar, kartlar ve tüm ayarlar bilgisayarınızda, **`%APPDATA%\TelnetCards`** klasöründe üç dosyada tutulur ve uygulama her açıldığında geri gelir:
+
+- **`config.xml`**: Vision'ın kendi ayarları (terminal, tema, izleme, FTP, güncelleme klasörü, seri portlar…).
+- **`kartlar.xml`**: gruplar ve kartlar (adları, hızlı komutları, reboot seçimleri).
+- **`boot-kayitlari.xml`**: kartların kaydedilmiş boot ayarları.
+
+Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uygulama kapanınca yazılır; **yalnız içeriği değişen dosya** yazılır. Böylece boot ayarı kayıtları dosyası ancak bir kayıt eklenince, değişince ya da silinince yazılır ve bir ayar dosyası bozulsa bile diğerleri etkilenmez.
+
+1.12'den önceki sürümler her şeyi `config.xml` içinde tutuyordu. Yeni sürüm ilk açılışta `config.xml` içindeki grupları, kartları ve boot ayarı kayıtlarını `kartlar.xml` ve `boot-kayitlari.xml`'e taşır, doğru yazıldığını denetler ve sonra `config.xml`'den siler; taşımadan önceki dosya `config.xml.tasinmadan-once` olarak saklanır. Taşımadan sonra aynı bilgisayarda eski bir sürüm açılırsa kart listesi boş görünür (eski sürüm yeni dosyaları tanımaz); eski sürümde eklenen kartlar yeni sürüm açılınca yeniden taşınıp birleştirilir.
 
 | Geri gelir | Geri gelmez |
 |---|---|
@@ -160,9 +168,9 @@ Gruplar, kartlar ve tüm ayarlar bilgisayarınızda, **`%APPDATA%\TelnetCards\co
 - Dosya exe'den bağımsızdır: yeni bir Vision sürümünü indirip başka bir klasörden çalıştırdığınızda gruplarınız, kartlarınız ve ayarlarınız **aynen gelir**; her sürümde yeniden girmeniz gerekmez.
 - Visual Studio'dan çalıştırılan uygulama (`bin\Debug`) ile `HazirExe` klasöründeki uygulama **aynı** ayar dosyasını kullanır.
 - Bir önceki sürüm ayarları exe'nin yanındaki `Konfig\config.xml` içinde tutuyordu. `%APPDATA%\TelnetCards\config.xml` henüz yoksa, ilk açılışta exe'nin yanındaki `Konfig\config.xml` oraya **kopyalanır**; eski dosya yedek olarak yerinde kalır.
-- Ayarları başka bir bilgisayara taşımak için `config.xml` dosyasını kopyalayın. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
+- Ayarları başka bir bilgisayara taşımak için üç dosyayı kopyalayın; yalnız kart listesini paylaşmak için `kartlar.xml` yeterlidir. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
 - `%APPDATA%\TelnetCards` klasörüne yazılamıyorsa durum çubuğunda uyarı gösterilir.
-- Dosya bozulursa uygulama çökmez: bozuk dosyayı `config.xml.bozuk` olarak yedekleyip boş listeyle açılır.
+- Dosyalardan biri bozulursa uygulama çökmez: bozuk dosya `.bozuk` uzantısıyla saklanır ve o dosya yedeğinden geri yüklenir (yedek yoksa boş açılır).
 
 ## Kart Gezgini
 
@@ -264,7 +272,7 @@ Her kartın komut satırının sağında iki bölmeli bir **hızlı komut** dü�
 - **Sağ bölme (▾)** ya da **sağ tık**: komut listesi açılır.
   - Listedeki bir komuta tıklamak onu **seçer** (göndermez; ● seçili olanı gösterir).
   - **Komut ekle…** (5'e kadar; eklenen komut seçili olur), **Seçili komutu düzenle…**, **yukarı / aşağı taşı**, **kaldır**.
-- Her kartın hızlı komutları ayrıdır ve kartla birlikte `config.xml`'e kaydedilir. Önceki sürümlerdeki tek hızlı komut listenin ilk komutu olur.
+- Her kartın hızlı komutları ayrıdır ve kartla birlikte `kartlar.xml`'e kaydedilir. Önceki sürümlerdeki tek hızlı komut listenin ilk komutu olur.
 - Kart bağlı değilken düğme pasiftir. Çift tıklama komutu iki kez göndermez.
 - Kart penceresi daraldığında düğme yalnız simge olarak görünür (ipucunda komut yazar); çok dar kartlarda gizlenir.
 
@@ -373,33 +381,22 @@ Her kartın kendi **olay günlüğü** vardır: kartla ilgili önemli olayların
 
 ### Boot ayarları penceresi (bspBootChange / bootChange)
 
-Kart terminalinden (komut satırı, hızlı komut ya da genel komut çubuğu) `bspBootChange` veya `bootChange` gönderdiğinizde **Boot ayarları** penceresi açılır. Kart boot ayarlarını tek tek sorar; kart çalışırken gelen loglar bu soruların arasına karıştığı için terminalde hangi alanda olduğunuz kayabilir. Pencere kartın sorduğu alanları loglardan ayırarak bir listede gösterir:
+Kart terminalinde (komut satırı ya da hızlı komut) `bspBootChange` veya `bootChange` yazdığınızda komut **terminale gönderilmez**; **Boot ayarları** penceresi açılır:
 
-- Üstte **şu an sorulan alan** ve kartın o alandaki değeri yazar; listede o satır vurgulanır (▶).
-- **Yeni değer** kutusuna yazıp **Enter** (ya da **Gönder**): değer karta gider, kart bir sonraki alana geçer. Kutu boşken Enter ya da **Değiştirmeden geç**: alan aynen kalır.
-- **Değeri düzenle** (F2): kartın değerini kutuya kopyalar; küçük bir değişiklik yapıp Enter'a basın.
-- **Temizle (.)**: alanı boşaltır. **◀ Önceki alan**: bir önceki alana döner (karta `-` gönderilir).
-- Listede bir alana **çift tıklayın**: kart o alana gelene kadar alanlar değiştirilmeden geçilir (geri gitmek için `-` gönderilir).
-- **Kalanları geçip bitir**: kalan alanların hepsi değiştirilmeden geçilir; girdiğiniz değerler kaydedilir. **Çık (Ctrl+D)** (kırmızı, her zaman görünür; pencere darsa düğmeler iki satıra dizilir): komuttan hemen çıkar. Kartın imajına göre girdiğiniz değerler kaydedilmeyebilir; bu yüzden sonrasında yeşil "Bitti" değil turuncu **"Çıkıldı (Ctrl+D)"** yazar ve **Bu ayarları kaydet…** kullanılamaz. Değişiklik yaptıysanız **Kalanları geçip bitir** daha güvenlidir.
-- Kart bir alanı sorarken aynı anda log gelirse ve alanın değeri logdan güvenle ayrılamazsa, değer yerine sarı **"okunamadı (araya log girdi) — terminale bakın"** yazar. Bu yalnız görüntüdür; karta bir şey yazılmaz. Kartın gerçek değerini terminalde görebilirsiniz.
-- Değiştirdiğiniz alanlar listede `eski → yeni` olarak görünür. Komut bitince kaç alanın değiştiği yazar; yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
-- **Araya giren kart logları** (alt şerit, tıklayınca açılır): bu sırada gelen loglar kaybolmaz, burada toplanır. Kartın tüm çıktısı terminalde de görünmeye devam eder.
-- Pencere kart bitirmeden kapatılırsa sorulur: **Kalanları geçip bitir**, **Yalnız pencereyi kapat** (terminalden devam edersiniz) ya da **Vazgeç**.
-- Pencere açıkken o kartta Dosya Gezgini gibi arka plan komutları gönderilmez (gönderilseler alan değeri olarak yazılırdı); pencere bitince yeniden çalışır.
-- Komut bitene kadar kart penceresinde karta komut gönderen düğmeler (**hızlı komut**, **reboot**, **Sentinel**) kilitlidir; genel komut çubuğundan gönderilen komut, hızlı komut ve reboot da bu kartı atlar ("boot ayarları sürüyor" olarak bildirilir). Hepsinin değeri, kartın o an sorduğu boot alanına yazılırdı. Komut bitince ya da pencereden çıkınca düğmeler yeniden kullanılabilir.
-- Tek kart penceresinde kartın komut satırı açık kalır (istenirse terminalden de devam edilebilir).
-- **Genel komut çubuğundan gönderildiyse** her kart için ayrı pencere açılmaz; **tek pencere** açılır (birden çok bağlı kart varsa):
-  - **Solda kartlar**, ızgaradaki sırayla (grup, sonra IP), her birinin durumuyla: *Kartın cevabı bekleniyor*, *Giriş bekliyor: (alan)*, *Sürüyor*, *✓ Tamamlandı — N alan değişti*, *✕ Tamamlanamadı (neden)*. Altta özet: "8 kart · 3 tamamlandı · 1 giriş bekliyor · 4 sürüyor".
-  - **Sağda seçilen kartın boot ekranı**: tek kart penceresiyle aynı (alanlar, düğmeler, araya giren loglar, **Bu ayarları kaydet…**, **Boot ayarı kayıtları…**).
-  - Bu pencere açıkken kartların **komut satırı kilitlidir**: gri görünür ve "Boot ayarları sürüyor — pencereden devam edin" yazar; yanlışlıkla yazılan bir şey boot alanına gitmez. Komut satırına tıklamak bu pencereyi öne getirir ve o kartı seçer. Kartın komutu bitince (ya da çıkılınca) kilit kalkar.
-  - Komut **bütün kartlara aynı anda** gider; listeden istediğiniz karta tıklayıp geçebilirsiniz. Gösterilen kart bitince sıradaki bitmemiş karta kendiliğinden geçilir.
-  - Bir karttan değişiklik yapmadan çıkmak için o kartta **Kalanları geçip bitir** (girilenler kaydedilir) ya da **Çık (Ctrl+D)**; listede "Çıkıldı (Ctrl+D)" yazar.
-  - **Bu ayarları kaydet…** yalnız seçili kartın ayarlarını o kartın kayıtlarına ekler (toplu kayıt yoktur).
-  - Pencere bütün kartlar bitmeden kapatılırsa sorulur: **Kalanları değiştirmeden bitir ve kapat** bitmemiş kartların kalan alanlarını değiştirmeden geçer (girilen değerler kaydedilir) ve bitince pencereyi kapatır; hiçbir kart boot ekranında beklemez. **Vazgeç** pencereyi açık bırakır.
-  - Bu sırada bir karta kendi terminalinden yeniden `bspBootChange` yazılırsa komut bu pencerede, o kartın ekranında yeniden başlar. Kendi Boot ayarları penceresi zaten açık olan kart o pencerede yeniden başlar.
-  - Bütün kartlara **aynı** ayarları vermek için: bir kartın ayarlarını **Bu ayarları kaydet…** ile kaydedip **Boot ayarı kayıtları** penceresinden diğer kartlara uygulayın (aşağıya bakın).
-- **Bu ayarları kaydet…** (alt bant): komut bitince kartın boot ayarlarını, bu pencerenin okuduğu değerlerle (gönderdiğiniz yeni değerler dahil) adıyla kaydeder; kart yeniden okunmaz. Değeri güvenle okunamayan alan varsa kaydetmez. Kayıt **Boot ayarı kayıtları** penceresinde görünür.
-- **Boot ayarı kayıtları…** (alt bant): bu kartın kayıt penceresini açar (aşağıya bakın). Boot ayarları penceresi komut sürerken açıksa kayıt penceresi kartı okuyamaz; komut bitince okur.
+- Vision karta **görünmeyen ikinci bir telnet bağlantısı** açar ve komutu orada çalıştırır. Kartın logları ekrandaki terminale akmaya devam eder, boot alanlarına karışmaz. Terminalde bunu belirten bir satır görünür.
+- Bütün alanlar (boş olanlar dahil) beklemeden okunur ve listelenir: solda alan adı, sağda kartın değeri.
+- **Değiştirmek için değere tıklayın** (ya da satırı seçip **Enter** / **F2**), yazın ve **Enter**'a basın. **Esc** vazgeçer; **Tab** / **↑** / **↓** sonraki ya da önceki alana geçer. Değeri silip onaylamak alanı **boşaltır** (karta `.` gönderilir). Seçili satırda **Delete** o alandaki değişikliği geri alır.
+- Değişen alanlar sarı işaretlenir; yeni değerin altında kartın şimdiki değeri görünür. **Değişiklikleri geri al** hepsini bırakır.
+- **Karta uygula (Ctrl+S)**: komut yeniden çalıştırılır; değişen alanlara yeni değer, diğerlerine Enter gönderilir. Ardından kart yeniden okunur ve doğrulanır: "✓ N alan karta uygulandı ve doğrulandı" ya da istenen değere getirilemeyen alanlar yazılır. Yeni boot ayarları genellikle kart yeniden başlatılınca geçerli olur.
+- Uygulama doğrulanınca **Kartı yeniden başlat** penceresi açılır (kart penceresindeki reboot onayıyla aynı): **Şimdi değil** (olduğu gibi devam edersiniz), **Yeniden başlat** ya da **Temizleyip yeniden başlat** (önce kartın ekranı temizlenir). Yeniden başlatmayı seçerseniz ikinci pencere **reboot** mu **reboot 2** mi gideceğini sorar (öne çıkan, kartın reboot düğmesindeki seçimdir). Komut kartın terminaline gönderilir; kart açılınca Vision kendiliğinden yeniden bağlanır.
+- **Yeniden oku (F5)** kartın ayarlarını tekrar getirir.
+- Pencere uygulanmamış değişiklikle kapatılırsa sorulur: **Karta uygula ve kapat**, **Uygulamadan kapat** ya da **Vazgeç**. Karta yazma sürerken pencere kapatılırsa yazma bitince kapanır.
+- Pencere kapanınca ikinci bağlantı `logout` ile kapatılır. Kart ikinci bağlantıyı kabul etmezse pencere bunu yazar.
+- Karta yazılan değişiklikler kartın olay günlüğüne yazılır (eski → yeni).
+- **Genel komut çubuğunda** `bspBootChange` yazılınca komut kartların terminaline gönderilmez; **tek pencere** açılır: solda bağlı kartlar durumlarıyla (*Okunuyor…*, *N değişiklik uygulanmadı*, *✓ Uygulandı*, *✕ …*), sağda seçilen kartın ayarları (tek kart penceresiyle aynı). Her kart kendi ikinci bağlantısında okunur; değişiklikleri her kartta **Karta uygula** ile yazın. Pencere uygulanmamış değişiklikle kapatılırsa hepsini kaydedip kapatmak ya da kaydetmeden kapatmak sorulur.
+- Bütün kartlara **aynı** ayarları vermek için: bir kartın ayarlarını **Bu ayarları kaydet…** ile kaydedip **Boot ayarı kayıtları** penceresinden diğer kartlara uygulayın (aşağıya bakın).
+- **Bu ayarları kaydet…**: kartın okunan boot ayarlarını adıyla saklar (önce değişiklikleri karta uygulayın).
+- **Boot ayarı kayıtları…**: bu kartın kayıt penceresini açar.
 
 ### Boot ayarı kayıtları (kaydet, karşılaştır, geri yükle)
 
@@ -409,16 +406,16 @@ Kartın boot ayarlarını adıyla saklayıp sonra aynı karta ya da başka bir k
 - **Pencere açılınca kartın şu anki ayarları kendiliğinden okunur** ("Karttaki (şu an)" sütunu dolar); kart bağlı değilse bağlanınca okunur. Boot ayarları penceresinde komut bittiyse oradaki değerler kullanılır, kart yeniden okunmaz — kayıt penceresi açıkken Boot ayarları penceresinde bir değişiklik yapıp bitirirseniz sütun da güncellenir.
 - **Kartı oku:** kartın şu anki ayarlarını yeniden okur. Vision komutu gönderir ve kartın sorduğu her alanı **değiştirmeden geçer** — kartta hiçbir şey değişmez. Bu sırada komut ve alanlar terminalde görünür; işlem bitene kadar o karta başka komut gönderilmez. Araya giren log yüzünden bir alan okunamazsa kart bir kez daha okunur.
 - **Karttan oku ve kaydet…:** bir ad verirsiniz (ör. "Fabrika ayarı"), kart okunur ve kayıt alınır. Kayıtlar **otomatik alınmaz**; yalnız siz kaydettiğinizde oluşur. Kart başına en fazla **5** kayıt tutulur; doluysa en eski kaydın yerine kaydetmek önerilir. Bir alan güvenle okunamadıysa kayıt alınmaz (tekrar deneyin).
-- Kartın sorduğu **her alan** kaydedilir, **FTP parolası** (`ftp password (pw)`) dahil; geri yüklemede o da kayıttaki değere getirilir. Kayıtlar `config.xml`'de düz metin olarak tutulur.
+- Kartın sorduğu **her alan** kaydedilir, **FTP parolası** (`ftp password (pw)`) dahil; geri yüklemede o da kayıttaki değere getirilir. Kayıtlar `boot-kayitlari.xml`'de düz metin olarak tutulur.
 - **Karşılaştırma:** soldan bir kayıt seçin; sağda her alan için **kayıttaki** ve **karttaki (şu an)** değer yan yana görünür, farklı olanlar vurgulanır. Karttaki değerler pencere açılınca kendiliğinden okunur.
 - **Karta uygula…:**
   1. Kart yeniden okunur ve **önizleme** açılır: hangi alanın neyden neye değişeceği, uygulanmayacak alanlar ve kartın sormadığı alanlar. Varsayılan düğme **Vazgeç**.
   2. Onaylarsanız yalnız **farklı olan alanlar** yazılır (kayıtta boş olan alan temizlenir); diğer alanlara dokunulmaz.
   3. Kart yeniden okunup **doğrulanır**; kayıttaki değere gelmeyen alan varsa listelenir.
-  4. Başarılıysa kartı yeniden başlatmak önerilir (**Sonra** ya da kartın seçili `reboot` / `reboot 2` komutuyla). Yeni boot ayarları genellikle kart yeniden başlayınca geçerli olur.
+  4. Başarılıysa **Kartı yeniden başlat** penceresi açılır (kart penceresindeki reboot onayıyla aynı): **Şimdi değil** (olduğu gibi devam), **Yeniden başlat** ya da **Temizleyip yeniden başlat** (önce kartın ekranı temizlenir). Yeniden başlatmayı seçerseniz ikinci pencere hangi komutun gideceğini sorar: **reboot** ya da **reboot 2** (öne çıkan, kartın reboot düğmesindeki seçimdir) ya da **Vazgeç**. Yeni boot ayarları genellikle kart yeniden başlayınca geçerli olur.
 - **Başka kartın kaydı:** listede diğer kartların kayıtları da (kartın adıyla, soluk) görünür ve bu karta uygulanabilir. O zaman bu kartın **kendi IP adresi alanları** (`inet on ethernet (e)`, `inet on backplane (b)`) uygulanmaz, kartın adresi korunur.
 - Kayıtlar yeniden adlandırılabilir ve silinebilir (yalnız Vision'daki kayıt silinir, kart değişmez). Kaydetme, uygulama, silme ve yeniden adlandırma olay günlüğüne yazılır.
-- Kayıtlar `config.xml`'de kartla birlikte tutulur.
+- Kayıtlar `boot-kayitlari.xml`'de kartın grubu, portu ve IP'siyle tutulur.
 
 ### Bağlı olmayan kart
 
@@ -526,9 +523,11 @@ Ayar çubuğundaki **− %100 +** tüm kart terminallerinin yazı boyutunu **bir
 **Kart Dosya Gezgini** sekmesi (**Ctrl+2**), kartın cihazlarını, klasörlerini ve dosyalarını `devs` ve `ls` komutlarını elle yazmadan gezmenizi sağlar. Karta sağ tıklayıp **Dosya Gezgininde aç** ile de açılır.
 
 1. Üstten **kartı seçin**. Listede yalnız **bağlı** kartlar görünür; bir karta bağlandığınızda listeye kendiliğinden eklenir. Seçili kartın bağlantısı koparsa (ör. reboot) kart listede kalır, **Bağlan** ile devam edebilirsiniz. Kart bağlıysa `devs` çalışır ve cihazlar **hemen** listelenir. Yalnız `devs` çıktısındaki **name** sütunu kullanılır (`drv refs name` ve `drv name` biçimleri desteklenir).
-   - `devs`in listelediği **tüm cihazlar** görünür; cihazlar önceden tek tek denenmez, bu yüzden liste beklemeden gelir.
+   - `devs`in listelediği cihazlar **beklemeden** görünür. Ardından erişilemeyenler **arka planda** ayıklanır: `/null`, `/tyCo/0`, `/pty…`, `/vio`, `/tgtsvr` gibi dosya sistemi olmadığı adından belli cihazlar hemen; diğerleri karta açılan ikinci (görünmeyen) bağlantıdan tek tek `ll "cihaz"` ile denenir ve dönüş değeri 0 olmayanlar listeden birer birer kalkar. Bu sırada beklemeniz gerekmez; gezinmeye, cihaza girmeye devam edebilirsiniz. Kartın kendi terminaline bu denetim için komut gitmez.
+   - Alttaki durum satırında denetim sürerken *erişim denetleniyor…*, bitince *N erişilemeyen cihaz gizlendi* yazar; üzerine gelince gizlenen cihazların adları ve her cihaz için kartın döndürdüğü değer görünür (aynı özet kartın olay günlüğüne de yazılır). Karar, cihaza çift tıklayınca verilen kararın aynısıdır. Kaldırılan cihazlar o kart için hatırlanır. Cihazlar'dayken **Yenile** (F5) hepsini yeniden gösterip yeniden denetler.
+   - 8 saniyede cevap vermeyen cihaz (ör. takılan bir ağ cihazı) listede kalır, denetim yeni bir arka bağlantıyla sonraki cihazdan sürer; durum satırında *N cihaz cevap vermedi* yazar. Üç cihaz cevap vermezse denetim durur. İkinci bağlantı açılamazsa durum satırında *erişim denetimi yapılamadı* ve nedeni yazar; liste olduğu gibi kalır.
    - **Disk boyutları:** `/ata…` ve `/bd…` ile başlayan cihazların **Boyut** sütununda boş ve toplam alan görünür (ör. *226 MB boş / 250 MB*), altında ince bir doluluk çubuğu (%90 üstü sarı, %97 üstü kırmızı). Liste beklemeden gelir; boyutlar arka planda `dosFsShow` ile birer birer öğrenilip geldikçe yazılır. Bu sırada bir cihaza girerseniz sorgu bitene kadar kısa bir bekleme olabilir. Bir diskin içindeyken alttaki durum satırında o diskin toplam / kullanılan / boş alanı yazar (ör. *250 MB toplam · 23.6 MB kullanılan (%9) · 226.4 MB boş*). Kullanılan alan Windows'taki gibi toplam − boş'tur (dosya sistemi tabloları dahil). Boyutlar Cihazlar'dayken **Yenile** (F5) ile yeniden sorgulanır.
-   - İçine girilip girilemeyeceği, cihaza **girmek istediğinizde** anlaşılır: `ll "cihaz"` dönüş değeri **0** ise içerik açılır. 0 dışındaysa (ör. `/null`, `/tyCo/0`) sarı uyarı şeridinde *"/tyCo/0" cihazının içine girilemiyor (dönüş değeri -1)* yazar, liste değişmez ve cihaz soluk görünür; türü **Cihaz · girilemiyor (-1)** olur.
+   - Denetimden önce ya da listede kalmış bir cihaza girmek istediğinizde de denenir: `ll "cihaz"` dönüş değeri **0** ise içerik açılır. 0 dışındaysa (ör. `/null`, `/tyCo/0`) sarı uyarı şeridinde *"/tyCo/0" cihazının içine girilemiyor (dönüş değeri -1)* yazar, liste değişmez ve cihaz soluk görünür; türü **Cihaz · girilemiyor (-1)** olur.
    - İşaret, Cihazlar'dayken **Yenile** (F5) ya da kart değişince sıfırlanır; cihaz sonradan açılırsa işaret kendiliğinden kalkar.
 2. Bir cihaza ya da klasöre **çift tıklayın** (veya Enter): `ll "/yol"` çalışır ve içerik **tür, boyut ve tarihle** listelenir. Kartın imajında `ll` yoksa otomatik olarak `ls` kullanılır (bu durumda boyut / tarih görünmez).
 3. Üstteki **yol çubuğundan** (breadcrumb) üst klasörlere doğrudan dönebilirsiniz.
@@ -760,7 +759,9 @@ Seri pencereye **iki yoldan** yazılır:
 - **Sağda** seçilen kartın sayfası görünür. Sayfa kendini kendisi yeniler; elle yenilemek için **Yenile** (F5).
 - Sunucu çalışmıyorsa sayfanın yerine açıklama çıkar; sağ üstteki **Başlat** ile buradan da başlatabilirsiniz (çalışırken **Durdur**).
 - Sunucu sayfa açıkken kapanırsa (ör. kart reboot oldu) sayfa kapanır ve açıklama görünür; yeniden açılınca sayfa kendiliğinden gelir.
-- Başka sekmeye geçince sayfa **arka planda açık kalır**: bağlantı kopmaz, sayfadaki "bağlı kalma süresi" gibi sayaçlar sıfırlanmaz; sekmeye dönünce kaldığı yerden görünür. Listeden başka bir kart seçilince o kartın sayfası açılır. Sekme hiç açılmadıysa hiçbir karta bağlanılmaz.
+- Sentinel'i başlatılan ya da çalışan **her kartın sayfası arka planda açık tutulur**, Sentinel sekmesi hiç açılmamış olsa da. Kart böylece Sentinel'e bağlı bir tarayıcı görür ve terminale *"Browser bağlandı / Browser bağlantısı kapandı; yeni client bekleniyor"* loglarını basmaz. Sekmeye geçince seçilen kartın sayfası kaldığı yerden görünür; bağlantı kopmaz, sayfadaki sayaçlar sıfırlanmaz. Sentinel durdurulunca ya da kart bağlantısı kopunca o kartın sayfası kapatılır.
+- Aynı anda en fazla **8 kartın** sayfası açık tutulur (her sayfa bir tarayıcıdır ve bellek kullanır). Dokuzuncu kartta Sentinel yine çalışır, ancak sayfası açılmaz ve kart bu logları basmaya devam edebilir; o kart seçilince açıklama çıkar.
+- Başlatırken sunucu açılana kadar birkaç saniye geçer; bu arada terminale bir iki log satırı düşebilir.
 - Sayfa **Microsoft Edge (WebView2)** motoruyla gösterilir; sayfadaki düğmeler, veri çekme ve kendi yenilemesi tarayıcıdaki gibi çalışır. Edge WebView2 Runtime Windows 11'de ve güncel Windows 10'da hazır gelir.
 - Bilgisayarda Edge WebView2 Runtime yoksa sayfa Windows'un eski görüntüleyicisiyle açılır; üst çubukta sarı **"Edge görüntüleyicisi yok"** uyarısı çıkar ve sayfa her 2 sn'de yeniden yüklenir. Bu durumda sayfadaki betikler (düğmeler) çalışmayabilir; Microsoft'un **WebView2 Runtime** kurulumu yapılınca sayfa tam çalışır.
 
@@ -909,13 +910,12 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 
 ## Otomatik güncelleme
 
-Vision her açılışta, pencere açılmadan önce paylaşılan güncelleme klasörüne (`\\18.210.6.81\Vision\`) bakar. Orada kullandığınızdan yeni bir sürüm varsa kendiliğinden güncellenir:
+Vision açıldıktan sonra arka planda paylaşılan güncelleme klasörüne (`\\18.210.6.81\HSEIR\Vision\`) bakar. (1.12'den önce klasör `\\18.210.6.81\Vision\` idi; ayarlarda eski klasör yazıyorsa Vision onu kendiliğinden yenisiyle değiştirir. Paylaşım adının büyük ya da küçük harfle görünmesi, ör. `HSEIR` / `hseir`, fark etmez.) Orada kullandığınızdan yeni bir sürüm varsa önde bir pencere sorar: **"Vision 1.13 hazır (kullandığınız sürüm 1.12). Şimdi güncellensin mi?"**
 
-1. "Vision 1.12 yükleniyor" penceresi açılır; yeni sürüm Vision'ın klasörüne kopyalanır.
-2. Bitince yalnız **Yeniden başlat** düğmesi vardır; Vision yeni sürümle açılır. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
-3. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez.
+- **Güncelle**: ilerleme çubuğuyla yeni sürüm yüklenir; bitince Vision ayarlarını kaydedip kapanır ve yeni sürümle kendiliğinden yeniden açılır. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
+- **Şimdi değil**: kullandığınız sürümle devam edersiniz; Vision bir sonraki açılışta yine sorar.
 
-Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) Vision birkaç saniye içinde her zamanki gibi açılır; durum `logs\hatalar.log`'a yazılır. Güncelleme yarıda kalırsa her şey eski haline döner, Vision kullandığınız sürümle açılır ve bir sonraki açılışta yeniden dener. Vision'ın bulunduğu klasöre yazma izni yoksa (ör. Program Files) güncelleme yapılamaz; Vision'ı kendi klasörünüze (ör. Masaüstü ya da `C:\Araclar\Vision`) kopyalayın. Vision'ı paylaşılan klasörün içinden doğrudan çalıştırmayın; o durumda güncelleme yapılmaz.
+Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) hiçbir şey sorulmaz; durum `logs\hatalar.log`'a yazılır. Güncelleme yarıda kalırsa her şey eski haline döner ve Vision kullandığınız sürümle devam eder. Vision'ın bulunduğu klasöre yazma izni yoksa (ör. Program Files) güncelleme yapılamaz; Vision'ı kendi klasörünüze (ör. Masaüstü ya da `C:\Araclar\Vision`) kopyalayın. Vision'ı paylaşılan klasörün içinden doğrudan çalıştırmayın; o durumda güncelleme yapılmaz. (1.11, 1.12'ye geçerken sormadan güncellenir; sormak 1.12 ile geldi.)
 
 **Güncelleme klasörü** ayarlar penceresinde yoktur; `%APPDATA%\TelnetCards\config.xml` içindeki `<GuncellemeKlasoru>` satırındadır (yoksa ilk açılışta eklenir). Satırı boş bırakmak (`<GuncellemeKlasoru />`) güncellemeyi kapatır.
 
@@ -932,7 +932,9 @@ Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) Vision birkaç saniye içinde her
 
 | Konum | İçerik |
 |---|---|
-| `%APPDATA%\TelnetCards\config.xml` | Gruplar, kartlar (adları, hızlı komutları, reboot seçimleri, boot ayarı kayıtları), seri port ayarları ve adları, sol menülerin açık / kapalı durumu, terminal, yakınlaştırma, izleme ve ortak FTP ayarları (otomatik kaydedilir; Dosya Gezgini'nin FTP parolası dosyada tutulmaz — yalnız kullanıcının kaydettiği boot ayarı kayıtlarında kartın `pw` alanı da bulunur). |
+| `%APPDATA%\TelnetCards\*.onceki` | Üç ayar dosyasının yedeği: her dosya için tek yedek, dosyanın bir önceki hali; dosya her yazıldığında yedek eskisiyle güncellenir. Bir dosya okunamazsa ya da kaybolursa Vision onu yedeğinden kendiliğinden geri yükler ve durum çubuğunda bildirir; elle geri dönmek için Vision kapalıyken `.onceki` dosyasının adını asıl dosyanın adı yapın. `config.xml.tasinmadan-once`: üç dosyaya geçişte bir kez saklanan eski tek dosya. |
+| `%APPDATA%\TelnetCards\kartlar.xml`, `boot-kayitlari.xml` | Gruplar ve kartlar (adları, hızlı komutları, reboot seçimleri); kartların kaydedilmiş boot ayarları. |
+| `%APPDATA%\TelnetCards\config.xml` | Seri port ayarları ve adları, sol menülerin açık / kapalı durumu, terminal, yakınlaştırma, izleme ve ortak FTP ayarları (otomatik kaydedilir; Dosya Gezgini'nin FTP parolası dosyada tutulmaz — yalnız kullanıcının kaydettiği boot ayarı kayıtlarında kartın `pw` alanı da bulunur). |
 | `%APPDATA%\TelnetCards\KartKomutGecmisi.txt` | Her kartın kendi komut geçmişi (kartın IP'sine göre; satır başına `IP<sekme>komut`; kart başına en fazla 500, en fazla 64 kart). Otomatik tamamlama ve ↑ / ↓ önce bunu kullanır. |
 | `%APPDATA%\TelnetCards\SeriPortKomutGecmisi.txt` | Her seri portun kendi komut geçmişi (aynı biçim, anahtar port adı). |
 | `%APPDATA%\TelnetCards\SeriKomutGecmisi.txt` | Seri Kanal sekmesinin komut geçmişi: Telnet geçmişinden ayrı, aynı biçimde (satır başına bir komut, en fazla 5.000). |
