@@ -168,7 +168,11 @@ Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uy
 - Dosya exe'den bağımsızdır: yeni bir Vision sürümünü indirip başka bir klasörden çalıştırdığınızda gruplarınız, kartlarınız ve ayarlarınız **aynen gelir**; her sürümde yeniden girmeniz gerekmez.
 - Visual Studio'dan çalıştırılan uygulama (`bin\Debug`) ile `HazirExe` klasöründeki uygulama **aynı** ayar dosyasını kullanır.
 - Bir önceki sürüm ayarları exe'nin yanındaki `Konfig\config.xml` içinde tutuyordu. `%APPDATA%\TelnetCards\config.xml` henüz yoksa, ilk açılışta exe'nin yanındaki `Konfig\config.xml` oraya **kopyalanır**; eski dosya yedek olarak yerinde kalır.
-- Ayarları başka bir bilgisayara taşımak için üç dosyayı kopyalayın; yalnız kart listesini paylaşmak için `kartlar.xml` yeterlidir. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
+- **Ayarları başka bir bilgisayara taşımak** için **Yardım → Ayarları dışa aktar…** kullanın: Vision ayarları, kartlar, boot ayarı kayıtları ve komut geçmişleri tek bir dosyada toplanır (`kullanici_ayarlari_YYYY-AA-GG.zip`; kayıt penceresi Vision'ın klasöründe açılır).
+- Diğer bilgisayarda **Yardım → Ayarları içe aktar…** ile bu dosyayı seçin. Dosya denetlenir; Vision'ın dışa aktardığı bir dosya değilse ya da bozuksa nedeni söylenir ve hiçbir şeye dokunulmaz. Uygunsa içindekiler özetlenir ve sorulur:
+  - **Birleştir** (önerilen): dosyadaki yeni gruplar, kartlar ve boot ayarı kayıtları eklenir, sizinkiler korunur; Vision ayarları dosyadakilerle güncellenir, komut geçmişleri birleşir.
+  - **Değiştir**: bu bilgisayardaki bütün ayarlar dosyadakilerle değiştirilir (bir kez daha onay istenir).
+  - İki durumda da önce mevcut ayarlarınız Vision klasörüne `kullanici_ayarlari_ice_aktarmadan_once_….zip` olarak kendiliğinden kaydedilir; yanlış seçim yaparsanız onu içe aktararak geri dönebilirsiniz. Ardından Vision yeniden başlar ve sonucu söyler. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
 - `%APPDATA%\TelnetCards` klasörüne yazılamıyorsa durum çubuğunda uyarı gösterilir.
 - Dosyalardan biri bozulursa uygulama çökmez: bozuk dosya `.bozuk` uzantısıyla saklanır ve o dosya yedeğinden geri yüklenir (yedek yoksa boş açılır).
 

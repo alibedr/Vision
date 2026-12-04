@@ -968,6 +968,9 @@ namespace Vision
             item("Log klasörünü aç", null, () => OpenFolder(TerminalSnapshot.DefaultFolder, "log klasörü"));
             item("Olay günlükleri klasörünü aç", null, () => OpenFolder(CardEventLog.Folder, "olay günlükleri klasörü"));
             _helpMenu.Items.Add(new ToolStripSeparator());
+            item("Ayarları dışa aktar…", null, ExportSettings);
+            item("Ayarları içe aktar…", null, ImportSettings);
+            _helpMenu.Items.Add(new ToolStripSeparator());
             item("Güncellemeleri denetle", null, async () => { if (_updates != null) await _updates.CheckAsync(false, true); });
             item("Hakkında", null, () => ShowHelp(HelpPage.About));
 
@@ -1220,6 +1223,14 @@ namespace Vision
             _updates.Changed += RefreshUpdateNotice;
             FormClosed += (s2, e2) => _updates.Dispose();
 
+            // İçe aktarılan ayarların sonucu (G63.3)
+            string imported = SettingsTransfer.StartupMessage;
+            SettingsTransfer.StartupMessage = null;
+            if (imported != null)
+                BeginInvoke(new Action(() => ChoiceDialog.Ask(this, "Ayarları içe aktar",
+                    imported.StartsWith("⚠") ? "Ayarlar içe aktarılamadı." : "Ayarlar içe aktarıldı.", imported.TrimStart('⚠', ' '),
+                    new[] { "Tamam" }, 0, -1)));
+
             // Güncellemeden sonraki ilk açılış (G63.2): "Bu sürümde neler yeni" bir kez; kapanınca güncelleme denetimi başlar.
             // Tur açılacaksa (yeni kurulum / yeni tur) pencere gösterilmez, yalnız sürüm işaretlenir.
             AppSettings st = _config.Settings;
@@ -1242,6 +1253,104 @@ namespace Vision
                 _updates.Start();
             };
             w.Start();
+        }
+
+        // ---------- Ayarları dışa / içe aktarma (G63.3) ----------
+
+        private string DataFolder { get { return System.IO.Path.GetDirectoryName(ConfigStore.ResolvePath(out _ignoredFallback)); } }
+        private bool _ignoredFallback;
+
+        private void ExportSettings()
+        {
+            SaveConfig();   // son hal dosyalarda olsun
+            using (var dlg = new SaveFileDialog
+            {
+                Title = "Ayarları dışa aktar",
+                FileName = SettingsTransfer.DefaultFileName(DateTime.Now),
+                InitialDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                Filter = "Vision ayar dosyası (*.zip)|*.zip",
+                DefaultExt = "zip",
+                OverwritePrompt = true,
+            })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    int n = SettingsTransfer.Export(DataFolder, dlg.FileName);
+                    int c = ChoiceDialog.Ask(this, "Ayarları dışa aktar", "Ayarlar dışa aktarıldı.",
+                        System.IO.Path.GetFileName(dlg.FileName) + " (" + n + " dosya: Vision ayarları, kartlar, boot ayarı kayıtları, komut geçmişleri)\n\n" +
+                        "Başka bir bilgisayarda Yardım → Ayarları içe aktar… ile bu dosyayı seçin.",
+                        new[] { "Klasörü aç", "Tamam" }, 1, -1);
+                    if (c == 0) OpenFolderSelecting(dlg.FileName);
+                }
+                catch (Exception ex)
+                {
+                    ErrorText.LogTechnical("ayarlar dışa aktarılamadı", ex);
+                    ChoiceDialog.Ask(this, "Ayarları dışa aktar", "Ayarlar dışa aktarılamadı.",
+                        ErrorText.Describe(ex) + "\n\nSeçtiğiniz klasöre yazma izniniz olduğundan emin olun.", new[] { "Tamam" }, 0, -1);
+                }
+            }
+        }
+
+        private void ImportSettings()
+        {
+            string file;
+            using (var dlg = new OpenFileDialog
+            {
+                Title = "Ayarları içe aktar",
+                InitialDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                Filter = "Vision ayar dosyası (*.zip)|*.zip|Tüm dosyalar|*.*",
+            })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                file = dlg.FileName;
+            }
+            SettingsTransfer.PackageInfo info;
+            try { info = SettingsTransfer.Inspect(file); }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("ayar dosyası denetimi " + file, ex);
+                ChoiceDialog.Ask(this, "Ayarları içe aktar", "Bu dosya içe aktarılamaz.",
+                    ErrorText.Describe(ex) + "\n\nAyarlarınıza dokunulmadı. Yalnız Vision'da Yardım → Ayarları dışa aktar… ile oluşturulan dosyalar içe aktarılabilir.",
+                    new[] { "Tamam" }, 0, -1);
+                return;
+            }
+            string origin = info.ExportedOn != null
+                ? "\n\n" + info.ExportedOn + " bilgisayarında" + (info.ExportedAt != null ? ", " + info.ExportedAt + " tarihinde" : "") +
+                  (info.ExportedVersion != null ? " (Vision " + info.ExportedVersion + ")" : "") + " dışa aktarılmış."
+                : "";
+            int c = ChoiceDialog.Ask(this, "Ayarları içe aktar", "Dosyada: " + info.Summary() + "." + origin,
+                "Birleştir: dosyadaki yeni gruplar, kartlar ve boot ayarı kayıtları eklenir, sizinkiler korunur; Vision ayarları ve " +
+                "komut geçmişleri dosyadakilerle güncellenir.\nDeğiştir: bu bilgisayardaki bütün ayarlar dosyadakilerle değiştirilir.\n\n" +
+                "İki durumda da önce mevcut ayarlarınız Vision klasörüne kendiliğinden kaydedilir; ardından Vision yeniden başlar.",
+                new[] { "Vazgeç", "Değiştir", "Birleştir" }, 2, 1);
+            if (c != 1 && c != 2) return;
+            SettingsTransfer.Mode mode = c == 1 ? SettingsTransfer.Mode.Replace : SettingsTransfer.Mode.Merge;
+            if (mode == SettingsTransfer.Mode.Replace)
+            {
+                int cards = _config.Groups.Sum(g => g.Cards.Count);
+                int sure = ChoiceDialog.Ask(this, "Ayarları değiştir", "Bu bilgisayardaki ayarlar dosyadakilerle değiştirilsin mi?",
+                    "Şu anki " + _config.Groups.Count + " grup ve " + cards + " kartınızdan dosyada olmayanlar listeden kalkar. " +
+                    "Önceki ayarlarınız Vision klasörüne kaydedilir; gerekirse onu içe aktararak geri dönebilirsiniz.",
+                    new[] { "Vazgeç", "Değiştir" }, 0, 1);
+                if (sure != 1) return;
+            }
+            try { SettingsTransfer.Stage(file, DataFolder, mode); }
+            catch (Exception ex)
+            {
+                ErrorText.LogTechnical("ayar içe aktarma hazırlığı", ex);
+                ChoiceDialog.Ask(this, "Ayarları içe aktar", "Ayarlar içe aktarılamadı.", ErrorText.Describe(ex) + "\n\nAyarlarınıza dokunulmadı.",
+                    new[] { "Tamam" }, 0, -1);
+                return;
+            }
+            AppUpdater.RestartAfterExit = true;
+            Close();   // ayarlar yeni açılışta, bu pencere kapandıktan sonra uygulanır
+        }
+
+        private static void OpenFolderSelecting(string file)
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\""); }
+            catch (Exception ex) { ErrorText.LogTechnical("klasör açılamadı", ex); }
         }
 
         /// <summary>"Bu sürümde neler yeni" penceresi (G63.2): güncellemeden sonra ya da Yardım → Sürüm notları.</summary>

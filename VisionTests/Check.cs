@@ -23,6 +23,15 @@ namespace VisionTests
                 throw new CheckFailedException(what + ": beklenen <" + expected + ">, gelen <" + actual + ">");
         }
 
+        /// <summary>Verilen iş T türünde (ya da ondan türeyen) bir hata fırlatmalı.</summary>
+        public static void Throws<T>(System.Action action, string what) where T : System.Exception
+        {
+            try { action(); }
+            catch (T) { return; }
+            catch (System.Exception ex) { throw new CheckFailedException(what + ": beklenen " + typeof(T).Name + ", gelen " + ex.GetType().Name + " (" + ex.Message + ")"); }
+            throw new CheckFailedException(what + ": " + typeof(T).Name + " bekleniyordu, hata yok");
+        }
+
         public static void Null(object value, string what)
         {
             if (value != null) throw new CheckFailedException(what + ": null bekleniyordu, gelen <" + value + ">");

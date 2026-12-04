@@ -36,25 +36,6 @@ durur.
 
 ## Planlanan gruplar
 
-### ⭐ ÖNCELİKLİ — Sürüm ve ayar taşıma (1.13)
-
-*Kaynak:* Ali · 04.12.2026 · **Onaylandı; 1.12 mergelendikten sonra ilk iş olarak yapılacak.** Kararlar aşağıda
-kesinleşmiştir, yeniden sorulmaz. 1 ve 2 yapıldı (G63.2, G63.1). 3. madde için karar (Ali, 04.12.2026): içe aktarırken **Birleştir** (öntanımlı) / **Değiştir** (bir kez daha onay) / **Vazgeç**. Yeni düğme eklenmez; her şey mevcut **Yardım** menüsünde
-(`MainForm.BuildHeaderButtons`).
-
-- [ ] **3) Ayarları dışa / içe aktar** (Yardım menüsü: **Ayarları dışa aktar…**, **Ayarları içe aktar…**).
-  - **Dışa aktar:** `%APPDATA%\TelnetCards` içindeki **bütün xml ve txt dosyaları** (Vision ayarları `config.xml`,
-    `kartlar.xml`, `boot-kayitlari.xml`, komut geçmişleri `*.txt`) tek dosyada: `kullanici_ayarlari_YYYY-AA-GG.zip`.
-    Kayıt penceresi Vision'ın klasöründe açılır. `.onceki` / `.bozuk` / `.tasinmadan-once` alınmaz.
-  - **İçe aktar:** dosya seçilir; biçimi ve içindeki xml'ler denetlenir (`ConfigStore` ile okunabiliyor mu). Uygun
-    değilse hata verilir ve **hiçbir şeye dokunulmaz**. Uygunsa özet gösterilir ("3 grup, 24 kart, 11 boot kaydı").
-  - İçe aktarmadan önce mevcut ayarlar kendiliğinden dışa aktarılır (geri dönülebilsin).
-  - **Kartlar birleştirilir:** eksik grup / kart / boot kaydı eklenir, var olanlar korunur (`ConfigStore.MergeGroups`
-    ile aynı kural: grup adı + port, kart IP'si, kayıt adı).
-  - **Vision ayarları da alınır** (kullanıcı kendi ayarlarını istiyor). **Komut geçmişleri de alınır** (birleştirme
-    kuralı: kart başına geçmişler eklenir, yinelenen satır alınmaz).
-  - Sonra Vision kendini yeniden başlatır (`AppUpdater.RestartAfterExit` gibi).
-
 ### Dosya aktarımı (1.12 adayı)
 
 İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.

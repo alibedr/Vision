@@ -326,7 +326,7 @@ namespace Vision
             catch (Exception ex)
             {
                 ErrorText.LogTechnical("güncelleme: yeni sürüm başlatılamadı", ex);
-                MessageBox.Show("Vision güncellendi ama yeniden başlatılamadı. Lütfen Vision'ı yeniden açın.\n\n" + ex.Message,
+                MessageBox.Show("Vision yeniden başlatılamadı. Lütfen Vision'ı yeniden açın.\n\n" + ex.Message,
                                 "Vision", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }

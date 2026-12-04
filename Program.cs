@@ -24,6 +24,8 @@ namespace Vision
                 bool fallback;
                 string path = ConfigStore.ResolvePath(out fallback);
                 ConfigStore.MigrateIfMissing(path);
+                // Bekleyen ayar içe aktarması (G63.3): eski Vision kapandıktan sonra, ayarlar okunmadan önce uygulanır
+                SettingsTransfer.StartupMessage = SettingsTransfer.ApplyPending(path, AppDomain.CurrentDomain.BaseDirectory);
                 ConfigStore.RemoveOldDailyBackups(path);   // yedek olarak yalnız .onceki tutulur (G62.3)
                 string recoveredFrom;
                 bool readFailed;

@@ -642,7 +642,7 @@ namespace Vision
         }
 
         /// <summary>Eski biçimdeki grupları ekler: aynı adlı grup varsa kartları birleştirilir, aynı IP'li kart yeniden eklenmez.</summary>
-        private static void MergeGroups(List<CardGroup> into, List<CardGroup> from)
+        internal static void MergeGroups(List<CardGroup> into, List<CardGroup> from)
         {
             foreach (CardGroup g in from)
             {
