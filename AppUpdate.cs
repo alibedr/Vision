@@ -35,7 +35,28 @@ namespace Vision
     public static class AppUpdater
     {
         /// <summary>config.xml'de değer yoksa yazılan güncelleme klasörü.</summary>
-        public const string DefaultFolder = @"\\18.210.6.81\Vision\";
+        public const string DefaultFolder = @"\\18.210.6.81\HSEIR\Vision\";
+
+        /// <summary>1.11 ve 1.12'nin ilk derlemelerindeki varsayılan klasör; config.xml'de bu yazıyorsa yenisiyle değiştirilir.</summary>
+        public const string OldDefaultFolder = @"\\18.210.6.81\Vision\";
+
+        /// <summary>
+        /// Ayardaki klasör eski varsayılansa yeni varsayılanı döndürür, değilse olduğu gibi. Büyük / küçük harf ve sondaki "\"
+        /// fark etmez (paylaşım adı Windows'ta "HSEIR" ya da "hseir" görünebilir; ikisi aynı klasördür).
+        /// </summary>
+        public static string MigrateFolder(string folder)
+        {
+            if (folder == null) return null;
+            return SameFolder(folder, OldDefaultFolder) ? DefaultFolder : folder;
+        }
+
+        /// <summary>İki klasör yolu aynı mı (büyük / küçük harf ve sondaki ayırıcı fark etmez).</summary>
+        public static bool SameFolder(string a, string b)
+        {
+            if (a == null || b == null) return false;
+            return string.Equals(a.Trim().TrimEnd('\\', '/'), b.Trim().TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        }
+
         public const string OldSuffix = ".eski";
         public const string StagingFolderName = "_guncelleme";
         public const string LogsFolderName = "logs";

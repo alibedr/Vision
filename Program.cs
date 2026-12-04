@@ -33,9 +33,11 @@ namespace Vision
                 Theme.Initialize(st.UiThemeId, st.EffectiveThemeColors());
                 // Güncelleme klasörü (G61.8): config.xml'de yoksa varsayılan yazılır; boşsa güncelleme kapalı.
                 // Yalnız config.xml sorunsuz okunduysa yazılır (okunamayan dosyanın üzerine boş ayar yazılmasın, G62.3)
-                if (st.UpdateFolder == null && recoveredFrom == null && !readFailed && System.IO.File.Exists(path))
+                // Eski varsayılan klasör (\\18.210.6.81\Vision\) yenisine (\\18.210.6.81\HSEIR\Vision\) çevrilir.
+                string folder = st.UpdateFolder == null ? AppUpdater.DefaultFolder : AppUpdater.MigrateFolder(st.UpdateFolder);
+                if (folder != st.UpdateFolder && recoveredFrom == null && !readFailed && System.IO.File.Exists(path))
                 {
-                    st.UpdateFolder = AppUpdater.DefaultFolder;
+                    st.UpdateFolder = folder;
                     try { ConfigStore.Save(cfg, path); }
                     catch (Exception ex) { ErrorText.LogTechnical("güncelleme klasörü config.xml'e yazılamadı", ex); }
                 }

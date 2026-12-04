@@ -141,6 +141,17 @@ namespace VisionTests
         }
 
         [Test]
+        public void Klasor_EskiVarsayilanYenisineCevrilir()
+        {
+            Check.Equal(@"\\18.210.6.81\HSEIR\Vision\", AppUpdater.DefaultFolder, "yeni varsayılan");
+            Check.Equal(AppUpdater.DefaultFolder, AppUpdater.MigrateFolder(@"\\18.210.6.81\Vision\"), "eski varsayılan");
+            Check.Equal(AppUpdater.DefaultFolder, AppUpdater.MigrateFolder(@"\\18.210.6.81\vision"), "harf ve sondaki \\ fark etmez");
+            Check.Equal(@"\\baska\klasor", AppUpdater.MigrateFolder(@"\\baska\klasor"), "elle yazılan klasör değişmez");
+            Check.Equal("", AppUpdater.MigrateFolder(""), "boş: güncelleme kapalı kalır");
+            Check.True(AppUpdater.SameFolder(@"\\18.210.6.81\HSEIR\Vision\", @"\\18.210.6.81\hseir\vision"), "HSEIR = hseir");
+        }
+
+        [Test]
         public void Yollar()
         {
             Check.Equal("18.210.6.81", AppUpdater.UncHost(@"\\18.210.6.81\Vision\"), "UNC sunucu");

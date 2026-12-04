@@ -1192,7 +1192,7 @@ namespace Vision
                 t.Start();
             }
             // Yeni sürüm (G62.4): pencere açıldıktan sonra arka planda bakılır; varsa önde bir pencere sorar
-            AppUpdater.CheckAfterShown(this, _config.Settings.UpdateFolder ?? AppUpdater.DefaultFolder);
+            AppUpdater.CheckAfterShown(this, _config.Settings.UpdateFolder == null ? AppUpdater.DefaultFolder : AppUpdater.MigrateFolder(_config.Settings.UpdateFolder));
         }
 
         /// <summary>Denetimlerin ekrandaki birleşik alanı (görünmeyenler atlanır); hiçbiri görünmüyorsa null.</summary>

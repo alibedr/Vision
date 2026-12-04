@@ -909,7 +909,7 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 
 ## Otomatik güncelleme
 
-Vision açıldıktan sonra arka planda paylaşılan güncelleme klasörüne (`\\18.210.6.81\Vision\`) bakar. Orada kullandığınızdan yeni bir sürüm varsa önde bir pencere sorar: **"Vision 1.13 hazır (kullandığınız sürüm 1.12). Şimdi güncellensin mi?"**
+Vision açıldıktan sonra arka planda paylaşılan güncelleme klasörüne (`\\18.210.6.81\HSEIR\Vision\`) bakar. (1.12'den önce klasör `\\18.210.6.81\Vision\` idi; ayarlarda eski klasör yazıyorsa Vision onu kendiliğinden yenisiyle değiştirir. Paylaşım adının büyük ya da küçük harfle görünmesi, ör. `HSEIR` / `hseir`, fark etmez.) Orada kullandığınızdan yeni bir sürüm varsa önde bir pencere sorar: **"Vision 1.13 hazır (kullandığınız sürüm 1.12). Şimdi güncellensin mi?"**
 
 - **Güncelle**: ilerleme çubuğuyla yeni sürüm yüklenir; bitince Vision ayarlarını kaydedip kapanır ve yeni sürümle kendiliğinden yeniden açılır. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
 - **Şimdi değil**: kullandığınız sürümle devam edersiniz; Vision bir sonraki açılışta yine sorar.
