@@ -1,4 +1,4 @@
-# Vision 1.12 — Sürüm notları
+# Vision 1.13 — Sürüm notları
 
 **Yayın tarihi:** 04.12.2026
 
@@ -23,33 +23,16 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 ## Bu sürümde yeni
 
-- **Boot ayarları ikinci, görünmeyen bağlantıdan.** `bspBootChange` / `bootChange` yazınca komut terminale gitmez, Boot
-  ayarları penceresi açılır. Vision karta ayrı bir telnet bağlantısı açar; kartın logları araya girmez. Bütün alanlar
-  (boş olanlar dahil) önce hızlıca okunur; değere tıklayıp yerinde düzenlersiniz. **Karta uygula (Ctrl+S)** yalnız
-  değişen alanları yazar, kartı yeniden okuyup doğrular. Genel komut çubuğundan açılan çok kartlı pencere de böyle.
-- **Uygulamadan sonra yeniden başlatma sorusu.** Ayar doğrulanınca **Şimdi değil / Yeniden başlat / Temizleyip yeniden
-  başlat** sorulur; yeniden başlatılacaksa **reboot** mu **reboot 2** mi gideceğini siz seçersiniz. Boot ayarı
-  kayıtlarında da aynı.
-- **Boot ayarı kayıtları daha hızlı.** "Karttaki (şu an)" sütunu, karta yazma ve kontrol etme de ikinci bağlantıyı
-  kullanır.
-- **Ayarlar üç dosyada.** `config.xml` (Vision ayarları), `kartlar.xml` (gruplar ve kartlar), `boot-kayitlari.xml`
-  (kaydedilmiş boot ayarları). Yalnız değişen dosya yazılır; biri bozulsa diğerleri etkilenmez. Eski `config.xml`'deki
-  kartlar ve kayıtlar ilk açılışta kendiliğinden taşınır (eski dosya `config.xml.tasinmadan-once` olarak saklanır).
-- **Ayar yedeği.** Her dosyanın bir önceki hali (`.onceki`) saklanır; bir dosya okunamazsa Vision onu yedeğinden
-  kendiliğinden geri yükler ve durum çubuğunda bildirir.
-- **Güncelleme önce sorar.** Yeni sürüm bulununca **Güncelle** / **Şimdi değil** sorulur; "Şimdi değil" derseniz her
-  açılışta yeniden sorar. Güncellemede ilerleme çubuğu görünür, bitince Vision kendiliğinden kapanıp yeniden açılır.
-- **Yeni güncelleme klasörü:** `\\18.210.6.81\HSEIR\Vision\` (eski klasör ayarlarda yazıyorsa kendiliğinden değişir;
-  büyük / küçük harf fark etmez).
-- **Kart Dosya Gezgini'nde erişilemeyen cihazlar listeden kalkar.** Liste yine beklemeden gelir; ardından cihazlar arka
-  planda, ikinci bağlantıdan denenir ve girilemeyenler birer birer kalkar. Alt satırda kaç cihazın gizlendiği yazar
-  (üzerine gelince adları ve dönüş değerleri). **Yenile (F5)** yeniden denetler.
-- **Dönüş değeri doğru okunuyor.** Kartın `value = 4294967295 = 0xffffffff` diye yazdığı `-1` artık okunuyor;
-  "kartın cevabında dönüş değeri bulunamadı" yerine gerçek hata kodu görünür.
-- **Sentinel log basmıyor.** Sentinel başlatılınca kartın sayfası arka planda açık tutulur (en fazla 8 kart); kart
-  terminale "Browser bağlandı / bağlantısı kapandı" yazmaz. Sentinel sekmesine geçince sayfa hemen görünür.
-- **Düzeltmeler:** Komut geçmişi penceresinde (Ctrl+R) sayaç yazısı düğmelerin üstüne binmez; uygulama turunun karta
-  bağlanma adımı düzeltildi.
+- **Bu sürümde neler yeni penceresi.** Güncellemeden sonraki ilk açılışta yeni sürümde gelenler bir kez gösterilir
+  (birkaç sürüm atladıysanız onların özetleri de). **Kapat** ile devam edersiniz; notlara istediğiniz zaman
+  **Yardım → Sürüm notları** ile ulaşabilirsiniz.
+- **Açık kalan Vision da yeni sürümü haber verir.** Vision açık kaldıkça güncelleme klasörüne günde bir kez bakar. Yeni
+  sürüm varsa pencere açılmaz: **Yardım** düğmesinde sarı bir bildirim noktası yanar, menünün en üstünde **"Yeni sürüm
+  var — Güncelle…"** çıkar. **Yardım → Güncellemeleri denetle** ile hemen de baktırabilirsiniz.
+- **Ayarları başka bilgisayara taşıma.** **Yardım → Ayarları dışa aktar…** Vision ayarlarını, kartları, boot ayarı
+  kayıtlarını ve komut geçmişlerini tek bir dosyada toplar. Diğer bilgisayarda **Yardım → Ayarları içe aktar…** ile bu
+  dosyayı seçin: **Birleştir** (sizin kartlarınız korunur, yeniler eklenir) ya da **Değiştir** (her şey dosyadaki gibi
+  olur). Önce mevcut ayarlarınız kendiliğinden kaydedilir, sonra Vision yeniden başlar.
 
 ## Önemli notlar
 
@@ -68,6 +51,7 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 | Sürüm | Değişiklikler |
 |---|---|
+| 1.12 | Boot ayarları ikinci (görünmeyen) bağlantıdan: bütün alanlar önce okunur, yerinde düzenlenir, **Karta uygula** değişenleri yazıp doğrular; ardından yeniden başlatma sorusu (reboot / reboot 2). Ayarlar üç dosyada (`config.xml`, `kartlar.xml`, `boot-kayitlari.xml`) ve her birinin önceki hali yedekli. Güncelleme önce sorar; yeni güncelleme klasörü `\\18.210.6.81\HSEIR\Vision\`. Kart Dosya Gezgini'nde erişilemeyen cihazlar listeden kalkar. Kartın işaretsiz yazdığı dönüş değerleri okunur. Sentinel sayfası arka planda açık; kart "Browser bağlandı / kapandı" logu basmaz. |
 | 1.11 | Otomatik güncelleme (paylaşılan klasörden açılışta); tamamlama, ↑ / ↓ ve geçmiş önce o kartın geçmişinden (kart başına kalıcı), Tab ile eşleşmeler arasında gezinme, Komut Kütüphanesi'nden öneri; terminalde arama (Ctrl+F); Kart Dosya Gezgini'nde sütuna göre sıralama ve klasörde arama; klasör silme / taşımada EFI taraması kaldırıldı; "Seri Kanal"; açılamayan dosyalar hatalar.log'a. |
 | 1.10.1 | 1.10'un hata düzeltmesi: aynı dosya / klasör aynı anda birden çok karta yüklenebiliyor (FTP'de her yüklemeye özel geçici ad); aktarım pencerelerinde kartın IP'si ve adı. |
 | 1.10 | Seri sekmesi TeraTerm'e yaklaştı: BIOS / boot manager tam ekran görünür (Ekran görünümü), Telnet'teki gibi alt komut satırı, F1–F12 / Home / End / PgUp / PgDn karta gider, Delete = DEL, Backspace = BS, Ctrl+C / Ctrl+V, yukarıdayken ekran kaymaz, UTF-8, çok satırlı yapıştırmada onay; ekran kayıtları `logs\TelnetLoglari` ve `logs\SeriKanalLoglari` altında; Tamam / Vazgeç pencerelerinde Enter ve Esc. |
