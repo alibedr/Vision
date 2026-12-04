@@ -1377,7 +1377,8 @@ namespace Vision
                 Title = "Karta bağlanın",
                 Body = () => "Bağlantı kurulunca tur kart penceresini anlatmaya geçer. Kart şu an erişilemiyorsa \"Bu adımı geç\" ile devam edin; " +
                              "bağlantı gerektiren adımlar atlanır.",
-                Task = "Eklediğiniz karta çift tıklayın: kart ekranda açılır ve bağlanır.",
+                Task = "Eklediğiniz karta çift tıklayın: kart ekranda açılır (çift tık bağlanmaz). Sonra kart penceresinin başlığındaki " +
+                       "Bağlantı Kur düğmesine basın ya da listede karta sağ tıklayıp Bağlan'ı seçin.",
                 Target = () => TourRect(_explorer.TourTree),
                 WaitFor = () =>
                 {
