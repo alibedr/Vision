@@ -295,6 +295,9 @@ namespace Vision
         /// açılır. Tura yeni adımlar eklendiğinde CurrentTourVersion artırılırsa tur yeniden gösterilir.
         /// </summary>
         public int TourVersionSeen { get; set; }
+
+        /// <summary>"Bu sürümde neler yeni" penceresinin en son gösterildiği sürüm (G63.2); yoksa null.</summary>
+        [XmlElement("SonGosterilenSurum")] public string LastSeenVersion { get; set; }
         public const int CurrentTourVersion = 2;
         private const int CurrentDefaultsRevision = 1;
 
@@ -639,7 +642,7 @@ namespace Vision
         }
 
         /// <summary>Eski biçimdeki grupları ekler: aynı adlı grup varsa kartları birleştirilir, aynı IP'li kart yeniden eklenmez.</summary>
-        private static void MergeGroups(List<CardGroup> into, List<CardGroup> from)
+        internal static void MergeGroups(List<CardGroup> into, List<CardGroup> from)
         {
             foreach (CardGroup g in from)
             {

@@ -338,7 +338,7 @@ namespace Vision
         /// önceden yalnız koyu / açık için sabit renkler vardı; Dracula, Solarized gibi temalarda yardım sayfası pencerenin
         /// geri kalanından farklı renkte görünüyordu. Sayfa her açılışta o anki temayla oluşturulur.
         /// </summary>
-        private static string Page(string body)
+        internal static string Page(string body)
         {
             string bg = Theme.Hex(Theme.Window), text = Theme.Hex(Theme.Text), muted = Theme.Hex(Theme.TextMuted);
             string border = Theme.Hex(Theme.Border), accent = Theme.Hex(Theme.Accent), input = Theme.Hex(Theme.Input);

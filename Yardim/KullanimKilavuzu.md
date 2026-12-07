@@ -168,7 +168,11 @@ Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uy
 - Dosya exe'den bağımsızdır: yeni bir Vision sürümünü indirip başka bir klasörden çalıştırdığınızda gruplarınız, kartlarınız ve ayarlarınız **aynen gelir**; her sürümde yeniden girmeniz gerekmez.
 - Visual Studio'dan çalıştırılan uygulama (`bin\Debug`) ile `HazirExe` klasöründeki uygulama **aynı** ayar dosyasını kullanır.
 - Bir önceki sürüm ayarları exe'nin yanındaki `Konfig\config.xml` içinde tutuyordu. `%APPDATA%\TelnetCards\config.xml` henüz yoksa, ilk açılışta exe'nin yanındaki `Konfig\config.xml` oraya **kopyalanır**; eski dosya yedek olarak yerinde kalır.
-- Ayarları başka bir bilgisayara taşımak için üç dosyayı kopyalayın; yalnız kart listesini paylaşmak için `kartlar.xml` yeterlidir. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
+- **Ayarları başka bir bilgisayara taşımak** için **Yardım → Ayarları dışa aktar…** kullanın: Vision ayarları, kartlar, boot ayarı kayıtları ve komut geçmişleri tek bir dosyada toplanır (`kullanici_ayarlari_YYYY-AA-GG.zip`; kayıt penceresi Vision'ın klasöründe açılır).
+- Diğer bilgisayarda **Yardım → Ayarları içe aktar…** ile bu dosyayı seçin. Dosya denetlenir; Vision'ın dışa aktardığı bir dosya değilse ya da bozuksa nedeni söylenir ve hiçbir şeye dokunulmaz. Uygunsa içindekiler özetlenir ve sorulur:
+  - **Birleştir** (önerilen): dosyadaki yeni gruplar, kartlar ve boot ayarı kayıtları eklenir, sizinkiler korunur; Vision ayarları dosyadakilerle güncellenir, komut geçmişleri birleşir.
+  - **Değiştir**: bu bilgisayardaki bütün ayarlar dosyadakilerle değiştirilir (bir kez daha onay istenir).
+  - İki durumda da önce mevcut ayarlarınız Vision klasörüne `kullanici_ayarlari_ice_aktarmadan_once_….zip` olarak kendiliğinden kaydedilir; yanlış seçim yaparsanız onu içe aktararak geri dönebilirsiniz. Ardından Vision yeniden başlar ve sonucu söyler. **FTP parolası** Windows kullanıcınıza bağlı şifrelendiği için başka bir kullanıcıda / bilgisayarda yeniden girilmelidir.
 - `%APPDATA%\TelnetCards` klasörüne yazılamıyorsa durum çubuğunda uyarı gösterilir.
 - Dosyalardan biri bozulursa uygulama çökmez: bozuk dosya `.bozuk` uzantısıyla saklanır ve o dosya yedeğinden geri yüklenir (yedek yoksa boş açılır).
 
@@ -914,6 +918,10 @@ Vision açıldıktan sonra arka planda paylaşılan güncelleme klasörüne (`\\
 
 - **Güncelle**: ilerleme çubuğuyla yeni sürüm yüklenir; bitince Vision ayarlarını kaydedip kapanır ve yeni sürümle kendiliğinden yeniden açılır. Kartlarınız, ayarlarınız, komut geçmişiniz (AppData'da) ve `logs` klasörü değişmez. Sürüm klasöründe sürüm notları varsa **Neler yeni** bağlantısı görünür.
 - **Şimdi değil**: kullandığınız sürümle devam edersiniz; Vision bir sonraki açılışta yine sorar.
+
+Güncellemeden sonraki **ilk açılışta** **"Bu sürümde neler yeni"** penceresi bir kez açılır: yalnız bu sürümde gelenler **Eklenenler**, **Değişenler** ve **Düzeltilenler** başlıkları altında kısa maddelerle listelenir; **Kapat** ile devam edersiniz. Aynı notlara istediğiniz zaman **Yardım → Sürüm notları** ile ulaşabilirsiniz.
+
+**Vision açık kaldıkça** güncelleme klasörüne **günde bir kez** yeniden bakılır. Yeni sürüm bulunursa pencere açılmaz, işinizi bölmez: sağ üstteki **Yardım** düğmesinde sarı bir **bildirim noktası** yanar ve Yardım menüsünün en üstünde **"Yeni sürüm var: Vision 1.x — Güncelle…"** satırı çıkar; tıklayınca yukarıdaki Güncelle / Şimdi değil penceresi açılır. Beklemek istemezseniz **Yardım → Güncellemeleri denetle** ile hemen baktırabilirsiniz; Vision güncelse ya da klasöre ulaşılamıyorsa bunu söyler.
 
 Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) hiçbir şey sorulmaz; durum `logs\hatalar.log`'a yazılır. Güncelleme yarıda kalırsa her şey eski haline döner ve Vision kullandığınız sürümle devam eder. Vision'ın bulunduğu klasöre yazma izni yoksa (ör. Program Files) güncelleme yapılamaz; Vision'ı kendi klasörünüze (ör. Masaüstü ya da `C:\Araclar\Vision`) kopyalayın. Vision'ı paylaşılan klasörün içinden doğrudan çalıştırmayın; o durumda güncelleme yapılmaz. (1.11, 1.12'ye geçerken sormadan güncellenir; sormak 1.12 ile geldi.)
 
