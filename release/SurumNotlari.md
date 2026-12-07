@@ -1,6 +1,6 @@
 # Vision 1.13 — Sürüm notları
 
-**Yayın tarihi:** 04.12.2026
+**Yayın tarihi:** 07.12.2026
 
 Bu klasörde Vision'ın yalnız **güncel sürümü** bulunur. Eski sürümler kullanılmamalıdır: her sürüm, öncekilerin hatalarını
 düzeltip iyileştirmelerini içerir.
