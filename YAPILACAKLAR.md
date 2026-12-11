@@ -78,6 +78,28 @@ durur.
     klasörde mi, gün / ay alt klasörlerinde mi; dosya adı örneği; klasör başına dosya sayısı; tarih aralığıyla arama
     gerekiyor mu.
 
+### PDU sekmesi (Şalter'in Vision'a taşınması)
+
+- [ ] **Şalter'in yaptıklarını Vision'da ayrı bir "PDU" sekmesine almak; Şalter'i kaldırmak**
+  - *Kaynak:* Ekip içi görüşme (Ali) · 11.12.2026
+  - *İstek:* Vision'da kartlarla çalışırken PDU üzerinden güç açıp kapatmak için ayrı bir uygulama (Şalter) açılmasın.
+    Hangar bütün uygulamaları bir arada gösteriyor; buna rağmen kart işiyle güç işini tek yerde toplamak isteniyor.
+  - *Kapsam:* Sentinel ve Kart Dosya Gezgini gibi ayrı bir sekme. Şalter'deki mantık birebir gösterilir; yeni özellik
+    eklenmez. Telnet ekranına dokunulmaz (kart penceresine güç düğmesi eklenmez).
+  - *Tasarım notları:*
+    - PDU kodu Vision içinde ayrı bir modül olarak durur; Vision'ın geri kalanına bağımlı olmaz.
+    - Şalter'den önceki PDU uygulaması sürekli exception verip kapanıyordu; Şalter bu yüzden yazıldı. PDU modülündeki
+      bir hata Vision'ı (açık telnet / seri oturumlarını) düşürmemeli: her PDU işlemi kendi hata yakalamasıyla, hata
+      sekmede mesaj olarak görünür.
+    - PDU bağlantıları zaman aşımlı ve arka planda; erişilemeyen bir PDU arayüzü dondurmamalı.
+    - Yetki tanımı yok: herkes kendi PDU'suna bağlanıp kontrol eder.
+    - Kapatma / power cycle öncesinde PDU adı (IP) ve priz numarasını gösteren onay penceresi (yanlış PDU / prize işlem
+      yapmayı önlemek için).
+  - *Geçiş:* Bir süre Şalter ile birlikte kullanılır; sekme sorunsuz çalışınca Hangar'daki Şalter kaldırılır.
+  - *Açık soru:* PDU işlemleri için olay günlüğü (kim, ne zaman, hangi PDU / prizde ne yaptı) tutulsun mu? Karar
+    verilmedi.
+  - *Önce gereken:* Şalter'in kaynak kodu ve kullandığı PDU modeli / bağlantı yöntemi (Vision reposunda yok).
+
 ### Altyapı
 
 - [ ] **Çok kartlı kullanımda performans**
