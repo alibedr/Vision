@@ -99,6 +99,25 @@ durur.
     Gezgini araması, geçmiş penceresi). Seri ekran görünümü hariç: orada tuşlar doğrudan karta gidiyor.
 
 
+- [ ] **"Yerel eko" düğmesi kaldırılsın; davranış her zaman kapalı**
+  - *Kaynak:* Ali · 11.12.2026
+  - *Neden:* Düğme, komutu yankılamayan cihazlar için (klasik terminal ayarı). Kartlar komutu kendisi yankılıyor;
+    Ali hep kapalı kullanıyor, ekran düzgün. Kapalıyken ekranda kartın gerçekten aldığı görünür, Vision'ın ayıklama
+    katmanı (`EchoFilter`, G4.3) devreye girmez.
+  - *Önce:* Varsayılan bugün açık. Bir iki kişi kendi kartında kapatıp denesin (komut ekranda bir kez görünüyor mu).
+  - *Yapılacak:* Üst çubuktan `_echo` kalkar; `config.xml`'deki `LocalEcho` okunur ama yok sayılır (eski ayarlar
+    bozulmaz). Kullanım kılavuzu ("Yerel eko" bölümü, sorun giderme satırı) ve tur güncellenir. Zaman damgası
+    düğmesi yerinde kalır.
+- [ ] **(Ekibe sorulacak) "Dönüş değerlerini ayır" paneliyle birlikte kaldırılsın mı?**
+  - *Kaynak:* Ali · 11.12.2026
+  - *Durum:* Ali kapalı kullanıyor, son dönemde ihtiyaç duymadı. Varsayılan açık olduğu için başkaları farkında
+    olmadan kullanıyor olabilir.
+  - *Önce:* Ekibe sorulacak: "Kart penceresindeki Dönüş paneline bakan var mı?"
+  - *Kimse kullanmıyorsa:* Düğme, kart başına Dönüş paneli ve ayıklama (`CommandResponses`,
+    `SeparateReturnValues`, G17.8) kaldırılır; `config.xml`'deki değer yok sayılır. Dönüş değerleri terminalde
+    komutun altında kalır.
+  - *Kullanan çıkarsa:* Özellik kalır, düğme üst çubuktan Dönüş panelinin içine taşınır.
+
 ### Kart Dosya Gezgini
 
 - [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
