@@ -52,6 +52,30 @@ durur.
   - *İstenen:* Önce reboot gönderilir (ekran bir üstteki maddedeki gibi veri yazmayı bırakır), sonra temizlenir.
     Genel komut çubuğunda da aynı sıra (`GlobalCommandBar.RunRebootAsync`, G50.2). Bir üstteki maddeyle birlikte
     yapılmalı.
+- [ ] **Fareyle seçim yaparken yeni satır gelince seçim bozuluyor (Telnet ekranı)**
+  - *Kaynak:* Ali · 14.12.2026
+  - *Sorun:* Kopyalamak için sol tık basılı satırlar seçilirken karta yeni satır düşerse ekran kaymıyor, alttaki
+    "yeni satırlar" sayacı artıyor, ama o ana kadarki seçim gidiyor ve seçim farenin son kaldığı yerden yeniden
+    başlıyor. Satırlar art arda gelince seçim her seferinde yarım kalıyor ya da sıfırlanıyor.
+  - *Nedeni:* `CardView.AppendOutputInner` ekleme sırasında seçimi kaydedip programla geri koyuyor
+    (`_output.Select`); fare tuşu basılıyken bu, Windows'un sürükleyerek seçme durumunu (seçimin başlangıç noktası)
+    sıfırlıyor.
+  - *İstenen:* Fare tuşu terminalde basılı tutulurken gelen veri ekrana eklenmez, bekletilir; fare bırakılınca
+    birlikte eklenir (hiçbir şey kaybolmaz; terminal log dosyası bağlantı tarafında yazıldığı için etkilenmez).
+    Bekleyen satırlar "↓ Yeni satırlar (N)" göstergesinde sayılmaya devam eder.
+  - *Ayrıca:* Seri terminalde de aynı durum var mı bakılmalı.
+- [ ] **Sol menü listelerinde yanıp sönme (Komut Kütüphanesi ve Telnet kart ağacı)**
+  - *Kaynak:* Ali · 14.12.2026
+  - *Sorun:* Komut Kütüphanesi'nde seçili komut varken fare diğer komutların üzerinde gezdirilince seçili satır
+    yanıp sönüyor gibi görünüyor. Telnet sekmesinde sol menüde başka bir gruba / karta tıklanınca hem önceki seçili
+    hem yeni tıklanan yanıp sönüyor; geçiş yumuşak değil.
+  - *Muhtemel nedeni:* İki liste de sahibi çizilen (owner-draw) Windows denetimi; satır yeniden çizilirken önce zemin
+    siliniyor sonra çiziliyor, arada çift tampon yok.
+    - Kart ağacı (`CardExplorer.ExplorerTree`): `SetStyle(OptimizedDoubleBuffer)` TreeView'da etkisiz; TreeView'ın
+      kendi çift tamponu (`TVS_EX_DOUBLEBUFFER`, `TVM_SETEXTENDEDSTYLE`) açılmalı.
+    - Komut Kütüphanesi (`CommandLibraryView.TreeListBox`): liste kutusunda çift tampon yok; eklenmeli ve fare
+      gezerken yalnız değişen satırların (eski / yeni üzerine gelinen) çizildiği doğrulanmalı.
+  - *Not:* Aynı yöntemle birlikte yapılır. Titreme Windows'a özgü; düzeltme gerçek bilgisayarda gözle doğrulanmalı.
 
 ---
 
