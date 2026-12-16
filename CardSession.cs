@@ -35,6 +35,7 @@ namespace Vision
         private readonly object _lock = new object();
         private readonly StringBuilder _history = new StringBuilder();
         private readonly StringBuilder _viewPending = new StringBuilder();
+        private int _viewPendingLines;   // _viewPending içindeki '\n' sayısı (G64.3)
         private bool _viewAttached;
         private bool _atLineStart = true;
         private StreamWriter _log;
@@ -52,6 +53,11 @@ namespace Vision
         private bool _ownRebootRetry;               // bu kesintiyi kendi reboot'umuz başlattı: sık dene (G53)
         private DateTime? _plannedRebootUtc;        // karta en son reboot benzeri komutun gönderildiği an
         private string _plannedRebootCommand;
+        // Reboot gönderildi, bağlantı henüz düşmedi (G64.1): durum hemen "yeniden başlatılıyor" olur, karttan gelen veri
+        // ekrana yazılmaz (kartın kapanırken bastıkları akmaz). Kart süresinde kopmazsa bekletilen çıktı ekrana verilir.
+        private bool _awaitingRebootDrop;
+        private readonly StringBuilder _rebootHeld = new StringBuilder();
+        private const int MaxRebootHeldChars = 1000000;
         private readonly LineNormalizer _normalizer = new LineNormalizer();
         private readonly EchoFilter _echoFilter = new EchoFilter();
         private DateTime? _connectedSinceUtc;
@@ -320,7 +326,12 @@ namespace Vision
             _stablePendingSinceUtc = null;
             _flaps = 0;
             _outageIsReboot = false;
+            _awaitingRebootDrop = false;
+            _rebootHeld.Clear();
         }
+
+        /// <summary>Reboot gönderildi, bağlantının düşmesi bekleniyor mu (G64.1)?</summary>
+        public bool AwaitingRebootDrop { get { lock (_lock) return _awaitingRebootDrop; } }
 
         /// <summary>Kesinti dönemi sürüyor mu (ilk kopmadan kalıcı yeniden bağlantıya kadar)?</summary>
         public bool InOutage { get { lock (_lock) return _droppedAtUtc.HasValue; } }
@@ -337,11 +348,15 @@ namespace Vision
             DateTime now = DateTime.UtcNow;
             ConnectionMonitorOptions o = Monitor;
             bool auto = o.AutoReconnect;
-            bool flap, reboot;
+            bool flap, reboot, wasAwaiting;
             string rebootCmd;
             DateTime rebootAt;
             lock (_lock)
             {
+                // Reboot'tan sonra bekletilen çıktı atılır: kart yeniden başladı (G64.1)
+                wasAwaiting = _awaitingRebootDrop;
+                _awaitingRebootDrop = false;
+                _rebootHeld.Clear();
                 // Yeniden bağlanıp kalıcı sayılmadan tekrar koptu: aynı kesintinin devamı (sessiz)
                 flap = _stablePendingSinceUtc.HasValue && _droppedAtUtc.HasValue;
                 _stablePendingSinceUtc = null;
@@ -376,8 +391,8 @@ namespace Vision
             }
             if (reboot)
             {
-                // Bizim gönderdiğimiz reboot: kırmızı uyarı yok (G52)
-                AppendSystem("Kart yeniden başlatılıyor (\"" + rebootCmd + "\", " + rebootAt.ToLocalTime().ToString("HH:mm:ss") +
+                // Bizim gönderdiğimiz reboot: kırmızı uyarı yok (G52). Satır reboot gönderilirken yazıldıysa tekrar yazılmaz (G64.1)
+                if (!wasAwaiting) AppendSystem("Kart yeniden başlatılıyor (\"" + rebootCmd + "\", " + rebootAt.ToLocalTime().ToString("HH:mm:ss") +
                              ") — kart açılınca bağlantı otomatik kurulacak.");
                 LogEvent(CardEventLog.Reboot, "Kart yeniden başlıyor (\"" + rebootCmd + "\" gönderildikten sonra); bağlantı beklenen şekilde koptu.");
                 SetState(CardState.Rebooting, null);
@@ -438,7 +453,7 @@ namespace Vision
             string cmd;
             lock (_lock)
             {
-                if (_state != CardState.Rebooting || !_outageIsReboot) return;
+                if (_state != CardState.Rebooting || !_outageIsReboot || _awaitingRebootDrop) return;
                 at = _plannedRebootUtc ?? _droppedAtUtc;
                 if (!at.HasValue || (nowUtc - at.Value).TotalMilliseconds < Monitor.RebootReturnMs) return;
                 _outageIsReboot = false;
@@ -450,6 +465,75 @@ namespace Vision
             AppendSystem("Kart ulaşılabilir olduğunda bağlantı otomatik olarak kurulacak.");
             LogEvent(CardEventLog.Connection, "Bağlantı koptu: " + tr + ".");
             SetState(CardState.Recovering, tr);
+        }
+
+        /// <summary>
+        /// Reboot gönderildi ama bağlantı süresinde (<see cref="ConnectionMonitorOptions.RebootNoDropMs"/>) kopmadı (G64.1):
+        /// kart yeniden başlamadı. Kırmızı uyarı yazılır, bekletilen çıktı ekrana verilir, durum yeniden "bağlı" olur.
+        /// Reboot anı saklı kalır: bağlantı biraz daha sonra koparsa yine planlı yeniden başlatma sayılır (G52).
+        /// </summary>
+        private void CheckRebootNoDrop(DateTime nowUtc)
+        {
+            string cmd, held;
+            lock (_lock)
+            {
+                if (!_awaitingRebootDrop || !_plannedRebootUtc.HasValue) return;
+                if ((nowUtc - _plannedRebootUtc.Value).TotalMilliseconds < Monitor.RebootNoDropMs) return;
+                _awaitingRebootDrop = false;
+                _outageIsReboot = false;
+                cmd = _plannedRebootCommand ?? "reboot";
+                held = _rebootHeld.ToString();
+                _rebootHeld.Clear();
+                held = _echoFilter.Filter(held, nowUtc);
+                if (_settings.SeparateReturnValues) held = _responses.Process(held, nowUtc);
+            }
+            int sec = (int)Math.Round(Monitor.RebootNoDropMs / 1000.0);
+            AppendLine(AlertPrefix + "KART YENİDEN BAŞLAMADI (" + nowUtc.ToLocalTime().ToString("HH:mm:ss") + "): \"" + cmd +
+                       "\" gönderildi ama " + sec + " sn içinde bağlantı kopmadı.");
+            if (held.Length > 0)
+            {
+                AppendSystem("Bu sürede karttan gelen çıktı:");
+                Append(held);
+            }
+            LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi ama kart " + sec + " sn içinde yeniden başlamadı (bağlantı kopmadı).");
+            SetState(CardState.Connected, null);
+        }
+
+        /// <summary>
+        /// Karta reboot benzeri komut gönderiliyor (G64.1): bağlantının düşmesi beklenmeden durum "yeniden başlatılıyor" olur,
+        /// giriş kapanır ve karttan gelen veri ekrana yazılmaz. Gönderimden ÖNCE çağrılır (kartın ekosu da bekletilir).
+        /// </summary>
+        private void BeginRebootWait(string cmd)
+        {
+            DateTime now = DateTime.UtcNow;
+            lock (_lock)
+            {
+                _plannedRebootUtc = now;
+                _plannedRebootCommand = cmd;
+                _awaitingRebootDrop = true;
+                _outageIsReboot = true;
+                _rebootHeld.Clear();
+            }
+            AppendSystem("Kart yeniden başlatılıyor (\"" + cmd + "\", " + now.ToLocalTime().ToString("HH:mm:ss") +
+                         ") — kart açılınca bağlantı otomatik kurulacak.");
+            SetState(CardState.Rebooting, null);
+        }
+
+        /// <summary>Reboot komutu gönderilemedi: bekleme bırakılır (bağlantı koptuysa kopma ayrıca bildirilir).</summary>
+        private void CancelRebootWait()
+        {
+            bool was;
+            lock (_lock)
+            {
+                was = _awaitingRebootDrop;
+                if (!was) return;
+                _awaitingRebootDrop = false;
+                _outageIsReboot = false;
+                _plannedRebootUtc = null;
+                _plannedRebootCommand = null;
+                _rebootHeld.Clear();
+            }
+            if (State == CardState.Rebooting) SetState(CardState.Connected, null);
         }
 
         // ---------- Bağlantı izleme (ConnectionMonitor'ın tek zamanlayıcısından çağrılır) ----------
@@ -468,8 +552,13 @@ namespace Vision
             ConnectionMonitorOptions o = Monitor;
 
             CheckStable(nowUtc);
+            CheckRebootNoDrop(nowUtc);
             CheckRebootOverdue(nowUtc);
             st = State;
+            // Reboot gönderildi ama bağlantı henüz düşmedi: açık bağlantının üstüne yeniden bağlanılmaz (G64.1)
+            bool awaiting;
+            lock (_lock) awaiting = _awaitingRebootDrop;
+            if (awaiting) return;
 
             if ((st == CardState.Recovering && o.AutoReconnect) || st == CardState.Rebooting)
             {
@@ -582,24 +671,20 @@ namespace Vision
             // Dönüş değeri bu komutla eşleşsin: komut karta gitmeden ÖNCE kaydedilir (cevap çok hızlı gelebilir)
             if (_settings.SeparateReturnValues && (cmd ?? "").Trim().Length > 0)
                 lock (_lock) _responses.CommandSent(cmd.Trim(), source, DateTime.UtcNow);
-            if (_settings.LocalEcho)
-            {
-                // Komut, gerçek bir terminaldeki gibi kartın istem satırına (ör. "SHELL> ") yazılır
-                // ve tek bir satır sonuyla biter. Kartın geri ekoladığı Enter / komut EchoFilter ile ayıklanır;
-                // böylece aynı satır sonu iki kez basılmaz. Eko, gönderimden ÖNCE beklenmeye başlanır
-                // (cihaz çok hızlı ekolarsa da yakalanır).
-                string prefix;
-                lock (_lock)
-                {
-                    prefix = _atLineStart ? "> " : "";
-                    _echoFilter.Expect(cmd, DateTime.UtcNow);
-                }
-                Append(prefix + cmd + "\n");
-            }
-            // Planlı yeniden başlatma (G52): ardından gelen kopma kırmızı uyarı vermez
-            if (IsRebootCommand(cmd)) lock (_lock) { _plannedRebootUtc = DateTime.UtcNow; _plannedRebootCommand = cmd.Trim(); }
+            // Yerel eko yok (G64.6): komutu ekranda kartın kendi ekosu gösterir.
+            // Planlı yeniden başlatma (G52): ardından gelen kopma kırmızı uyarı vermez; durum hemen "yeniden başlatılıyor" (G64.1)
+            bool reboot = IsRebootCommand(cmd);
+            if (reboot) BeginRebootWait(cmd.Trim());
             LastTxUtc = DateTime.UtcNow;
-            await _client.SendAsync(cmd + _settings.LineEndingChars).ConfigureAwait(false);
+            try
+            {
+                await _client.SendAsync(cmd + _settings.LineEndingChars).ConfigureAwait(false);
+            }
+            catch
+            {
+                if (reboot) CancelRebootWait();
+                throw;
+            }
         }
 
         // ---------- Dosya aktarımı (G42) ----------
@@ -930,6 +1015,12 @@ namespace Vision
             {
                 text = _normalizer.Process(text);           // tüm satır sonu varyantları → tek '\n'
                 foreach (TerminalTap tap in _taps) tap.Append(text);
+                if (_awaitingRebootDrop)
+                {
+                    // Reboot gönderildi: kartın kapanırken bastıkları ekrana yazılmaz; kart kopmazsa sonra verilir (G64.1)
+                    if (_rebootHeld.Length < MaxRebootHeldChars) _rebootHeld.Append(text);
+                    return;
+                }
                 if (_capture != null)
                 {
                     // Dosya gezgini gibi bir yakalama sürüyor: cevap terminale değil yakalayıcıya gider
@@ -937,7 +1028,7 @@ namespace Vision
                     _capture.LastDataUtc = now;
                     return;
                 }
-                text = _echoFilter.Filter(text, now);       // yerel eko açıksa cihazın tekrar ekosunu ayıkla
+                text = _echoFilter.Filter(text, now);       // beklenen eko yoksa metne dokunmaz (yerel eko G64.6'da kaldırıldı)
                 // Komut dönüş değerleri ("value = …") canlı loglardan ayrılır; yalnız açık bir komut varken
                 if (_settings.SeparateReturnValues) text = _responses.Process(text, now);
             }
@@ -966,7 +1057,11 @@ namespace Vision
                 _history.Append(text);
                 _historyLines += CountNewlines(text);
                 TrimHistory(false);
-                if (_viewAttached) _viewPending.Append(text);
+                if (_viewAttached)
+                {
+                    _viewPending.Append(text);
+                    _viewPendingLines += CountNewlines(text);
+                }
 
                 if (_settings.LogToFile) WriteLog(text);
                 else if (_log != null) { _log.Dispose(); _log = null; }
@@ -1066,6 +1161,7 @@ namespace Vision
             {
                 _viewAttached = true;
                 _viewPending.Clear();
+                _viewPendingLines = 0;
                 TrimHistory(true);
                 return _history.ToString();
             }
@@ -1077,6 +1173,7 @@ namespace Vision
             {
                 _viewAttached = false;
                 _viewPending.Clear();
+                _viewPendingLines = 0;
             }
         }
 
@@ -1091,8 +1188,18 @@ namespace Vision
                 if (_viewPending.Length == 0) return null;
                 string s = _viewPending.ToString();
                 _viewPending.Clear();
+                _viewPendingLines = 0;
                 return s;
             }
+        }
+
+        /// <summary>
+        /// Görünümün henüz almadığı satır sayısı. Fareyle seçim sürerken görünüm veriyi almaz (G64.3); bekleyenler
+        /// "Yeni satırlar" göstergesinde bununla sayılır.
+        /// </summary>
+        public int PendingLineCount
+        {
+            get { lock (_lock) return _viewPendingLines; }
         }
 
         public void ClearHistory()
@@ -1102,6 +1209,7 @@ namespace Vision
                 _history.Clear();
                 _historyLines = 0;
                 _viewPending.Clear();
+                _viewPendingLines = 0;
             }
         }
 

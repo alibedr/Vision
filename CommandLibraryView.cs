@@ -756,6 +756,23 @@ namespace Vision
             public Func<int, int, bool> IsToggleArea;
             public event Action<int> ToggleClick;
 
+            private const int WS_EX_COMPOSITED = 0x02000000;
+
+            /// <summary>
+            /// Liste kutusu çift tamponlu çizilir (G64.4): sahibi çizilen satırlar yeniden çizilirken önce zemin silinip sonra
+            /// satır çiziliyordu; fare listede gezerken seçili komut yanıp sönüyor gibi görünüyordu. Pencere ekrana bir kerede,
+            /// tamamlanmış hâliyle gelir.
+            /// </summary>
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    CreateParams cp = base.CreateParams;
+                    cp.ExStyle |= WS_EX_COMPOSITED;
+                    return cp;
+                }
+            }
+
             protected override void WndProc(ref Message m)
             {
                 const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203;

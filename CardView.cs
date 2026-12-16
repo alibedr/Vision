@@ -242,6 +242,15 @@ namespace Vision
             _output.VScroll += (s, e) => { TrackFollow(); CheckReachedBottom(); };
             _output.KeyUp += (s, e) => { TrackFollow(); CheckReachedBottom(); };
             _output.MouseUp += (s, e) => { TrackFollow(); CheckReachedBottom(); };
+            // Fareyle seçim sürerken gelen satırlar ekrana eklenmez, fare bırakılınca eklenir (G64.3). Ekleme seçimi programla
+            // geri koyduğu için Windows'un sürükleyerek seçme başlangıcı sıfırlanıyor, seçim farenin son yerinden yeniden
+            // başlıyordu. Bekleyen satırlar "Yeni satırlar" göstergesinde sayılır; hiçbir şey kaybolmaz.
+            _output.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) _mouseSelecting = true; };
+            _output.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) EndMouseSelect(); };
+            _output.MouseCaptureChanged += (s, e) =>
+            {
+                if (_mouseSelecting && (Control.MouseButtons & MouseButtons.Left) == 0) EndMouseSelect();
+            };
             // Kart penceresi boyut değiştirince (düzen, pencere) akış izleniyorsa en alta inilir. Yalnız dış panelin
             // boyutu izlenir: kaydırma çubukları kalıcı olduğundan metin kutusunun alanı veriyle değişmez (döngü olmaz).
             _outputHost.Resize += (s, e) =>
@@ -349,8 +358,7 @@ namespace Vision
         /// <summary>Yeni gelen veriyi basar; durum, süre ve aktivite göstergelerini günceller.</summary>
         public void Tick()
         {
-            string text = Session.TakePending();
-            if (text != null) AppendOutput(text);
+            FlushPending();
 
             DateTime now = DateTime.UtcNow;
             _rx.ForeColor = now - Session.LastRxUtc < ActivityWindow ? Theme.Success : Theme.TextFaint;
@@ -363,6 +371,37 @@ namespace Vision
             RefreshResponses();
             CheckReachedBottom();
             if (_appliedMaxLines != Session.MaxLines) ApplyLineLimitNow();   // ayar değişti: hemen uygula
+        }
+
+        private bool _mouseSelecting;   // terminalde sol tuş basılı: seçim sürüyor (G64.3)
+
+        private void EndMouseSelect()
+        {
+            if (!_mouseSelecting) return;
+            _mouseSelecting = false;
+            // RichEdit kendi fare bırakma işini bitirdikten sonra bekleyenler eklensin
+            if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(FlushPending));
+        }
+
+        /// <summary>
+        /// Oturumda bekleyen çıktıyı ekrana basar. Fareyle seçim sürerken basmaz (G64.3): yalnız bekleyen satır sayısı
+        /// göstergede güncellenir. Seçim bitince (ya da bırakma kaçırıldıysa tuş bırakılmış görülünce) hepsi birlikte eklenir.
+        /// </summary>
+        private void FlushPending()
+        {
+            if (IsDisposed) return;
+            if (_mouseSelecting && (Control.MouseButtons & MouseButtons.Left) == 0) _mouseSelecting = false;   // kaçan bırakma
+            if (_mouseSelecting)
+            {
+                int held = Session.PendingLineCount;
+                if (held != _indicator.Held) { _indicator.SetHeld(held); SyncPill(); }
+                return;
+            }
+            bool wasHeld = _indicator.Held != 0;
+            if (wasHeld) _indicator.SetHeld(0);
+            string text = Session.TakePending();
+            if (text != null) AppendOutput(text);
+            else if (wasHeld) SyncPill();
         }
 
         private void RefreshUptime()

@@ -45,7 +45,6 @@ namespace Vision
             new LineEndingOption { Short = "LF", Detail = "LF  —  Yalnız Yeni satır  (\\n)", Hint = "Linux/Unix tarzı cihazlar; komut gidip çalışmıyorsa deneyin." },
             new LineEndingOption { Short = "Yok", Detail = "Yok  —  Hiçbir şey ekleme", Hint = "Yazılan metin olduğu gibi gider (satır sonu eklenmez)." },
         };
-        private readonly CheckBox _echo = new ToggleSwitch { Text = "Yerel eko" };
         private readonly CheckBox _timestamp = new ToggleSwitch { Text = "Zaman damgası" };
         private readonly CheckBox _separate = new ToggleSwitch { Text = "Dönüş değerlerini ayır" };
         // Ortak terminal yakınlaştırması: [−] [%100] [+]
@@ -199,7 +198,7 @@ namespace Vision
             _lineEnd.DrawItem += LineEnd_DrawItem;
             ((DarkComboBox)_lineEnd).ClosedText = o => ((LineEndingOption)o).Short;
             _lineEnd.Margin = new Padding(0, 4, 12, 0);
-            foreach (var cb in new[] { _echo, _timestamp, _separate })
+            foreach (var cb in new[] { _timestamp, _separate })
             {
                 Theme.StyleCheck(cb);
                 cb.Margin = new Padding(0, 5, 14, 0);
@@ -210,7 +209,7 @@ namespace Vision
             Theme.StyleNumeric(_maxLines);
             _maxLines.Margin = new Padding(0, 4, 12, 0);
             _closeAllBtn.Margin = new Padding(0, 1, 0, 0);
-            // Gruplar arasında ince ayraç: [satır sonu] | [eko · zaman damgası · kayıt] | [satır sınırı] | [tümünü kapat]
+            // Gruplar arasında ince ayraç: [satır sonu] | [zaman damgası · dönüş değerleri] | [satır sınırı] | [yazı] | [tümünü kapat]
             Func<Control> sep = () => new Panel { Width = 1, Height = 22, BackColor = Theme.Border, Margin = new Padding(4, 6, 16, 0) };
             var zoomLabel = Theme.MakeLabel("Yazı", Theme.Ui, Theme.TextMuted);
             zoomLabel.Margin = new Padding(0, 8, 2, 0);
@@ -219,10 +218,9 @@ namespace Vision
             _zoomReset.Font = Theme.Ui;
             _zoomOut.Margin = _zoomIn.Margin = _zoomReset.Margin = new Padding(0, 2, 0, 0);
             _zoomIn.Margin = new Padding(0, 2, 12, 0);
-            options.Controls.AddRange(new Control[] { lineLabel, _lineEnd, sep(), _echo, _timestamp, _separate, sep(), maxLinesLabel, _maxLines, sep(), zoomLabel, _zoomOut, _zoomReset, _zoomIn, sep(), _closeAllBtn });
+            options.Controls.AddRange(new Control[] { lineLabel, _lineEnd, sep(), _timestamp, _separate, sep(), maxLinesLabel, _maxLines, sep(), zoomLabel, _zoomOut, _zoomReset, _zoomIn, sep(), _closeAllBtn });
 
             var tips = new DarkToolTip();
-            tips.SetToolTip(_echo, "Gönderilen komutları kart ekranında göster");
             tips.SetToolTip(_lineEnd,
                 "Enter'a basınca komutun sonuna eklenip karta gönderilen görünmez karakter.\n\n" +
                 "CR+LF (varsayılan): Satır başı + Yeni satır (\\r\\n) — telnet standardı, çoğu cihaz.\n" +
@@ -384,7 +382,7 @@ namespace Vision
             _closeAllBtn.Click += (s, e) => _grid.CloseAll();
 
             _lineEnd.SelectedIndexChanged += (s, e) => SaveSettingsFromUi();
-            foreach (var cb in new[] { _echo, _timestamp, _separate })
+            foreach (var cb in new[] { _timestamp, _separate })
                 cb.CheckedChanged += (s, e) => SaveSettingsFromUi();
             _maxLines.ValueChanged += (s, e) => SaveSettingsFromUi();
 
@@ -741,7 +739,6 @@ namespace Vision
                 case "NONE": _lineEnd.SelectedIndex = 3; break;
                 default: _lineEnd.SelectedIndex = 0; break;
             }
-            _echo.Checked = s.LocalEcho;
             _timestamp.Checked = s.Timestamp;
             _separate.Checked = s.SeparateReturnValues;
             _maxLines.Value = Math.Max(_maxLines.Minimum, Math.Min(_maxLines.Maximum, s.MaxTerminalLines));
@@ -759,7 +756,6 @@ namespace Vision
                 case 3: s.LineEnding = "NONE"; break;
                 default: s.LineEnding = "CRLF"; break;
             }
-            s.LocalEcho = _echo.Checked;
             s.Timestamp = _timestamp.Checked;
             bool separateChanged = s.SeparateReturnValues != _separate.Checked;
             s.SeparateReturnValues = _separate.Checked;
@@ -1757,7 +1753,7 @@ namespace Vision
             steps.Add(new TourStep
             {
                 Title = "Terminal ayarları",
-                Body = () => "Tüm kartlar için: satır sonu, yerel eko, zaman damgası (satır başına saat), dönüş değerlerini ayır, " +
+                Body = () => "Tüm kartlar için: satır sonu, zaman damgası (satır başına saat), dönüş değerlerini ayır, " +
                              "kart başına en fazla satır, yazı boyutu ve Tümünü kapat.",
                 Target = () => TourRect(_optionsBar),
                 Enter = telnet,

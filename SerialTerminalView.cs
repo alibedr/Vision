@@ -306,15 +306,50 @@ namespace Vision
                 var log = new StringBuilder();
                 _vt.Feed(raw, log);
                 while (_vt.Responses.Count > 0) Session.SendRaw(_vt.Responses.Dequeue());   // kartın imleç konumu sorusu vb.
-                if (log.Length > 0) AppendRaw(log.ToString());
+                if (log.Length > 0)
+                {
+                    // Fareyle seçim sürerken günlüğe eklenmez, bırakılınca eklenir (G64.3; Telnet ekranıyla aynı). Ekran
+                    // görünümü ve kartın soruları (imleç konumu) beklemez.
+                    if (MouseSelecting()) HoldLog(log.ToString());
+                    else AppendRaw(TakeHeldLog() + log.ToString());
+                }
                 if (_vt.Mode != _shownMode) ShowMode(_vt.Mode);
             }
+            if (_heldLog.Length > 0 && !MouseSelecting()) AppendRaw(TakeHeldLog());
             if (_screenView.Visible && _screenView.DrawnVersion != _vt.Version) _screenView.Invalidate();
             if (Session.State == SerialState.Open && ++_presentTick >= 40)   // ~2 sn'de bir: port kayboldu mu?
             {
                 _presentTick = 0;
                 Session.CheckPresent();
             }
+        }
+
+        // ---------- Fareyle seçim sürerken bekletme (G64.3) ----------
+
+        private readonly StringBuilder _heldLog = new StringBuilder();
+        private int _heldLines;
+
+        private bool MouseSelecting()
+        {
+            return _output.Capture && (Control.MouseButtons & MouseButtons.Left) != 0;
+        }
+
+        private void HoldLog(string text)
+        {
+            _heldLog.Append(text);
+            foreach (char c in text) if (c == '\n') _heldLines++;
+            if (_indicator.Held != _heldLines) { _indicator.SetHeld(_heldLines); SyncPill(); }
+        }
+
+        /// <summary>Bekletilen günlük metnini verir ve sıfırlar (yoksa boş metin).</summary>
+        private string TakeHeldLog()
+        {
+            if (_heldLog.Length == 0) return "";
+            string s = _heldLog.ToString();
+            _heldLog.Clear();
+            _heldLines = 0;
+            _indicator.SetHeld(0);
+            return s;
         }
 
         /// <summary>

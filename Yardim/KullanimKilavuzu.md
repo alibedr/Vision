@@ -34,7 +34,7 @@ Vision ilk açıldığında **uygulama turu** başlar: ekran kararır, anlatıla
 | Sol menü | Sol kenar | **Sekmeye göre değişir:** Telnet ve Kart Dosya Gezgini'nde **Kart Gezgini** (grupları ve kartları listeler; kart ekleme, seçme, bağlanma ve gösterme buradan yapılır), Seri Kanal'da **seri portlar**, Sentinel'de **bağlı kartlar** listesi, Komut Kütüphanesi'nde **arama ve modül / komut listesi**. Sekme şeridinin en solundaki kenar çubuğu düğmesi (Ctrl+B) o sekmenin menüsünü gizler / gösterir; açık / kapalı durumu **her sekme için ayrı** hatırlanır (Vision kapanıp açılınca da). Genişlik bütün sekmelerde aynıdır. |
 | Sekmeler | Sağ alanın üstü | **Telnet** (kart terminalleri), **Kart Dosya Gezgini**, **Seri Kanal** (COM portundan bağlantı), **Sentinel** ve **Komut Kütüphanesi** arasında geçiş (Ctrl+1 / 2 / 3 / 4 / 5). Aynı şeridin en sağında **Yardım** (Kullanım Kılavuzu, Uygulama turu, Log klasörünü aç, Olay günlükleri klasörünü aç, Hakkında) ve **Temalar** menüsü (hazır temalar ve özelleştirme; aşağıya bakın) bulunur. |
 | Telnet sekmesi | Sağ alan | Seçilen kartların terminal pencereleri ızgara düzeninde görünür (en fazla 24 kart). |
-| Terminal ayarları | Telnet sekmesinin üst çubuğu | Satır sonu, yerel eko, zaman damgası, dosyaya kaydet, satır sınırı ve "Tümünü kapat". |
+| Terminal ayarları | Telnet sekmesinin üst çubuğu | Satır sonu, zaman damgası, dönüş değerlerini ayır, satır sınırı, yazı boyutu ve "Tümünü kapat". |
 | Genel komut çubuğu | Telnet sekmesinin altı | Bir komutu ekrandaki tüm kartlara aynı anda gönderir. |
 | Durum çubuğu | Pencerenin en altı | Grup, kart ve bağlı kart sayıları; kısayol ipuçları ve geliştirici imzası. |
 
@@ -118,7 +118,7 @@ Yer kazanmak için sık kullanılan düğmeler yazı yerine simgeyle gösterilir
 
 Pasif (o an kullanılamayan) düğmelerin simgesi soluk gri çizilir.
 
-Terminal ayarlarındaki **Yerel eko**, **Zaman damgası** ve **Dönüş değerlerini ayır** açma / kapama anahtarlarıdır: mavi ve sağa kaymışsa açık, gri ise kapalıdır (tıklayarak ya da odaktayken Boşluk tuşuyla değişir).
+Terminal ayarlarındaki **Zaman damgası** ve **Dönüş değerlerini ayır** açma / kapama anahtarlarıdır: mavi ve sağa kaymışsa açık, gri ise kapalıdır (tıklayarak ya da odaktayken Boşluk tuşuyla değişir).
 
 ### Renkler ve okunabilirlik
 
@@ -161,7 +161,7 @@ Kayıt otomatiktir: grup / kart eklenince veya silinince, ayar değişince ve uy
 | Geri gelir | Geri gelmez |
 |---|---|
 | Gruplar (ad, port, açık / kapalı), kartların IP'leri | Telnet sekmesinde açık olan kart pencereleri |
-| Satır sonu, yerel eko, zaman damgası, dosyaya kaydet | Bağlantılar (kartlara yeniden bağlanılır) |
+| Satır sonu, zaman damgası, dönüş değerlerini ayır | Bağlantılar (kartlara yeniden bağlanılır) |
 | Bağlantı izleme ve FTP ayarları | Terminal çıktıları |
 | Komut geçmişi (ayrı dosya: `KomutGecmisi.txt`) | Kart ekranındaki renklendirmeler |
 
@@ -226,7 +226,7 @@ Telnet sekmesinde **tam olarak** seçili kartları bırakır: seçimden çıkan 
 | Yeşil | Bağlı | Kart bağlı ve sağlıklı. |
 | Sarı | Bağlanıyor | Bağlantı kuruluyor. |
 | Kırmızı | Bağlantı kesildi · yeniden bağlanılacak | Bağlıyken habersiz koptu; kart ulaşılabilir olunca otomatik bağlanılacak. |
-| Sarı | Yeniden başlatılıyor · açılınca bağlanılacak | Karta reboot gönderildi ve bağlantı beklendiği gibi koptu; kart açılınca otomatik bağlanılacak. |
+| Sarı | Yeniden başlatılıyor · açılınca bağlanılacak | Karta reboot gönderildi (gönderildiği anda sarıya döner); kart açılınca otomatik bağlanılacak. |
 | Kırmızı | Bağlantı yok | Bağlanılamadı (ör. kart kapalı, port yanlış). |
 | Gri | Bağlı değil | Kullanıcı bağlanmadı ya da bağlantıyı kesti. |
 
@@ -300,9 +300,11 @@ Hızlı komutun yanındaki düğme iki bölmelidir:
 - **Onay:** sol bölmeye basınca *"… kartına "reboot" gönderilsin mi?"* diye sorulur. Üç seçenek vardır:
   - **Vazgeç** (varsayılan; Enter / Esc de bunu seçer): hiçbir şey gönderilmez.
   - **Yeniden başlat**: reboot komutu gönderilir.
-  - **Temizleyip yeniden başlat**: önce kartın **Temizle** düğmesinin yaptığı yapılır (ekran ve geçmiş temizlenir), sonra reboot gönderilir. Kartın açılış çıktısı temiz ekranda görünür.
+  - **Temizleyip yeniden başlat**: reboot gönderilir, ardından kartın **Temizle** düğmesinin yaptığı yapılır (ekran ve geçmiş temizlenir). Ekranda `reboot` yazısı da kalmaz; kartın açılış çıktısı temiz ekranda görünür.
 
-  Genel komut çubuğundaki reboot da kaç kartın yeniden başlayacağını yazarak aynı üç seçenekle onay ister; orada **Temizleyip yeniden başlat** genel **Temizle** düğmesi gibi ekrandaki tüm kartların ekranını temizler.
+  Reboot gönderilir gönderilmez kart penceresi sarı **Kart yeniden başlatılıyor** durumuna geçer ve komut satırı kapanır; kartın kapanırken bastıkları ekrana yazılmaz (aşağıda "Bağlantı koparsa").
+
+  Genel komut çubuğundaki reboot da kaç kartın yeniden başlayacağını yazarak aynı üç seçenekle onay ister; orada **Temizleyip yeniden başlat** reboot gönderildikten sonra genel **Temizle** düğmesi gibi ekrandaki tüm kartların ekranını temizler.
 - Yanlışlıkla art arda tıklamaya karşı: gönderdikten sonra düğme **4 saniye** pasif kalır; bu sürede ikinci kez gönderilmez.
 
 ### Komut dönüş değerleri
@@ -328,6 +330,8 @@ Hızlı komutun yanındaki düğme iki bölmelidir:
 - **Komut Kütüphanesi'nden tamamlama:** Geçmişte eşleşen komut yoksa (ya da Tab ile geçmiştekilerin sonuna gelince) **Komut Kütüphanesi**'ndeki komutlar yazılışlarıyla önerilir; Vision'ı yeni kullanmaya başladığınızda geçmiş boş olsa da `mod` yazınca `moduleShow` gelir. Kütüphaneden gelen önerinin yanında soluk renkte **· Kütüphane:** ve komutun kısa açıklaması görünür. Sıra: önce bu kartta yazdıklarınız, sonra diğer kartlarda yazılanlar, en sonda kütüphane. ↑ / ↓ ve geçmiş penceresinde kütüphane yoktur (orada yalnız yazılmış komutlar). Kart komut satırında ve genel komut çubuğunda çalışır. Kabul etmek komutu **çalıştırmaz**; ardından Enter ile gönderirsiniz. Yazmaya devam edebilir ya da **Esc** ile öneriyi gizleyebilirsiniz. Enter yalnız sizin yazdığınızı gönderir. Büyük / küçük harf duyarsızdır; genel komut çubuğunda da çalışır.
 - **Ctrl+R** ya da komut alanının içindeki **saat simgesi** komut geçmişi penceresini açar (aşağıya bakın).
 - **Ctrl+C** (metin seçili değilken) karta kesme karakteri (ETX) gönderir.
+- **Ctrl+Backspace** imlecin solundaki kelimeyi, **Ctrl+Delete** sağındaki kelimeyi siler. Yollar parça parça silinir: `cd /ata0a/loglar/2026` satırında art arda Ctrl+Backspace önce `2026`'yı, sonra `loglar/`'ı, sonra `ata0a/`'yı siler. Bu kısayollar Vision'daki bütün yazı alanlarında (komut satırları, arama kutuları, pencerelerdeki alanlar) çalışır; seri terminalin kendisinde tuşlar karta gider.
+- Komutu ekranda kartın kendi ekosu gösterir; Vision komutu ekrana ayrıca yazmaz.
 
 ### Komut geçmişi penceresi ve geriye doğru arama (Ctrl+R)
 
@@ -436,13 +440,16 @@ Bağlıyken bağlantı koparsa kart anında gri tona geçer ve:
 Kart yeniden ulaşılabilir olunca bağlantı otomatik kurulur ve konsola `Bağlantı yeniden kuruldu — kesinti süresi …` yazılır. Ayrıntılar için **Bağlantı izleme** bölümüne bakın.
 
 - **Kesinti bir kez yazılır.** Kopma anında bir kırmızı satır, bağlantı kalıcı olarak gelince bir "yeniden kuruldu — kesinti süresi" satırı yazılır; arada ekrana ve olay günlüğüne başka bir şey yazılmaz. Arka planda yeniden bağlanma denemeleri sürer. Kart açılırken bağlanıp hemen kopan (tutmayan) bağlantılar da sessizdir: bağlantı **5 saniye** tutunca kalıcı sayılır ve toplam süre yazılır (arada kaç kez bağlanıp koptuğu da eklenir).
-- **Karta reboot gönderdiyseniz kırmızı uyarı çıkmaz.** Kartın reboot düğmesi, genel komut çubuğundaki reboot, boot ayarı kaydından sonraki reboot ya da terminale / hızlı komuta yazılan `reboot`, `reboot 2` (ve `FPGAGiveBoardReset`) gönderildikten sonraki **60 saniye** içinde kopma beklenen kopmadır: konsola `Kart yeniden başlatılıyor ("reboot", saat) — kart açılınca bağlantı otomatik kurulacak` yazılır, durum şeridi sarı **Kart yeniden başlatılıyor** olur, kenarlık kırmızıya dönmez. Kart açılınca `Kart yeniden başladı, bağlantı kuruldu — "reboot"dan bu yana …` yazılır.
+- **Karta reboot gönderdiyseniz kırmızı uyarı çıkmaz.** Kartın reboot düğmesi, genel komut çubuğundaki reboot, boot ayarı kaydından sonraki reboot ya da terminale / hızlı komuta yazılan `reboot`, `reboot 2` (ve `FPGAGiveBoardReset`) **gönderilir gönderilmez** konsola `Kart yeniden başlatılıyor ("reboot", saat) — kart açılınca bağlantı otomatik kurulacak` yazılır, durum şeridi sarı **Kart yeniden başlatılıyor** olur ve komut satırı kapanır; bağlantının kopması beklenmez. Bu andan sonra kartın gönderdikleri (kapanırken bastığı loglar) ekrana yazılmaz. Gönderimden sonraki **60 saniye** içindeki kopma beklenen kopmadır: kenarlık kırmızıya dönmez. Kart açılınca `Kart yeniden başladı, bağlantı kuruldu — "reboot"dan bu yana …` yazılır.
+- Reboot gönderildiği hâlde bağlantı **20 saniye** içinde kopmazsa (ör. komut o kabukta çalışmadı) kırmızı `!!! KART YENİDEN BAŞLAMADI (saat): "reboot" gönderildi ama 20 sn içinde bağlantı kopmadı` uyarısı çıkar, bu sürede karttan gelen çıktı ekrana yazılır ve kart penceresi yeniden kullanılabilir olur.
 - Reboot'tan sonra kart **3 dakika** içinde açılmazsa kırmızı `!!! BAĞLANTI KURULAMADI (saat): kart "reboot"dan sonra 3 dk içinde açılmadı` uyarısı çıkar; kart ulaşılabilir olunca yine otomatik bağlanılır.
 - Reboot gönderilmeden kopan bağlantı (kart kendi kendine yeniden başladı, kablo çıktı, ağ gitti) her zamanki gibi kırmızı uyarı verir.
 
 ### Yeni satır göstergesi
 
 Eski çıktıyı okumak için yukarı kaydırdığınızda ekran yeni veriyle aşağı kaymaz. Bunun yerine çıktının altında **↓ Yeni Satırlar (N)** göstergesi bir kez belirir ve yalnız sayacı artar. Göstergeye tıklamak ya da elle en alta kaydırmak göstergeyi kapatır ve sayacı sıfırlar. En alttayken akış otomatik izlenir.
+
+**Fareyle seçerken seçim bozulmaz.** Kopyalamak için sol tuş basılı satırları seçerken gelen yeni satırlar ekrana hemen eklenmez; seçim sürdükçe göstergede sayılır, fareyi bırakınca hepsi birlikte eklenir. Hiçbir satır kaybolmaz. (Seri Kanal'ın günlük görünümünde de aynıdır.)
 
 Akış izlenirken ekran yalnız **dikeyde** en alta iner; **yatay konum değişmez**. Kart penceresinden uzun log satırları ekranı sağa ya da sola kaydırmaz. Uzun bir satırın devamını görmek için alttaki yatay kaydırma çubuğunu kullanın; ekran, yeni satırlar gelse de bıraktığınız konumda kalır. Kart ekranının dikey ve yatay kaydırma çubukları her zaman görünür; son satır yatay çubuğun altında kalmaz.
 
@@ -490,10 +497,6 @@ Her kartın terminalinde tutulan en fazla satır sayısı (100 – 100.000). Sı
 - Değiştirdiğinizde açık ve kapalı tüm kartlara hemen uygulanır.
 - Eski çıktıyı okumak için yukarı kaydırdıysanız, en eski satırlar silinse de okuduğunuz yer korunur; **↓ Yeni Satırlar** göstergesi eskisi gibi çalışır.
 - **Dosyaya kaydet** terminalde o an tutulan satırları (en çok bu sınır kadar) kaydeder.
-
-### Yerel eko (varsayılan: açık)
-
-Yazdığınız komutu, kart cevap vermeden önce kartın ekranına yazar; komut istemin yanına düşer (`-> ls "/ata0a"`). Kart da komutu geri ekolarsa ikinci kopya otomatik ayıklanır. Kapalıyken ekranda yalnız kartın gönderdikleri görünür. Komutlar ekranda iki kez görünüyorsa kapatın.
 
 ### Zaman damgası (varsayılan: açık)
 
@@ -900,6 +903,7 @@ Arayüzde ayar yoktur; değerler `%APPDATA%\TelnetCards\config.xml` dosyasındak
 | ↑ / ↓ · fare tekerleği (komut satırının üzerinde) | Komut geçmişi |
 | Ctrl+R | Komut satırında: komut geçmişi penceresi ve geriye doğru arama · pencerede: sonraki eşleşme |
 | Ctrl+C | Karta kesme (ETX) gönder (metin seçili değilken) |
+| Ctrl+Backspace / Ctrl+Delete | Yazı alanlarında (komut satırları, arama kutuları) imlecin solundaki / sağındaki kelimeyi sil |
 | Delete | Kart Gezgini'nde seçili kartı / grubu sil |
 | Backspace / F5 | Dosya Gezgini'nde Geri / Yenile |
 | Ctrl+F · Enter / F3 · Shift+F3 | Dosya Gezgini'nde içinde bulunulan klasörde ada göre ara · sonraki / önceki eşleşme |
@@ -965,7 +969,6 @@ Sunucuya ulaşılamazsa (ağ yok, VPN kapalı) hiçbir şey sorulmaz; durum `log
 |---|---|
 | Her Enter'da iki istem (`->`) geliyor | Kart CR ve LF'yi ayrı Enter sayıyor. Satır sonunu **CR** yapın. |
 | Komut gidiyor ama çalışmıyor | Satır sonunu **LF** ya da **CR** deneyin. |
-| Komutlar ekranda iki kez görünüyor | Kart harfleri tek tek ekoluyor. **Yerel eko**'yu kapatın. |
 | "Bağlantı reddedildi" | Kart bu portta dinlemiyor; grubun portunu kontrol edin. |
 | "Karta ulaşılamıyor" / "zaman aşımı" | IP adresini, kabloyu ve kartın açık olduğunu kontrol edin. |
 | Dosya Gezgini'nde cihaz listesi boş ya da yanlış | **Ham cevap ▸** panelinde kartın `devs` çıktısını inceleyin. |

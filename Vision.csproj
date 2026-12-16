@@ -53,6 +53,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="WordDelete.cs" />
     <Compile Include="AppInfo.cs" />
     <Compile Include="AppUpdate.cs" />
     <Compile Include="HelpMarkdown.cs" />

@@ -243,8 +243,107 @@ namespace VisionTests
 
         private static void SetRebootReturn(CardSession s, int ms)
         {
+            MonitorOf(s).RebootReturnMs = ms;
+        }
+
+        private static ConnectionMonitorOptions MonitorOf(CardSession s)
+        {
             var f = typeof(CardSession).GetField("_settings", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            ((AppSettings)f.GetValue(s)).Monitor.RebootReturnMs = ms;
+            return ((AppSettings)f.GetValue(s)).Monitor;
+        }
+
+        [Test]
+        public async Task Baglanti_YerelEkoYokKomutuKartinEkosuGosterir()
+        {
+            // G64.6: "Yerel eko" kaldırıldı; Vision gönderdiği komutu ekrana kendisi yazmaz (sahte kart ekolamıyor)
+            using (var server = new FakeServer())
+            {
+                string folder;
+                CardSession s = Session(server, out folder);
+                try
+                {
+                    await s.ConnectAsync();
+                    s.AttachView();
+                    await s.SendCommandAsync("version", "test");
+                    await Task.Delay(200);
+                    string pending = s.TakePending() ?? "";
+                    Check.True(!pending.Contains("version"), "komut ekrana Vision tarafından yazılmaz: " + pending);
+                }
+                finally { Release(s, folder); }
+            }
+        }
+
+        [Test]
+        public async Task Baglanti_RebootGonderilinceHemenYenidenBaslatiliyorVeLogAkmaz()
+        {
+            // G64.1: reboot gönderilir gönderilmez durum "yeniden başlatılıyor"; bağlantı düşene kadar kartın bastıkları ekrana
+            // yazılmaz; bu arada açık bağlantının üstüne yeniden bağlanılmaz; kopunca planlı yeniden başlatma (kırmızı uyarı yok).
+            using (var server = new FakeServer())
+            {
+                server.StartLogs();
+                string folder;
+                CardSession s = Session(server, out folder);
+                try
+                {
+                    await s.ConnectAsync();
+                    await WaitFor(s, () => s.AttachView().Contains("LOG satiri"), 5000, "loglar geliyor");
+                    int accepted = server.Accepted;
+                    await s.SendCommandAsync("reboot", "test");
+                    Check.Equal(CardState.Rebooting, s.State, "gönderilir gönderilmez yeniden başlatılıyor");
+                    Check.True(s.AwaitingRebootDrop, "bağlantının düşmesi bekleniyor");
+                    Check.NotNull(s.PlannedRebootUtc, "reboot anı şeritte gösterilir");
+                    string before = s.AttachView();
+                    DateTime until = DateTime.UtcNow.AddMilliseconds(400);
+                    while (DateTime.UtcNow < until) { s.MonitorTick(DateTime.UtcNow); await Task.Delay(40); }
+                    string after = s.AttachView();
+                    Check.Equal(Count(before, "LOG satiri"), Count(after, "LOG satiri"), "reboot'tan sonra kartın bastıkları ekrana yazılmaz");
+                    Check.Equal(accepted, server.Accepted, "bağlantı düşmeden yeniden bağlanılmaz");
+                    Check.Equal(CardState.Rebooting, s.State, "kart kopana kadar yeniden başlatılıyor");
+
+                    server.CloseAll();
+                    await WaitFor(s, () => !s.AwaitingRebootDrop, 5000, "kopma algılandı");
+                    await WaitFor(s, () => s.State == CardState.Connected && !s.InOutage, 15000, "kart açıldı");
+                    string text = s.AttachView();
+                    Check.Equal(0, Count(text, CardSession.AlertPrefix), "kırmızı uyarı yok: " + text);
+                    Check.Equal(1, Count(text, "Kart yeniden başlatılıyor"), "yeniden başlatılıyor bir kez yazılır");
+                    Check.True(text.Contains("Kart yeniden başladı"), "açılınca yazılır");
+                }
+                finally { Release(s, folder); }
+            }
+        }
+
+        [Test]
+        public async Task Baglanti_RebootSonrasiKopmazsaNormaleDonerCiktiGosterilir()
+        {
+            // G64.1: reboot gönderildi ama kart kopmadı (ör. komut o kabukta çalışmadı): süre dolunca uyarıyla "bağlı"ya dönülür,
+            // bu arada karttan gelen çıktı ekrana verilir.
+            using (var server = new FakeServer())
+            {
+                server.StartLogs();
+                string folder;
+                CardSession s = Session(server, out folder);
+                try
+                {
+                    MonitorOf(s).RebootNoDropMs = 500;
+                    await s.ConnectAsync();
+                    int accepted = server.Accepted;
+                    await s.SendCommandAsync("reboot 2", "test");
+                    Check.Equal(CardState.Rebooting, s.State, "önce yeniden başlatılıyor");
+                    s.AttachView();
+                    await WaitFor(s, () => s.State == CardState.Connected, 5000, "kopmayınca bağlıya dönüş");
+                    Check.True(!s.AwaitingRebootDrop, "bekleme bitti");
+                    string text = s.AttachView();
+                    int warn = text.IndexOf("KART YENİDEN BAŞLAMADI", StringComparison.Ordinal);
+                    Check.True(warn >= 0, "uyarı yazılır: " + text);
+                    Check.True(text.IndexOf("LOG satiri", warn, StringComparison.Ordinal) > warn, "bekletilen çıktı ekrana verilir");
+                    Check.Equal(accepted, server.Accepted, "yeniden bağlanılmadı");
+                    int logs = Count(text, "LOG satiri");
+                    await WaitFor(s, () => Count(s.AttachView(), "LOG satiri") > logs, 3000, "loglar yeniden doğrudan akar");
+                    List<CardEvent> ev = CardEventLog.Read(CardEventLog.KeyFor(s.Card));
+                    Check.True(ev.Any(e => e.Category == CardEventLog.Reboot && e.Message.Contains("yeniden başlamadı")), "olay günlüğüne yazılır");
+                }
+                finally { Release(s, folder); }
+            }
         }
 
         [Test]

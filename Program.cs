@@ -46,6 +46,7 @@ namespace Vision
             }
             catch { Theme.Initialize(ThemeMode.Dark); }
             SentinelView.EnableModernPageMode();   // Sentinel sayfası uygulama içinde IE11 kipinde gösterilsin
+            Application.AddMessageFilter(new WordDeleteFilter());   // metin kutularında Ctrl+Backspace / Ctrl+Delete (G64.5)
             try { Application.Run(new MainForm()); }
             finally { ReadOnlyCopies.CleanupSession(); DragOutCopies.CleanupSession(); }
             // Güncelleme yapıldıysa (G62.4) Vision kapandıktan sonra yeni sürüm başlatılır
