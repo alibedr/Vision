@@ -81,6 +81,42 @@ durur.
 
 ## Planlanan gruplar
 
+### Telnet girişi: kullanıcı adı / parola (1.15 adayı, 1.14'ten sonra)
+
+- [ ] **Kart telnet bağlantısında kullanıcı adı / parola sorduğunda kayıtlı bilgiyle otomatik giriş**
+  - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi; Vision'a entegre edilmesi istendi · 16.12.2026
+  - *Neden öncelikli:* Bugün böyle bir kartta kullanıcı adı / parola komut satırından elle yazılmak zorunda; parola
+    düz metin olarak kalıcı komut geçmişine yazılır, ↑ ve otomatik tamamlamada geri gelir. Vision'ın arka planda
+    açtığı ikinci bağlantı (Boot ayarları, `BootBackground`) girişte takılır ve hata verir.
+  - *Saklama:*
+    - Kart başına kullanıcı adı / parola; grup başına varsayılan, kart kendi bilgisiyle ezebilir.
+    - Ayrı bir dosyada (ör. `kimlik.dat`), Windows'un kullanıcıya özel şifrelemesiyle (DPAPI, `ProtectedData`,
+      CurrentUser): dosyayı başka bilgisayara / Windows kullanıcısına kopyalayan çözemez. `config.xml` /
+      `kartlar.xml`'e düz metin yazılmaz.
+    - Hash kullanılmaz: hash tek yönlüdür, Vision parolanın kendisini karta göndermek zorunda.
+    - Parola alanı yıldızlı; kaydedildikten sonra açık hâli gösterilmez, yalnız değiştirilir.
+  - *Giriş akışı:*
+    - Bağlantının ilk saniyelerinde giriş istemi aranır (kullanıcı adı, sonra parola istemi); kayıtlı bilgi
+      gönderilir. Sormayan kartta hiçbir şey yapılmaz (bugünkü kartlar etkilenmez).
+    - Kayıtlı bilgi yoksa küçük bir pencere: kullanıcı adı, parola, "bu kart için kaydet". Parola komut satırından
+      geçmez.
+    - Parola ekrana, komut geçmişine, terminal log dosyasına, olay günlüğüne, `hatalar.log`'a yazılmaz; olay
+      günlüğünde yalnız "giriş yapıldı / reddedildi".
+    - Yanlış parola: istem yeniden gelirse ikinci kez denenmez; bağlantı durur, "parola reddedildi" uyarısı ve
+      pencere. Sürekli parola gönderme / kartta hesap kilitleme olmamalı (AxisView'daki durum).
+    - Kendiliğinden yeniden bağlanmada (reboot sonrası dahil) giriş sessizce, otomatik yapılır.
+    - Bütün telnet bağlantıları aynı giriş kodunu kullanır: `CardSession` ve `BootBackground`.
+  - *Kenar durumları:* Ayar dışa aktarmada (`SettingsTransfer`) parolalar pakete konmaz (başka bilgisayarda
+    çözülemez), kullanıcı adları gider; parola ilk bağlantıda sorulur. Seri kanal kapsam dışı.
+  - *Testler:* Sahte telnet sunucusuna giriş istemi: doğru parolayla giriş, yanlışta tek deneme ve durma, yeniden
+    bağlanmada otomatik giriş, ikinci bağlantıda giriş, parolanın hiçbir çıktıda görünmemesi.
+  - *Önce gereken:* Gerçek kartın giriş ekranı örneği (Ali paylaşacak): istemlerin tam metni, yanlış parolada kartın
+    cevabı, kaç denemeden sonra bağlantıyı kestiği.
+  - *Açık soru:* Bilgiler kart ekle / düzenle ve grup penceresinde mi (önerilen, az düğme), yoksa ayrı bir "Kimlik
+    bilgileri" panelinde mi tutulsun?
+  - *Bilinmesi gereken:* Telnet kullanıcı adı / parolayı ağda şifresiz gönderir; diskteki şifreleme bunu kapatmaz.
+  - *Kapsam dışı:* Boot kayıtlarındaki FTP parolasının şifrelenmesi (Fikirler'de) — ayrı iş, sonra.
+
 ### Dosya aktarımı (1.12 adayı)
 
 İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
