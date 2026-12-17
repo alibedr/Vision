@@ -68,6 +68,16 @@ namespace VisionTests
         // ---------- Ekran ----------
 
         [Test]
+        public void SeriTuslar_CtrlXVeDelKartaGider()
+        {
+            // G64.7: Ctrl+X karta 0x18 olarak gider (kart bununla yeniden başlıyor); Delete = DEL (BIOS'a giriş)
+            Check.Equal("\u0018", SerialKeys.Sequence(System.Windows.Forms.Keys.X, true, false, false), "Ctrl+X = 0x18");
+            Check.Equal("\u0003", SerialKeys.Sequence(System.Windows.Forms.Keys.C, true, false, false), "Ctrl+C = 0x03");
+            Check.Equal("\u007f", SerialKeys.Sequence(System.Windows.Forms.Keys.Delete, false, false, false), "Delete = DEL");
+            Check.Equal(null, SerialKeys.Sequence(System.Windows.Forms.Keys.X, true, true, false), "Ctrl+Alt+X karta gitmez");
+        }
+
+        [Test]
         public void Seri_EkranSatirSonlariVeBackspace()
         {
             var s = new SerialScreen();

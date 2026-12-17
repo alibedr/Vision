@@ -740,6 +740,13 @@ namespace Vision
                 e.SuppressKeyPress = true;
                 Session.SendKeys("\u0003");   // seçim yoksa: karta kesme (Ctrl+C), Telnet'teki gibi
             }
+            else if (e.KeyCode == Keys.X && e.Control && !e.Alt && !e.Shift && _input.SelectionLength == 0)
+            {
+                // Seçim yoksa Ctrl+X karta gider (0x18; kart bununla yeniden başlıyor), terminal alanındaki gibi (G64.7).
+                // Komut satırında metin seçiliyse Ctrl+X her zamanki gibi keser.
+                e.SuppressKeyPress = e.Handled = true;
+                Session.SendKeys("\u0018");
+            }
         }
 
         /// <summary>Komut satırındaki metni gönderir (boşsa yalnız Enter — ör. "Press [Enter] to directly boot").</summary>
