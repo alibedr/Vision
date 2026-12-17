@@ -762,11 +762,15 @@ Seri pencereye **iki yoldan** yazılır:
 
 **Sentinel** sekmesi (**Ctrl+4**), kartın içindeki Sentinel web sunucusunun sayfasını (`http://kartIP:8080`) **uygulamanın içinde** gösterir; ayrı bir tarayıcı açılmaz.
 
-- **Solda** bağlı kartlar listelenir; Sentinel'i çalışanlar üstte ve yeşil nabız simgesiyle görünür. Bir karta tıklayın.
+- **Solda** bağlı kartlar listelenir; Sentinel'i çalışanlar üstte ve yeşil nabız simgesiyle görünür. Bağlantısı kopmuş ama sayfası son hâliyle duran kartlar da listede kalır (sarı, "koptu · son görüntü"). Bir karta tıklayın.
 - **Sağda** seçilen kartın sayfası görünür. Sayfa kendini kendisi yeniler; elle yenilemek için **Yenile** (F5).
 - Sunucu çalışmıyorsa sayfanın yerine açıklama çıkar; sağ üstteki **Başlat** ile buradan da başlatabilirsiniz (çalışırken **Durdur**).
-- Sunucu sayfa açıkken kapanırsa (ör. kart reboot oldu) sayfa kapanır ve açıklama görünür; yeniden açılınca sayfa kendiliğinden gelir.
-- Sentinel'i başlatılan ya da çalışan **her kartın sayfası arka planda açık tutulur**, Sentinel sekmesi hiç açılmamış olsa da. Kart böylece Sentinel'e bağlı bir tarayıcı görür ve terminale *"Browser bağlandı / Browser bağlantısı kapandı; yeni client bekleniyor"* loglarını basmaz. Sekmeye geçince seçilen kartın sayfası kaldığı yerden görünür; bağlantı kopmaz, sayfadaki sayaçlar sıfırlanmaz. Sentinel durdurulunca ya da kart bağlantısı kopunca o kartın sayfası kapatılır.
+- **Kart bağlantısı koparsa sayfa kapanmaz, son hâliyle kalır** (beklenmeyen kopma, reboot, kartın kilitlenmesi). Tarayıcıda açık bıraktığınız sayfa gibi: oturum sürmez, ama sayfanın içinde gezip soketlere, task durumlarına ve en son kalan bilgiye bakabilirsiniz. Sayfanın üstünde sarı **"Kart bağlantısı koptu — saat'teki son görüntü"** şeridi çıkar; donmuş veri canlı sanılmasın diye.
+  - Kart geri gelince sayfa **kendiliğinden yenilenmez** (hatanın izi kaybolmasın); şerit "Kart yeniden bağlandı — bu, … son görüntü" olur. Canlı sayfaya dönmek için **Başlat** ile Sentinel'i başlatın ya da **Yenile** (F5). Kart bağlı değilken Yenile kapalıdır (son görüntüyü silerdi).
+  - Kartın bağlantısını siz keserseniz (**Kes**) ya da kart listeden silinirse son görüntü kapanır.
+  - Son görüntüler de 8 sayfa sınırına sayılır; yer gerekince en eski son görüntü (seçili olan değil) kapanır.
+- Sunucuyu siz durdurursanız (**Durdur**) ya da kart bağlıyken sunucu kapanırsa sayfa kapanır ve açıklama görünür; yeniden açılınca sayfa kendiliğinden gelir.
+- Sentinel'i başlatılan ya da çalışan **her kartın sayfası arka planda açık tutulur**, Sentinel sekmesi hiç açılmamış olsa da. Kart böylece Sentinel'e bağlı bir tarayıcı görür ve terminale *"Browser bağlandı / Browser bağlantısı kapandı; yeni client bekleniyor"* loglarını basmaz. Sekmeye geçince seçilen kartın sayfası kaldığı yerden görünür; bağlantı kopmaz, sayfadaki sayaçlar sıfırlanmaz. Sentinel durdurulunca o kartın sayfası kapatılır; kart bağlantısı kopunca son hâliyle kalır (yukarıda).
 - Aynı anda en fazla **8 kartın** sayfası açık tutulur (her sayfa bir tarayıcıdır ve bellek kullanır). Dokuzuncu kartta Sentinel yine çalışır, ancak sayfası açılmaz ve kart bu logları basmaya devam edebilir; o kart seçilince açıklama çıkar.
 - Başlatırken sunucu açılana kadar birkaç saniye geçer; bu arada terminale bir iki log satırı düşebilir.
 - Sayfa **Microsoft Edge (WebView2)** motoruyla gösterilir; sayfadaki düğmeler, veri çekme ve kendi yenilemesi tarayıcıdaki gibi çalışır. Edge WebView2 Runtime Windows 11'de ve güncel Windows 10'da hazır gelir.

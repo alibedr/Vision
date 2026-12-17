@@ -149,26 +149,6 @@ durur.
     verilmedi.
   - *Önce gereken:* Şalter'in kaynak kodu ve kullandığı PDU modeli / bağlantı yöntemi (Vision reposunda yok).
 
-### Sentinel
-
-- [ ] **Kart bağlantısı kopunca Sentinel sayfası kapanmasın, son hâliyle kalsın**
-  - *Kaynak:* Ali ve ekip arkadaşı denedi · 11.12.2026
-  - *İstek:* Sentinel'in asıl işi karta bir şey olduğunda bakabilmek. Edge'de açılan Sentinel sayfası kart gidince
-    açık kalıyor; oturum sürmese de sayfada gezilip soketlere, task durumlarına, en son kalan bilgiye bakılabiliyor.
-    Vision'da ise kart kopunca sayfa da gidiyor. Vision'da da Edge'deki gibi olmalı.
-  - *Nasıl çalışıyor:* `SentinelView.ManagePages` yalnız bağlı kartların sayfasını açık tutuyor; kopan kartın sayfası
-    `CloseSlot` ile kapanıyor, kart listeden de çıkıyor (`ConnectedRows`). Vision da Edge motorunu (WebView2)
-    kullandığı için sayfa kapatılmazsa Edge'deki davranış elde edilir.
-  - *İstenen:*
-    - Beklenmeyen kopmada ve reboot'ta sayfa kapatılmaz; üstünde "Kart bağlantısı koptu — ss:dd:sn'deki son görüntü"
-      şeridi görünür (donmuş veri canlı sanılmasın).
-    - Kart listede "koptu" durumuyla kalır.
-    - Kart geri gelince sayfa kendiliğinden yenilenmez (hatanın izi kaybolmasın); Sentinel yeniden başlatılınca ya da
-      elle yenileyince (F5) canlı sayfaya dönülür.
-    - Eski görüntüleyicide (WebView2 yok) 2 sn'lik yeniden yükleme kopmadan sonra durur, yoksa sayfa boşalır.
-    - Kullanıcı Sentinel'i kendisi durdurursa sayfa bugünkü gibi kapanır.
-  - *İlgili:* G28.6, G28.8 (arka planda en fazla 8 sayfa; donmuş sayfaların bu sınıra nasıl sayılacağı belirlenmeli).
-
 ### Altyapı
 
 - [ ] **Çok kartlı kullanımda performans**

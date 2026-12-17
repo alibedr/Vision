@@ -36,6 +36,13 @@ namespace Vision
         private readonly Label _overlay = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.TextMuted, BackColor = Theme.Input, Font = Theme.Ui };
         private readonly ToolTip _tips = new DarkToolTip();
         private readonly Label _engineNote = Theme.MakeLabel("", Theme.UiSmall, Theme.Warning);
+        // Donmuş (kart kopunca son hâliyle kalan) sayfanın üstündeki şerit (G64.8)
+        private readonly Label _frozenBar = new Label
+        {
+            Dock = DockStyle.Top, Height = 32, AutoSize = false, Visible = false, Font = Theme.Ui,
+            TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(14, 0, 14, 0),
+            BackColor = Theme.WarningBanner, ForeColor = Theme.WarningBannerText,
+        };
         /// <summary>
         /// Sentinel'i çalışan (ya da başlatılan) her kartın sayfası arka planda açık tutulur (G28.8): kart, Sentinel'e bağlı bir
         /// tarayıcı olduğu için "Browser bağlandı / bağlantısı kapandı" loglarını basmaz. Görünen yalnız seçili kartınkidir.
@@ -47,6 +54,9 @@ namespace Vision
             public string NavigatedUrl;     // tarayıcıda açık olan adres (yoksa null)
             public DateTime RetryAtUtc;     // sayfa yüklenemediyse yeniden deneme zamanı
             public DateTime NextReloadUtc;  // eski görüntüleyicide düzenli yeniden yükleme
+            public bool EverLoaded;         // sayfa en az bir kez yüklendi (donmuş görüntü ancak o zaman anlamlı)
+            public bool Frozen;             // kart koptu: sayfa son hâliyle duruyor, Vision yönetmiyor (G64.8)
+            public DateTime FrozenAtUtc;
         }
 
         /// <summary>Arka planda en fazla bu kadar kartın sayfası açık tutulur (her biri bir tarayıcı; bellek).</summary>
@@ -124,6 +134,7 @@ namespace Vision
             _pageBar.Paint += (s, e) => { using (var p = new Pen(Theme.Border)) e.Graphics.DrawLine(p, 0, _pageBar.Height - 1, _pageBar.Width, _pageBar.Height - 1); };
             _pageHost.Controls.Add(_overlay);
             _right.Controls.Add(_pageHost);
+            _right.Controls.Add(_frozenBar);
             _right.Controls.Add(_pageBar);
 
             Controls.Add(_right);
@@ -159,8 +170,8 @@ namespace Vision
 
         /// <summary>
         /// Ana pencerenin zamanlayıcısından her zaman çağrılır. Sentinel'i çalışan / başlatılan kartların sayfaları, sekme
-        /// hiç açılmamış olsa da arka planda açılır ve açık kalır (G28.6, G28.8); Sentinel durunca ya da kart bağlantısı
-        /// kopunca kapatılır.
+        /// hiç açılmamış olsa da arka planda açılır ve açık kalır (G28.6, G28.8); Sentinel durdurulunca kapatılır. Kart
+        /// bağlantısı beklenmedik şekilde kopunca (ya da reboot'ta) sayfa son hâliyle kalır (G64.8).
         /// </summary>
         public void Tick()
         {
@@ -191,19 +202,28 @@ namespace Vision
         {
             public CardConfig Card;
             public SentinelStatus Status;
+            public bool Frozen;
         }
 
+        private bool IsFrozen(CardConfig c)
+        {
+            Slot sl;
+            return c != null && _slots.TryGetValue(c, out sl) && sl.Frozen;
+        }
+
+        /// <summary>Bağlı kartlar + bağlantısı kopmuş ama Sentinel sayfası son hâliyle duran kartlar (G64.8).</summary>
         private List<Row> ConnectedRows()
         {
             var rows = new List<Row>();
             foreach (CardConfig c in _cards())
             {
                 CardSession s = _sessionOf(c);
-                if (s == null || s.State != CardState.Connected) continue;
-                rows.Add(new Row { Card = c, Status = s.Sentinel.Status });
+                bool frozen = IsFrozen(c);
+                if (s == null || (s.State != CardState.Connected && !frozen)) continue;
+                rows.Add(new Row { Card = c, Status = s.Sentinel.Status, Frozen = frozen });
             }
-            // Çalışanlar üstte, sonra gruptaki sıra
-            return rows.OrderBy(r => r.Status == SentinelStatus.Running ? 0 : r.Status == SentinelStatus.Stopped ? 2 : 1).ToList();
+            // Çalışanlar üstte, sonra kopmuş kartın son görüntüsü, sonra gruptaki sıra
+            return rows.OrderBy(r => r.Status == SentinelStatus.Running && !r.Frozen ? 0 : r.Frozen ? 1 : r.Status == SentinelStatus.Stopped ? 3 : 2).ToList();
         }
 
         private void RefreshList()
@@ -216,11 +236,12 @@ namespace Vision
                 _selected = first != null ? first.Card : null;
             }
 
-            string sig = string.Join("|", rows.Select(r => r.Card.Ip + r.Card.Label + ":" + r.Status)) + "#" + (_selected != null ? _selected.Ip + _selected.Label : "");
+            string sig = string.Join("|", rows.Select(r => r.Card.Ip + r.Card.Label + ":" + r.Status + (r.Frozen ? "*" : ""))) + "#" + (_selected != null ? _selected.Ip + _selected.Label : "");
             if (sig == _listSignature) return;
             _listSignature = sig;
 
             _list.StatusOf = c => { CardSession s = _sessionOf(c); return s != null ? s.Sentinel.Status : SentinelStatus.Stopped; };
+            _list.FrozenOf = IsFrozen;
             _list.BeginUpdate();
             try
             {
@@ -245,9 +266,12 @@ namespace Vision
             SentinelStatus st = s != null ? s.Sentinel.Status : SentinelStatus.Stopped;
             bool connected = s != null && s.State == CardState.Connected;
             string url = _selected != null ? SentinelTracker.UrlFor(_selected.Ip) : null;
+            Slot selSlot = null;
+            if (_selected != null) _slots.TryGetValue(_selected, out selSlot);
+            bool frozen = selSlot != null && selSlot.Frozen;
 
             // Üst çubuk
-            string barSig = (_selected != null ? _selected.Label + url : "") + st + connected;
+            string barSig = (_selected != null ? _selected.Label + url : "") + st + connected + frozen;
             if (barSig != _barSignature)
             {
                 _barSignature = barSig;
@@ -261,7 +285,10 @@ namespace Vision
                 _toggleBtn.SetTip(_tips, st == SentinelStatus.Running
                     ? "Sentinel'i durdur — karta " + SentinelTracker.StopCommand + " gönderilir"
                     : "Sentinel'i başlat — karta " + SentinelTracker.StartCommand + " gönderilir");
-                _refreshBtn.Enabled = st == SentinelStatus.Running;
+                // Donmuş sayfa: kart yeniden bağlanınca yenile canlı sayfaya döner; kart yokken yenileme son görüntüyü silerdi
+                _refreshBtn.Enabled = frozen ? connected : st == SentinelStatus.Running;
+                _refreshBtn.SetTip(_tips, frozen ? (connected ? "Canlı sayfaya dön (F5) — son görüntü kapanır" : "Kart bağlı değil: son görüntü korunuyor")
+                                                 : "Sayfayı yenile (F5)");
                 _toggleBtn.Visible = _selected != null;
                 _refreshBtn.Visible = _selected != null;
                 LayoutPageBar();
@@ -269,7 +296,9 @@ namespace Vision
 
             // Sayfa / açıklama
             Slot shown = null;
-            if (st == SentinelStatus.Running && connected && _selected != null) _slots.TryGetValue(_selected, out shown);
+            if (frozen) shown = selSlot;
+            else if (st == SentinelStatus.Running && connected && _selected != null) shown = selSlot;
+            UpdateFrozenBar(frozen ? selSlot : null, connected);
             foreach (Slot sl in _slots.Values)
             {
                 bool vis = sl == shown;
@@ -305,11 +334,25 @@ namespace Vision
         /// </summary>
         private void ManagePages()
         {
+            DateTime now = DateTime.UtcNow;
+            IList<CardConfig> cards = _cards();
+
+            // Açık sayfalar: kart kopunca son hâliyle dondur, kart listeden çıkınca / bağlantı kesilince kapat (G64.8)
+            foreach (KeyValuePair<CardConfig, Slot> kv in _slots.ToList())
+            {
+                CardSession s = _sessionOf(kv.Key);
+                SentinelSlotAction act = SentinelFreeze.Decide(kv.Value.Frozen, kv.Value.EverLoaded, cards.Contains(kv.Key),
+                    s != null ? s.State : (CardState?)null, s != null ? s.Sentinel.Status : SentinelStatus.Stopped);
+                if (act == SentinelSlotAction.Close) CloseSlot(kv.Key);
+                else if (act == SentinelSlotAction.Freeze) { kv.Value.Frozen = true; kv.Value.FrozenAtUtc = now; }
+                else if (act == SentinelSlotAction.Unfreeze) Unfreeze(kv.Value, now);
+            }
+
             var wanted = new List<CardConfig>();
-            foreach (CardConfig c in _cards())
+            foreach (CardConfig c in cards)
             {
                 CardSession s = _sessionOf(c);
-                if (s == null || s.State != CardState.Connected) continue;
+                if (s == null || s.State != CardState.Connected || IsFrozen(c)) continue;
                 SentinelStatus st = s.Sentinel.Status;
                 if (st == SentinelStatus.Running || st == SentinelStatus.Starting) wanted.Add(c);
             }
@@ -318,13 +361,17 @@ namespace Vision
                            .ThenBy(c => _sessionOf(c).Sentinel.Status == SentinelStatus.Running ? 0 : 1)
                            .Take(MaxBackgroundPages).ToList();
 
-            foreach (CardConfig c in _slots.Keys.Where(k => !wanted.Contains(k)).ToList()) CloseSlot(c);
+            foreach (CardConfig c in _slots.Where(kv => !kv.Value.Frozen && !wanted.Contains(kv.Key)).Select(kv => kv.Key).ToList()) CloseSlot(c);
 
-            DateTime now = DateTime.UtcNow;
             foreach (CardConfig c in wanted)
             {
                 Slot slot;
-                if (!_slots.TryGetValue(c, out slot)) slot = OpenSlot(c);
+                if (!_slots.TryGetValue(c, out slot))
+                {
+                    // Sınır doluysa en eski donmuş sayfa (seçili olan değil) yer açar; canlı sayfa önce gelir
+                    if (_slots.Count >= MaxBackgroundPages && !EvictOldestFrozen()) continue;
+                    slot = OpenSlot(c);
+                }
                 if (slot == null) continue;
                 string url = SentinelTracker.UrlFor(c.Ip);
                 if (slot.NavigatedUrl != url)
@@ -370,6 +417,7 @@ namespace Vision
             };
             page.Loaded = () =>
             {
+                slot.EverLoaded = true;
                 CardSession s = _sessionOf(card);
                 if (s != null) s.Sentinel.ReportPageLoaded(DateTime.UtcNow);
             };
@@ -395,6 +443,43 @@ namespace Vision
             _slots.Remove(card);
             try { slot.Page.Blank(); } catch { }
             try { _pageHost.Controls.Remove(slot.Page.Control); slot.Page.Dispose(); } catch { }
+        }
+
+        /// <summary>Donmuş sayfa canlıya döner: adres yeniden açılır (Sentinel yeniden başlatıldı ya da kullanıcı yeniledi).</summary>
+        private void Unfreeze(Slot slot, DateTime nowUtc)
+        {
+            slot.Frozen = false;
+            slot.NavigatedUrl = null;
+            slot.RetryAtUtc = nowUtc;
+            _barSignature = null;
+            _listSignature = null;
+        }
+
+        /// <summary>En eski donmuş sayfayı (seçili kartınki hariç) kapatır; kapatacak yoksa false.</summary>
+        private bool EvictOldestFrozen()
+        {
+            Slot oldest = _slots.Values.Where(sl => sl.Frozen && sl.Card != _selected).OrderBy(sl => sl.FrozenAtUtc).FirstOrDefault();
+            if (oldest == null) return false;
+            CloseSlot(oldest.Card);
+            return true;
+        }
+
+        private string _frozenBarText;
+
+        private void UpdateFrozenBar(Slot slot, bool connected)
+        {
+            string text = null;
+            if (slot != null)
+            {
+                string at = slot.FrozenAtUtc.ToLocalTime().ToString("HH:mm:ss");
+                text = connected
+                    ? "⚠  Kart yeniden bağlandı — bu, " + at + "'teki son görüntü. Canlı sayfa için Sentinel'i başlatın ya da yenileyin (F5)."
+                    : "⚠  Kart bağlantısı koptu — " + at + "'teki son görüntü. Sayfa canlı değil, içinde gezinebilirsiniz.";
+            }
+            if (text == _frozenBarText) return;
+            _frozenBarText = text;
+            _frozenBar.Text = text ?? "";
+            _frozenBar.Visible = text != null;
         }
 
         /// <summary>Edge görüntüleyicisi başlatılamadı: sayfalar eski görüntüleyiciyle yeniden açılır, düzenli yeniden yüklenir.</summary>
@@ -423,7 +508,17 @@ namespace Vision
         private void ReloadPage()
         {
             Slot slot;
-            if (_selected == null || !_slots.TryGetValue(_selected, out slot) || slot.NavigatedUrl == null) return;
+            if (_selected == null || !_slots.TryGetValue(_selected, out slot)) return;
+            if (slot.Frozen)
+            {
+                // Kart yokken yenileme son görüntüyü silerdi; kart bağlıyken canlı sayfaya dönülür (G64.8)
+                CardSession s = _sessionOf(_selected);
+                if (s == null || s.State != CardState.Connected) return;
+                Unfreeze(slot, DateTime.UtcNow);
+                Tick();
+                return;
+            }
+            if (slot.NavigatedUrl == null) return;
             slot.Page.Reload();
         }
 
@@ -499,18 +594,21 @@ namespace Vision
             }
 
             public Func<CardConfig, SentinelStatus> StatusOf { get; set; }
+            public Func<CardConfig, bool> FrozenOf { get; set; }
 
             protected override void OnDrawItem(DrawItemEventArgs e)
             {
                 if (e.Index < 0 || e.Index >= Items.Count) return;
                 var card = (CardConfig)Items[e.Index];
                 SentinelStatus st = StatusOf != null ? StatusOf(card) : SentinelStatus.Stopped;
+                bool frozen = FrozenOf != null && FrozenOf(card);
                 bool selected = (e.State & DrawItemState.Selected) != 0;
                 Graphics g = e.Graphics;
                 using (var b = new SolidBrush(selected ? Theme.TreeSelectedStrong : BackColor)) g.FillRectangle(b, e.Bounds);
                 if (selected) using (var a = new SolidBrush(Theme.Accent)) g.FillRectangle(a, e.Bounds.X, e.Bounds.Y + 6, 3, e.Bounds.Height - 12);
 
-                Color statusColor = st == SentinelStatus.Running ? Theme.Success
+                Color statusColor = frozen ? Theme.Warning
+                                  : st == SentinelStatus.Running ? Theme.Success
                                   : st == SentinelStatus.Stopped ? Theme.TextFaint : Theme.Warning;
                 IconRenderer.Draw(g, IconKind.Pulse, new RectangleF(e.Bounds.X + 14, e.Bounds.Y + 15, 16, 16), statusColor);
 
@@ -518,11 +616,12 @@ namespace Vision
                 int x = e.Bounds.X + 40;
                 var r1 = new Rectangle(x, e.Bounds.Y + 7, e.Bounds.Right - x - 8, 18);
                 TextRenderer.DrawText(g, card.Label, Theme.UiBold, r1, selected ? Theme.ListSelectedText : Theme.Text, flags);
-                string status = st == SentinelStatus.Running ? "çalışıyor" : st == SentinelStatus.Starting ? "başlatılıyor…"
+                string status = frozen ? "koptu · son görüntü"
+                              : st == SentinelStatus.Running ? "çalışıyor" : st == SentinelStatus.Starting ? "başlatılıyor…"
                               : st == SentinelStatus.Stopping ? "durduruluyor…" : "çalışmıyor";
                 string group = card.Group != null ? card.Group.Name + "  ·  " : "";
                 var r2 = new Rectangle(x, e.Bounds.Y + 25, e.Bounds.Right - x - 8, 16);
-                TextRenderer.DrawText(g, group + status, _small, r2, st == SentinelStatus.Stopped ? Theme.TextMuted : statusColor, flags);
+                TextRenderer.DrawText(g, group + status, _small, r2, st == SentinelStatus.Stopped && !frozen ? Theme.TextMuted : statusColor, flags);
                 using (var p = new Pen(Theme.RowDivider)) g.DrawLine(p, e.Bounds.Left + 12, e.Bounds.Bottom - 1, e.Bounds.Right - 12, e.Bounds.Bottom - 1);
             }
 
@@ -531,6 +630,39 @@ namespace Vision
                 if (disposing) _small.Dispose();
                 base.Dispose(disposing);
             }
+        }
+    }
+    /// <summary>Açık bir Sentinel sayfası için ne yapılacağı (G64.8).</summary>
+    public enum SentinelSlotAction { Keep, Freeze, Close, Unfreeze }
+
+    /// <summary>
+    /// Kart bağlantısı kopunca Sentinel sayfasının son hâliyle kalma kuralı (G64.8; arayüzden bağımsız, test edilebilir).
+    /// Edge'de açılan sayfa gibi: kart gidince sayfa kapanmaz, içinde gezilip son bilgiye (soketler, task'lar) bakılabilir.
+    /// </summary>
+    public static class SentinelFreeze
+    {
+        /// <param name="frozen">Sayfa şu an donmuş mu</param>
+        /// <param name="everLoaded">Sayfa en az bir kez yüklendi mi (yüklenmemiş sayfanın son görüntüsü yoktur)</param>
+        /// <param name="cardListed">Kart hâlâ kart listesinde mi</param>
+        /// <param name="state">Kartın bağlantı durumu (oturum yoksa null)</param>
+        /// <param name="status">Kartın Sentinel durumu</param>
+        public static SentinelSlotAction Decide(bool frozen, bool everLoaded, bool cardListed, CardState? state, SentinelStatus status)
+        {
+            if (!cardListed || !state.HasValue) return SentinelSlotAction.Close;
+            CardState st = state.Value;
+            if (frozen)
+            {
+                if (st == CardState.Disconnected) return SentinelSlotAction.Close;   // bağlantıyı kullanıcı kesti
+                // Kart geri geldi: sayfa kendiliğinden yenilenmez (hatanın izi kaybolmasın); Sentinel yeniden başlatılınca canlıya dönülür
+                if (st == CardState.Connected && status == SentinelStatus.Starting) return SentinelSlotAction.Unfreeze;
+                return SentinelSlotAction.Keep;
+            }
+            if (st == CardState.Connected)
+                return status == SentinelStatus.Running || status == SentinelStatus.Starting ? SentinelSlotAction.Keep
+                                                                                              : SentinelSlotAction.Close;   // kullanıcı durdurdu
+            // Beklenmeyen kopma, reboot, yeniden bağlanma: son görüntü tutulur. Kullanıcı bağlantıyı kestiyse kapanır.
+            if (st == CardState.Disconnected || !everLoaded) return SentinelSlotAction.Close;
+            return SentinelSlotAction.Freeze;
         }
     }
 }
