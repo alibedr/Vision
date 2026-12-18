@@ -31,51 +31,6 @@ durur.
   - *Gereken bilgi:* Kullanıcı 1.11 ile aynı dosyayı yeniden açmayı denesin; `logs\hatalar.log`'u ve dosyayı nasıl açmaya
     çalıştığını (çift tık mı, Birlikte aç mı) göndersin.
   - *Öncelik:* Hata — gruplanmayı beklemeden, bilgi gelince düzeltilir.
-- [ ] **Reboot gönderilince ekran hemen "yeniden başlatılıyor" durumuna geçmeli**
-  - *Kaynak:* Ali · 11.12.2026
-  - *Sorun:* Reboot düğmesine basılınca ekran bir süre daha açık kalıyor, bağlantı denetimi sürüyor; bağlantının
-    düştüğü anlaşılınca "yeniden başlatılıyor" uyarısıyla ekran dokunulmaz oluyor. Oysa kart reboot'u alınca doğrudan
-    soft reset atar, bağlantı o an gider.
-  - *Nasıl çalışıyor:* `CardSession` reboot komutunun gönderildiği anı zaten saklıyor (`_plannedRebootUtc`, G52.1),
-    ama `CardState.Rebooting`'e ancak TCP bağlantısı düşünce (`OnClientDisconnected`) geçiyor.
-  - *İstenen:* Komut gönderilir gönderilmez durum "yeniden başlatılıyor" olur, giriş kapanır ve karttan gelen veri
-    artık ekrana yazılmaz (kartın kapanırken bastıkları akmaz).
-  - *Dikkat:* Yeniden bağlanma denemeleri (G53) yine bağlantı gerçekten düştükten sonra başlar; yoksa daha kapanmamış
-    karta bağlanılabilir. Komut gidip kart kopmazsa (ör. reboot o kabukta çalışmadı) ~20 sn sonra "reboot gönderildi
-    ama kart yeniden başlamadı" uyarısıyla normale dönülür ve o arada karttan gelen çıktı ekrana basılır.
-  - *Kapsam:* Kart reboot düğmesi, genel komut çubuğundaki reboot, terminalden / hızlı komuttan yazılan reboot
-    komutları (`IsRebootCommand`).
-- [ ] **"Temizleyip yeniden başlat"ta ekranda `reboot` yazısı kalıyor**
-  - *Kaynak:* Ali · 11.12.2026
-  - *Sorun:* `CardView.RunRebootAsync` önce ekranı temizliyor (`ClearTerminal`), sonra reboot'u gönderiyor; kartın
-    yankıladığı `reboot` satırı temiz ekrana düşüyor.
-  - *İstenen:* Önce reboot gönderilir (ekran bir üstteki maddedeki gibi veri yazmayı bırakır), sonra temizlenir.
-    Genel komut çubuğunda da aynı sıra (`GlobalCommandBar.RunRebootAsync`, G50.2). Bir üstteki maddeyle birlikte
-    yapılmalı.
-- [ ] **Fareyle seçim yaparken yeni satır gelince seçim bozuluyor (Telnet ekranı)**
-  - *Kaynak:* Ali · 14.12.2026
-  - *Sorun:* Kopyalamak için sol tık basılı satırlar seçilirken karta yeni satır düşerse ekran kaymıyor, alttaki
-    "yeni satırlar" sayacı artıyor, ama o ana kadarki seçim gidiyor ve seçim farenin son kaldığı yerden yeniden
-    başlıyor. Satırlar art arda gelince seçim her seferinde yarım kalıyor ya da sıfırlanıyor.
-  - *Nedeni:* `CardView.AppendOutputInner` ekleme sırasında seçimi kaydedip programla geri koyuyor
-    (`_output.Select`); fare tuşu basılıyken bu, Windows'un sürükleyerek seçme durumunu (seçimin başlangıç noktası)
-    sıfırlıyor.
-  - *İstenen:* Fare tuşu terminalde basılı tutulurken gelen veri ekrana eklenmez, bekletilir; fare bırakılınca
-    birlikte eklenir (hiçbir şey kaybolmaz; terminal log dosyası bağlantı tarafında yazıldığı için etkilenmez).
-    Bekleyen satırlar "↓ Yeni satırlar (N)" göstergesinde sayılmaya devam eder.
-  - *Ayrıca:* Seri terminalde de aynı durum var mı bakılmalı.
-- [ ] **Sol menü listelerinde yanıp sönme (Komut Kütüphanesi ve Telnet kart ağacı)**
-  - *Kaynak:* Ali · 14.12.2026
-  - *Sorun:* Komut Kütüphanesi'nde seçili komut varken fare diğer komutların üzerinde gezdirilince seçili satır
-    yanıp sönüyor gibi görünüyor. Telnet sekmesinde sol menüde başka bir gruba / karta tıklanınca hem önceki seçili
-    hem yeni tıklanan yanıp sönüyor; geçiş yumuşak değil.
-  - *Muhtemel nedeni:* İki liste de sahibi çizilen (owner-draw) Windows denetimi; satır yeniden çizilirken önce zemin
-    siliniyor sonra çiziliyor, arada çift tampon yok.
-    - Kart ağacı (`CardExplorer.ExplorerTree`): `SetStyle(OptimizedDoubleBuffer)` TreeView'da etkisiz; TreeView'ın
-      kendi çift tamponu (`TVS_EX_DOUBLEBUFFER`, `TVM_SETEXTENDEDSTYLE`) açılmalı.
-    - Komut Kütüphanesi (`CommandLibraryView.TreeListBox`): liste kutusunda çift tampon yok; eklenmeli ve fare
-      gezerken yalnız değişen satırların (eski / yeni üzerine gelinen) çizildiği doğrulanmalı.
-  - *Not:* Aynı yöntemle birlikte yapılır. Titreme Windows'a özgü; düzeltme gerçek bilgisayarda gözle doğrulanmalı.
 
 ---
 
@@ -150,26 +105,8 @@ durur.
   - *Not:* Şimdilik yalnız Telnet (kart komut satırı ve genel komut çubuğu). Seri port çoğunlukla BIOS / boot için
     kullanılıyorsa öneriler yanıltabilir; kart açıldıktan sonra seriden VxWorks komutu yazılıyorsa işe yarar. Karar
     verilince `SerialHistoryStore.For` içinde `Library` atanır.
-- [ ] **Ctrl+Backspace ile kelime silme (ve Ctrl+Delete)**
-  - *Kaynak:* Ali · 11.12.2026
-  - *İstek:* Komut yazma ve arama satırlarında Ctrl+Backspace imlecin solundaki kelimeyi silsin; Ctrl+Delete de
-    sağındakini.
-  - *Not:* Windows metin kutusu bunu kendisi yapmıyor, kutucuk gibi görünen bir karakter ekliyor; ayrıca ele alınmalı.
-    Kelime sınırı yalnız boşluk değil: `/`, `\`, `.`, `"` gibi işaretlerde de durur (VS Code / Windows Gezgini gibi),
-    böylece `cd /ata0a/loglar/2026`'da yol parça parça silinir.
-  - *Kapsam:* Kart komut satırı, genel komut çubuğu, seri komut satırı, bütün arama kutuları (terminal Ctrl+F, Dosya
-    Gezgini araması, geçmiş penceresi). Seri ekran görünümü hariç: orada tuşlar doğrudan karta gidiyor.
 
 
-- [ ] **"Yerel eko" düğmesi kaldırılsın; davranış her zaman kapalı**
-  - *Kaynak:* Ali · 11.12.2026
-  - *Neden:* Düğme, komutu yankılamayan cihazlar için (klasik terminal ayarı). Kartlar komutu kendisi yankılıyor;
-    Ali hep kapalı kullanıyor, ekran düzgün. Kapalıyken ekranda kartın gerçekten aldığı görünür, Vision'ın ayıklama
-    katmanı (`EchoFilter`, G4.3) devreye girmez.
-  - *Önce:* Varsayılan bugün açık. Bir iki kişi kendi kartında kapatıp denesin (komut ekranda bir kez görünüyor mu).
-  - *Yapılacak:* Üst çubuktan `_echo` kalkar; `config.xml`'deki `LocalEcho` okunur ama yok sayılır (eski ayarlar
-    bozulmaz). Kullanım kılavuzu ("Yerel eko" bölümü, sorun giderme satırı) ve tur güncellenir. Zaman damgası
-    düğmesi yerinde kalır.
 - [ ] **(Ekibe sorulacak) "Dönüş değerlerini ayır" paneliyle birlikte kaldırılsın mı?**
   - *Kaynak:* Ali · 11.12.2026
   - *Durum:* Ali kapalı kullanıyor, son dönemde ihtiyaç duymadı. Varsayılan açık olduğu için başkaları farkında
@@ -211,26 +148,6 @@ durur.
   - *Açık soru:* PDU işlemleri için olay günlüğü (kim, ne zaman, hangi PDU / prizde ne yaptı) tutulsun mu? Karar
     verilmedi.
   - *Önce gereken:* Şalter'in kaynak kodu ve kullandığı PDU modeli / bağlantı yöntemi (Vision reposunda yok).
-
-### Sentinel
-
-- [ ] **Kart bağlantısı kopunca Sentinel sayfası kapanmasın, son hâliyle kalsın**
-  - *Kaynak:* Ali ve ekip arkadaşı denedi · 11.12.2026
-  - *İstek:* Sentinel'in asıl işi karta bir şey olduğunda bakabilmek. Edge'de açılan Sentinel sayfası kart gidince
-    açık kalıyor; oturum sürmese de sayfada gezilip soketlere, task durumlarına, en son kalan bilgiye bakılabiliyor.
-    Vision'da ise kart kopunca sayfa da gidiyor. Vision'da da Edge'deki gibi olmalı.
-  - *Nasıl çalışıyor:* `SentinelView.ManagePages` yalnız bağlı kartların sayfasını açık tutuyor; kopan kartın sayfası
-    `CloseSlot` ile kapanıyor, kart listeden de çıkıyor (`ConnectedRows`). Vision da Edge motorunu (WebView2)
-    kullandığı için sayfa kapatılmazsa Edge'deki davranış elde edilir.
-  - *İstenen:*
-    - Beklenmeyen kopmada ve reboot'ta sayfa kapatılmaz; üstünde "Kart bağlantısı koptu — ss:dd:sn'deki son görüntü"
-      şeridi görünür (donmuş veri canlı sanılmasın).
-    - Kart listede "koptu" durumuyla kalır.
-    - Kart geri gelince sayfa kendiliğinden yenilenmez (hatanın izi kaybolmasın); Sentinel yeniden başlatılınca ya da
-      elle yenileyince (F5) canlı sayfaya dönülür.
-    - Eski görüntüleyicide (WebView2 yok) 2 sn'lik yeniden yükleme kopmadan sonra durur, yoksa sayfa boşalır.
-    - Kullanıcı Sentinel'i kendisi durdurursa sayfa bugünkü gibi kapanır.
-  - *İlgili:* G28.6, G28.8 (arka planda en fazla 8 sayfa; donmuş sayfaların bu sınıra nasıl sayılacağı belirlenmeli).
 
 ### Altyapı
 

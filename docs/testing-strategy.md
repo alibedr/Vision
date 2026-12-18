@@ -28,6 +28,7 @@ Related: [development-workflow.md](development-workflow.md) · [build-system.md]
 | `ConnectionTests.cs` | 7 | Outage episodes, planned reboot, reconnect order, orphan connection (G52–G54) | `FakeServer` (real `TcpListener` on localhost: accept, drop, come back) |
 | `BootRecordTests.cs` | 12 | Boot record read / plan / apply / verify | `FakeBootCard` (`IBootConsole`: asks fields one by one, mixes logs, splits values into chunks) |
 | `SerialTests.cs` | 19 | Send delays, key sequences, UTF-8 decoding, carriage return, `VtScreen` emulation and mode switching, resize | `FakeSerialIo` (`ISerialIo`) |
+| `TerminalTests.cs` | 6 | Ctrl+Backspace / Ctrl+Delete word rule (`WordEdit`), new-lines indicator with lines held during a mouse selection, `CardSession.PendingLineCount` (G64) | — |
 | `EventLogTests.cs` | 6 | `CardEventLog` write / read, card key includes port, size cap, CSV escaping, corrupt lines, file and transfer events | — |
 | `SettingsTests.cs` | 6 | Grid order (group, numeric IP), quick-command migration and limits, part-transfer card memory limit, copy timeout grows with size, theme palette sanity | — |
 

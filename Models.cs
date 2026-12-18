@@ -121,6 +121,7 @@ namespace Vision
             StableAfterMs = 5000;
             RebootDropWindowMs = 60000;
             RebootReturnMs = 180000;
+            RebootNoDropMs = 20000;
         }
 
         /// <summary>Yeniden kurulan bağlantı bu kadar sürünce kalıcı sayılır; daha önce koparsa aynı kesintinin devamıdır (G52).</summary>
@@ -129,6 +130,8 @@ namespace Vision
         public int RebootDropWindowMs { get; set; }
         /// <summary>Planlı yeniden başlatmada kart bu süre içinde geri gelmezse kırmızı uyarı verilir (G52).</summary>
         public int RebootReturnMs { get; set; }
+        /// <summary>Reboot gönderildikten sonra bağlantı bu süre içinde kopmazsa kart yeniden başlamadı sayılır, ekran normale döner (G64.1).</summary>
+        public int RebootNoDropMs { get; set; }
 
         /// <summary>Son trafikten sonra ilk sağlık yoklamasına kadar geçen süre.</summary>
         public int KeepAliveIdleMs { get; set; }
@@ -180,7 +183,6 @@ namespace Vision
             ConnectTimeoutMs = DefaultConnectTimeoutMs;
             MaxTerminalLines = DefaultMaxTerminalLines;
             LineEnding = "CRLF";
-            LocalEcho = true;
             Timestamp = true;   // zaman damgası varsayılan açık (G33.3)
             SeparateReturnValues = true;
             TerminalZoom = DefaultTerminalZoom;
@@ -195,7 +197,8 @@ namespace Vision
         /// AppUpdater.DefaultFolder yazılır; boş metin güncellemeyi kapatır.
         /// </summary>
         [XmlElement("GuncellemeKlasoru")] public string UpdateFolder { get; set; }
-        public bool LocalEcho { get; set; }
+        // "Yerel eko" 1.14'ten beri yok (G64.6): komutu ekranda kartın kendi ekosu gösterir. Eski config.xml'deki
+        // LocalEcho okunurken yok sayılır.
         public bool Timestamp { get; set; }
         /// <summary>
         /// Eski "Dosyaya kaydet" (sürekli kayıt) anahtarı. Yerine kart başına / genel anlık kayıt düğmeleri geldi;

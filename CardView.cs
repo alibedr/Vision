@@ -236,12 +236,21 @@ namespace Vision
 
             _outputHost.Resize += (s, e) => { if (_newLinesPill.Visible) PlacePill(); PlaceBanner(); PlaceToast(); };
             _dropBanner.Click += (s, e) => _dropBanner.Visible = false;   // tıklayınca gizlenir (kırmızı şerit kalır)
-            _newLinesPill.Click += (s, e) => { ScrollToEnd(); _indicator.OnClick(); SyncPill(); _output.Focus(); };
+            _newLinesPill.Click += (s, e) => { JumpToLive(); _output.Focus(); };
             // Yalnız KULLANICININ kaydırması göstergeyi kapatır. Metin eklerken programın yaptığı geçici kaymalar
             // (AppendText bir anlığına en alta kayar) yok sayılır; yoksa gösterge her satırda kapanıp sayaç sıfırlanıyordu.
             _output.VScroll += (s, e) => { TrackFollow(); CheckReachedBottom(); };
             _output.KeyUp += (s, e) => { TrackFollow(); CheckReachedBottom(); };
             _output.MouseUp += (s, e) => { TrackFollow(); CheckReachedBottom(); };
+            // Fareyle seçim sürerken gelen satırlar ekrana eklenmez, fare bırakılınca eklenir (G64.3). Ekleme seçimi programla
+            // geri koyduğu için Windows'un sürükleyerek seçme başlangıcı sıfırlanıyor, seçim farenin son yerinden yeniden
+            // başlıyordu. Bekleyen satırlar "Yeni satırlar" göstergesinde sayılır; hiçbir şey kaybolmaz.
+            _output.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) _mouseSelecting = true; };
+            _output.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) EndMouseSelect(); };
+            _output.MouseCaptureChanged += (s, e) =>
+            {
+                if (_mouseSelecting && (Control.MouseButtons & MouseButtons.Left) == 0) EndMouseSelect();
+            };
             // Kart penceresi boyut değiştirince (düzen, pencere) akış izleniyorsa en alta inilir. Yalnız dış panelin
             // boyutu izlenir: kaydırma çubukları kalıcı olduğundan metin kutusunun alanı veriyle değişmez (döngü olmaz).
             _outputHost.Resize += (s, e) =>
@@ -349,20 +358,79 @@ namespace Vision
         /// <summary>Yeni gelen veriyi basar; durum, süre ve aktivite göstergelerini günceller.</summary>
         public void Tick()
         {
-            string text = Session.TakePending();
-            if (text != null) AppendOutput(text);
+            FlushPending();
 
             DateTime now = DateTime.UtcNow;
             _rx.ForeColor = now - Session.LastRxUtc < ActivityWindow ? Theme.Success : Theme.TextFaint;
             _tx.ForeColor = now - Session.LastTxUtc < ActivityWindow ? Theme.Accent : Theme.TextFaint;
 
             if (Session.State != _shownState) RefreshState();
+            else if (_shownState == CardState.Rebooting)
+            {
+                string t = RebootStripText();   // geçen süre saniyede bir değişir
+                if (_stateStrip.Text != t) _stateStrip.Text = t;
+            }
             RefreshBootLock();
             RefreshSentinelButton();
             RefreshUptime();
             RefreshResponses();
             CheckReachedBottom();
             if (_appliedMaxLines != Session.MaxLines) ApplyLineLimitNow();   // ayar değişti: hemen uygula
+        }
+
+        private bool _mouseSelecting;   // terminalde sol tuş basılı: seçim sürüyor (G64.3)
+
+        private void EndMouseSelect()
+        {
+            if (!_mouseSelecting) return;
+            _mouseSelecting = false;
+            // RichEdit kendi fare bırakma işini bitirdikten sonra bekleyenler eklensin
+            if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(FlushPending));
+        }
+
+        private void FlushPending() { FlushPending(null); }
+
+        /// <summary>
+        /// Oturumda bekleyen çıktıyı ekrana basar. Basmadığı durumlarda yalnız bekleyen satır sayısı göstergede güncellenir:
+        /// - fareyle seçim sürerken (G64.3); seçim bitince hepsi birlikte eklenir;
+        /// - kullanıcı yukarı kaydırıp eski çıktıyı okurken (G64.9): okunan ekran hiç değişmez. Her eklemede görünen alan
+        ///   baştan çiziliyor (satırlar yanıp sönüyordu), büyük satır sınırında (100.000) kırpma ve konum düzeltme kaydırmayı
+        ///   takılarak yürütüyordu. En alta inilince bekleyenler eklenir; çoksa kalınan yerden okunmaya devam edilir.
+        ///   Bekleyenler satır sınırı kadar birikirse (bellek) yine eklenir.
+        /// mode: null olağan; true: eklenip en sona gidilir (gösterge tıklandı); false: konum korunarak eklenir (arama açıldı).
+        /// </summary>
+        private void FlushPending(bool? mode)
+        {
+            if (IsDisposed) return;
+            if (_mouseSelecting && (Control.MouseButtons & MouseButtons.Left) == 0) _mouseSelecting = false;   // kaçan bırakma
+            int held = Session.PendingLineCount;
+            if (mode == null)
+            {
+                bool reading = !_following && IsHandleCreated && held < Math.Max(1000, Session.MaxLines);
+                if (_mouseSelecting || reading)
+                {
+                    if (held != _indicator.Held) { _indicator.SetHeld(held); SyncPill(); }
+                    return;
+                }
+            }
+            bool wasHeld = _indicator.Held != 0;
+            if (wasHeld) _indicator.SetHeld(0);
+            string text = Session.TakePending();
+            if (text == null)
+            {
+                if (wasHeld) SyncPill();
+                return;
+            }
+            bool? follow = mode;
+            // Okurken en alta inildi ve bir ekrandan fazla satır bekliyor: ekran sona atlamaz, kalınan yerden aşağı okunur
+            if (mode == null && wasHeld && held > VisibleLineCount()) follow = false;
+            AppendOutput(text, follow);
+        }
+
+        private int VisibleLineCount()
+        {
+            int lh = Math.Max(1, _output.Font.Height);
+            return Math.Max(1, _output.ClientSize.Height / lh);
         }
 
         private void RefreshUptime()
@@ -375,6 +443,24 @@ namespace Vision
             _uptime.Text = text;
             _uptime.ForeColor = d.HasValue ? Theme.Success : Theme.TextFaint;
             if (widthChanged) LayoutHeader();
+        }
+
+        /// <summary>
+        /// Yeniden başlatma şeridi: komut, saat ve geçen süre; kart açılmazsa ne zaman uyarılacağı (1.14 denemesi: kart elle
+        /// kapatılınca şerit hiç değişmeden "yeniden başlatılıyor"da kalıyor gibi görünüyordu).
+        /// </summary>
+        private string RebootStripText()
+        {
+            DateTime? rb = Session.PlannedRebootUtc;
+            string text = "↻  Kart yeniden başlatılıyor";
+            if (rb.HasValue)
+            {
+                TimeSpan gone = DateTime.UtcNow - rb.Value;
+                if (gone < TimeSpan.Zero) gone = TimeSpan.Zero;
+                text += " (\"" + (Session.PlannedRebootCommand ?? "reboot") + "\", " + rb.Value.ToLocalTime().ToString("HH:mm:ss") + ")  ·  " +
+                        (int)gone.TotalMinutes + ":" + gone.Seconds.ToString("00");
+            }
+            return text + "  —  kart açılınca bağlantı otomatik kurulacak; " + Session.RebootReturnText + " içinde açılmazsa uyarı verilir";
         }
 
         private void RefreshState()
@@ -410,10 +496,7 @@ namespace Vision
                     _stateStrip.ForeColor = Theme.Warning;
                     break;
                 case CardState.Rebooting:
-                    DateTime? rb = Session.PlannedRebootUtc;
-                    _stateStrip.Text = "↻  Kart yeniden başlatılıyor" +
-                        (rb.HasValue ? " (\"" + (Session.PlannedRebootCommand ?? "reboot") + "\", " + rb.Value.ToLocalTime().ToString("HH:mm:ss") + ")" : "") +
-                        "  —  kart açılınca bağlantı otomatik kurulacak";
+                    _stateStrip.Text = RebootStripText();
                     _stateStrip.BackColor = Theme.StripConnecting;
                     _stateStrip.ForeColor = Theme.Warning;
                     break;
@@ -515,7 +598,7 @@ namespace Vision
         /// konumu ve seçimi olduğu gibi korunur ve "↓ Yeni satırlar" göstergesi çıkar.
         /// (Eskiden AppendText imleci sona taşıdığı için kutu her seferinde en alta kayıyordu.)
         /// </summary>
-        private void AppendOutput(string text)
+        private void AppendOutput(string text, bool? follow = null)
         {
             if (!IsHandleCreated)
             {
@@ -523,8 +606,9 @@ namespace Vision
                 return;
             }
 
-            // Kullanıcının konumu EKLEMEDEN ÖNCE ölçülür; ekleme sırasındaki kayma olayları kullanıcıdan gelmiyor
-            bool userWasAtBottom = IsAtBottom();
+            // Kullanıcının konumu EKLEMEDEN ÖNCE ölçülür; ekleme sırasındaki kayma olayları kullanıcıdan gelmiyor.
+            // follow verilmişse (bekletilen satırlar eklenirken) ona uyulur (G64.9).
+            bool userWasAtBottom = follow ?? IsAtBottom();
             int newLines = 0;
             foreach (char c in text) if (c == '\n') newLines++;
 
@@ -823,6 +907,18 @@ namespace Vision
             HideNewLinesPill();
         }
 
+        /// <summary>
+        /// Canlı akışa dön: okurken bekletilen satırlar (G64.9) eklenir, en alta inilir, gösterge kapanır (göstergeye tıklama,
+        /// komut gönderme).
+        /// </summary>
+        private void JumpToLive()
+        {
+            _following = true;
+            FlushPending(true);
+            ScrollToEnd();
+            HideNewLinesPill();
+        }
+
         private void HideNewLinesPill()
         {
             _indicator.Reset();
@@ -1032,8 +1128,7 @@ namespace Vision
             Session.CommandHistory.Add(cmd);    // boş ve art arda tekrar eden komut saklanmaz
 
             // Komut gönderen kullanıcı yeni çıktıyı görmek ister: en alta in
-            ScrollToEnd();
-            HideNewLinesPill();
+            JumpToLive();
             if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
             try
             {
@@ -1074,6 +1169,7 @@ namespace Vision
             if (e.KeyCode == Keys.F && e.Control && !e.Alt && !e.Shift)
             {
                 e.SuppressKeyPress = e.Handled = true;
+                FlushPending(false);   // okurken bekletilen satırlar da aransın; konum korunur (G64.9)
                 _search.Open();
                 return true;
             }

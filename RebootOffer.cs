@@ -28,7 +28,7 @@ namespace Vision
                 done + " Kart şimdi yeniden başlatılsın mı?",
                 s.Card.DisplayName + "\n\nYeni boot ayarları genellikle kart yeniden başlayınca geçerli olur. Kart yeniden başlarken " +
                 "bağlantı kopar; kart açılınca Vision kendiliğinden yeniden bağlanır.\n" +
-                "\"Temizleyip yeniden başlat\" önce kartın ekranını temizler (Temizle düğmesiyle aynı).",
+                "\"Temizleyip yeniden başlat\" reboot'u gönderdikten sonra kartın ekranını temizler (Temizle düğmesiyle aynı).",
                 new[] { "Şimdi değil", "Yeniden başlat", "Temizleyip yeniden başlat" }, 0, new[] { 1, 2 });
             if (choice != 1 && choice != 2) return null;
             // Ardından hangi komut: reboot ya da reboot 2 (öntanımlı: kartın reboot düğmesindeki seçim)
@@ -41,14 +41,15 @@ namespace Vision
             string cmd = which == 2 ? "reboot 2" : "reboot";
             bool clear = choice == 2;
             if (s.State != CardState.Connected) throw new InvalidOperationException("kart bağlı değil");
+            s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (" + source + (clear ? ", ekran temizlenerek" : "") + ").");
+            await s.SendCommandAsync(cmd, source);
+            // Temizlik reboot gönderildikten SONRA (G64.2): önce temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu
             if (clear)
             {
                 s.ClearHistory();   // kart penceresi açık değilse de açılınca eski çıktı gelmesin
                 Action<CardSession> h = ClearScreenRequested;
                 if (h != null) h(s);
             }
-            s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (" + source + (clear ? ", ekran temizlenerek" : "") + ").");
-            await s.SendCommandAsync(cmd, source);
             return cmd;
         }
     }

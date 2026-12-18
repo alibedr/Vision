@@ -203,11 +203,13 @@ namespace Vision
             if (Session.State != CardState.Connected) { ShowToast("⚠  Kart bağlı değil — " + RebootCommands.CommandFor(Session.Card.RebootOption) + " gönderilmedi.", false, null); return; }
             string cmd = RebootCommands.CommandFor(Session.Card.RebootOption);
             // Onay (G45): yanlışlıkla basılıp kartın gereksiz yere yeniden başlatılmasını önler. Varsayılan "Vazgeç".
-            // Üçüncü seçenek (G50): önce kartın Temizle düğmesinin yaptığı temizlik (ekran + geçmiş), sonra reboot.
+            // Üçüncü seçenek (G50): reboot gönderilir, SONRA kartın Temizle düğmesinin yaptığı temizlik (ekran + geçmiş). Önce
+            // temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu (G64.2); reboot gidince karttan gelen veri zaten
+            // ekrana yazılmaz (G64.1).
             int c = ChoiceDialog.Ask(FindForm(), "Kartı yeniden başlat",
                 Session.Card.Label + " kartına \"" + cmd + "\" gönderilsin mi?",
                 "Kart yeniden başlar; bağlantı kopar, kart açılınca Vision kendiliğinden yeniden bağlanır. Kartta süren işler yarıda kalır.\n" +
-                "\"Temizleyip yeniden başlat\" önce kartın ekranını temizler (Temizle düğmesiyle aynı), böylece açılış çıktısı temiz ekranda görünür.",
+                "\"Temizleyip yeniden başlat\" reboot'u gönderdikten sonra kartın ekranını temizler (Temizle düğmesiyle aynı), böylece açılış çıktısı temiz ekranda görünür.",
                 new[] { "Vazgeç", "Yeniden başlat", "Temizleyip yeniden başlat" }, 0, new[] { 1, 2 });
             if (c != 1 && c != 2) return;
             bool clear = c == 2;
@@ -217,9 +219,9 @@ namespace Vision
             _rebootCooldown.Stop();
             _rebootCooldown.Start();
             RefreshActionButtons();
-            if (clear) ClearTerminal();
             Session.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (kart penceresinden" + (clear ? ", ekran temizlenerek" : "") + ").");
             await SendActionCommandAsync(cmd, "reboot");
+            if (clear && Session.State == CardState.Rebooting) ClearTerminal();   // gönderilemediyse ekran olduğu gibi kalır
             ShowToast("✓  \"" + cmd + "\" gönderildi.", true, null);
         }
 
@@ -228,8 +230,7 @@ namespace Vision
             if (Session.TransferActive) { ShowToast("✕  " + CardSession.TransferBusyMessage, false, null); return; }
             if (Session.InteractiveInputActive) { ShowToast("⚠  " + CardSession.BootBusyMessage, false, null); return; }
             Session.CommandHistory.Add(cmd);
-            ScrollToEnd();
-            HideNewLinesPill();
+            JumpToLive();
             if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
             try
             {

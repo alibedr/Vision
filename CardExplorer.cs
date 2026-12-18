@@ -631,10 +631,28 @@ namespace Vision
 
             public event Action<TreeNode> NodeDoubleClicked;
 
+            private const int TVM_SETEXTENDEDSTYLE = 0x1100 + 44;
+            private const int TVS_EX_DOUBLEBUFFER = 0x0004;
+
             public ExplorerTree()
             {
                 SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
             }
+
+            /// <summary>
+            /// Windows'un ağaç denetimi WinForms'un çift tamponunu (SetStyle) kullanmaz; satırlar ekrana doğrudan çizilir.
+            /// Tıklanınca önce sistemin seçim rengi, sonra bizim çizimimiz görünüyor, eski ve yeni seçili satır yanıp sönüyordu
+            /// (G64.4). Denetimin kendi çift tamponu açılır: satır tamamlanmış hâliyle tek seferde ekrana gelir.
+            /// </summary>
+            protected override void OnHandleCreated(EventArgs e)
+            {
+                base.OnHandleCreated(e);
+                try { SendMessage(Handle, TVM_SETEXTENDEDSTYLE, (IntPtr)TVS_EX_DOUBLEBUFFER, (IntPtr)TVS_EX_DOUBLEBUFFER); }
+                catch { }
+            }
+
+            [DllImport("user32.dll")]
+            private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
             protected override void WndProc(ref Message m)
             {

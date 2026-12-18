@@ -58,6 +58,7 @@
     <Compile Include="SentinelTrackerTests.cs" />
     <Compile Include="ReleaseNotesTests.cs" />
     <Compile Include="SettingsTransferTests.cs" />
+    <Compile Include="TerminalTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

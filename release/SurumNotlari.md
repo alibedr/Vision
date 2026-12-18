@@ -1,6 +1,6 @@
-# Vision 1.13 — Sürüm notları
+# Vision 1.14 — Sürüm notları
 
-**Yayın tarihi:** 07.12.2026
+**Yayın tarihi:** 18.12.2026
 
 Bu klasörde Vision'ın yalnız **güncel sürümü** bulunur. Eski sürümler kullanılmamalıdır: her sürüm, öncekilerin hatalarını
 düzeltip iyileştirmelerini içerir.
@@ -25,11 +25,24 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 ### Eklenenler
 
-- Güncellemeden sonraki ilk açılışta bu sürümde gelenleri gösteren bir pencere açılır; aynı notlara **Yardım → Sürüm notları** ile de ulaşılır.
-- Vision açık kaldığında da yeni sürüm günde bir kez denetlenir ve **Yardım** düğmesindeki sarı noktayla haber verilir.
-- **Yardım → Güncellemeleri denetle** ile yeni sürüm olup olmadığına hemen bakılabilir.
-- **Yardım → Ayarları dışa aktar** ile ayarlar, kartlar, boot ayarı kayıtları ve komut geçmişleri tek bir dosyaya kaydedilir.
-- **Yardım → Ayarları içe aktar** ile bu dosya başka bir bilgisayarda mevcut ayarlarla birleştirilerek ya da onların yerine yüklenir.
+- Yazı alanlarında **Ctrl+Backspace** soldaki, **Ctrl+Delete** sağdaki kelimeyi siler; yollar parça parça silinir.
+- Kart bağlantısı koparsa ya da kart yeniden başlatılırsa Sentinel sayfası kapanmaz, son hâliyle kalır ve içinde gezilebilir.
+
+### Değişenler
+
+- Reboot gönderilir gönderilmez kart penceresi "yeniden başlatılıyor" durumuna geçer ve kartın kapanırken bastıkları ekrana düşmez.
+- Yeniden başlatma şeridi geçen süreyi ve kart açılmazsa ne zaman uyarılacağını gösterir.
+- Reboot gönderildiği hâlde kart 20 saniye içinde kopmazsa bu bir uyarıyla bildirilir ve kart penceresi yeniden kullanılabilir olur.
+- Yukarı kaydırıp okurken ekran sabit kalır; yeni satırlar göstergede sayılır, en alta inince eklenir.
+- Fareyle seçim yaparken gelen satırlar seçimi bozmaz; fare bırakılınca eklenir.
+- Seri Kanal'da Ctrl+X ve diğer Ctrl tuşları terminalden ve alttaki komut satırından karta gider.
+- Terminal ayarlarındaki "Yerel eko" kaldırıldı; komutu ekranda kartın kendi ekosu gösterir.
+
+### Düzeltilenler
+
+- "Temizleyip yeniden başlat" sonrasında ekranda "reboot" yazısı kalmıyor.
+- Okurken yanıp sönen satırlar ve büyük satır sınırında takılan kaydırma düzeltildi.
+- Komut Kütüphanesi listesinde ve Telnet kart listesinde tıklarken ya da fareyle gezerken oluşan yanıp sönme giderildi.
 
 ## Önemli notlar
 
@@ -48,6 +61,7 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 | Sürüm | Değişiklikler |
 |---|---|
+| 1.13 | Güncellemeden sonra "Bu sürümde neler yeni" penceresi (Yardım → Sürüm notları); açık Vision günde bir kez yeni sürüm denetler, Yardım'da sarı nokta; Yardım → Güncellemeleri denetle; Yardım → Ayarları dışa / içe aktar (birleştirerek ya da yerine). |
 | 1.12 | Boot ayarları ikinci (görünmeyen) bağlantıdan: bütün alanlar önce okunur, yerinde düzenlenir, **Karta uygula** değişenleri yazıp doğrular; ardından yeniden başlatma sorusu (reboot / reboot 2). Ayarlar üç dosyada (`config.xml`, `kartlar.xml`, `boot-kayitlari.xml`) ve her birinin önceki hali yedekli. Güncelleme önce sorar; yeni güncelleme klasörü `\\18.210.6.81\HSEIR\Vision\`. Kart Dosya Gezgini'nde erişilemeyen cihazlar listeden kalkar. Kartın işaretsiz yazdığı dönüş değerleri okunur. Sentinel sayfası arka planda açık; kart "Browser bağlandı / kapandı" logu basmaz. |
 | 1.11 | Otomatik güncelleme (paylaşılan klasörden açılışta); tamamlama, ↑ / ↓ ve geçmiş önce o kartın geçmişinden (kart başına kalıcı), Tab ile eşleşmeler arasında gezinme, Komut Kütüphanesi'nden öneri; terminalde arama (Ctrl+F); Kart Dosya Gezgini'nde sütuna göre sıralama ve klasörde arama; klasör silme / taşımada EFI taraması kaldırıldı; "Seri Kanal"; açılamayan dosyalar hatalar.log'a. |
 | 1.10.1 | 1.10'un hata düzeltmesi: aynı dosya / klasör aynı anda birden çok karta yüklenebiliyor (FTP'de her yüklemeye özel geçici ad); aktarım pencerelerinde kartın IP'si ve adı. |

@@ -342,14 +342,28 @@ namespace Vision
     public sealed class NewLinesIndicator
     {
         private bool _appending;
+        private bool _shown;
 
-        public bool Visible { get; private set; }
+        /// <summary>Gösterge görünür: eklenmiş yeni satırlar var ya da fareyle seçim sürerken bekletilen satırlar var.</summary>
+        public bool Visible { get { return _shown || Held > 0; } }
         public int Count { get; private set; }
+
+        /// <summary>
+        /// Fareyle seçim sürerken ekrana eklenmeden bekletilen satır sayısı (G64.3). Göstergede sayaca eklenir; fare bırakılıp
+        /// satırlar eklenince sahibi 0 yapar. Kullanıcının en alta inmesi bunu sıfırlamaz (satırlar henüz ekranda değil).
+        /// </summary>
+        public int Held { get; private set; }
+
+        public void SetHeld(int lines) { Held = Math.Max(0, lines); }
 
         /// <summary>Gösterge metni (yalnız sayaç değişir; görünürlük her satırda yeniden kurulmaz).</summary>
         public string Text
         {
-            get { return "↓  Yeni Satırlar (" + (Count > 999 ? "999+" : Count.ToString()) + ")"; }
+            get
+            {
+                int n = Count + Held;
+                return "↓  Yeni Satırlar (" + (n > 999 ? "999+" : n.ToString()) + ")";
+            }
         }
 
         public void BeginAppend() { _appending = true; }
@@ -361,14 +375,14 @@ namespace Vision
             if (userWasAtBottom) { Reset(); return; }   // en alttaysa akış izlenir, gösterge yok
             if (newLines <= 0) return;
             Count += newLines;
-            Visible = true;                             // zaten görünürse yalnız sayaç değişir
+            _shown = true;                              // zaten görünürse yalnız sayaç değişir
         }
 
         /// <summary>Kaydırma olayı. Program eklerken gelenler yok sayılır.</summary>
         public void OnScroll(bool atBottom)
         {
             if (_appending) return;
-            if (Visible && atBottom) Reset();
+            if (_shown && atBottom) Reset();
         }
 
         /// <summary>Göstergeye tıklandı (çağıran en alta kaydırır).</summary>
@@ -376,7 +390,7 @@ namespace Vision
 
         public void Reset()
         {
-            Visible = false;
+            _shown = false;
             Count = 0;
         }
     }
