@@ -449,6 +449,8 @@ Kart yeniden ulaşılabilir olunca bağlantı otomatik kurulur ve konsola `Bağl
 
 Eski çıktıyı okumak için yukarı kaydırdığınızda ekran yeni veriyle aşağı kaymaz. Bunun yerine çıktının altında **↓ Yeni Satırlar (N)** göstergesi bir kez belirir ve yalnız sayacı artar. Göstergeye tıklamak ya da elle en alta kaydırmak göstergeyi kapatır ve sayacı sıfırlar. En alttayken akış otomatik izlenir.
 
+**Yukarı kaydırıp okurken ekran sabit kalır.** Yeni gelen satırlar okuduğunuz ekrana eklenmez, göstergede sayılır; böylece satırlar yanıp sönmez ve büyük satır sınırında (ör. 100.000) kaydırma takılmaz. En alta indiğinizde bekleyen satırlar eklenir: bir ekrandan fazlaysa ekran sona atlamaz, kaldığınız yerden aşağı okumaya devam edersiniz. Göstergeye tıklamak ya da komut göndermek doğrudan en sona götürür. Ctrl+F ile arama açılınca bekleyen satırlar da eklenir (konum korunur). Okurken bekleyen satırlar satır sınırı kadar birikirse yine eklenir.
+
 **Fareyle seçerken seçim bozulmaz.** Kopyalamak için sol tuş basılı satırları seçerken gelen yeni satırlar ekrana hemen eklenmez; seçim sürdükçe göstergede sayılır, fareyi bırakınca hepsi birlikte eklenir. Hiçbir satır kaybolmaz. (Seri Kanal'ın günlük görünümünde de aynıdır.)
 
 Akış izlenirken ekran yalnız **dikeyde** en alta iner; **yatay konum değişmez**. Kart penceresinden uzun log satırları ekranı sağa ya da sola kaydırmaz. Uzun bir satırın devamını görmek için alttaki yatay kaydırma çubuğunu kullanın; ekran, yeni satırlar gelse de bıraktığınız konumda kalır. Kart ekranının dikey ve yatay kaydırma çubukları her zaman görünür; son satır yatay çubuğun altında kalmaz.

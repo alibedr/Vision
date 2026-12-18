@@ -230,8 +230,7 @@ namespace Vision
             if (Session.TransferActive) { ShowToast("✕  " + CardSession.TransferBusyMessage, false, null); return; }
             if (Session.InteractiveInputActive) { ShowToast("⚠  " + CardSession.BootBusyMessage, false, null); return; }
             Session.CommandHistory.Add(cmd);
-            ScrollToEnd();
-            HideNewLinesPill();
+            JumpToLive();
             if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
             try
             {

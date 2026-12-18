@@ -236,7 +236,7 @@ namespace Vision
 
             _outputHost.Resize += (s, e) => { if (_newLinesPill.Visible) PlacePill(); PlaceBanner(); PlaceToast(); };
             _dropBanner.Click += (s, e) => _dropBanner.Visible = false;   // tıklayınca gizlenir (kırmızı şerit kalır)
-            _newLinesPill.Click += (s, e) => { ScrollToEnd(); _indicator.OnClick(); SyncPill(); _output.Focus(); };
+            _newLinesPill.Click += (s, e) => { JumpToLive(); _output.Focus(); };
             // Yalnız KULLANICININ kaydırması göstergeyi kapatır. Metin eklerken programın yaptığı geçici kaymalar
             // (AppendText bir anlığına en alta kayar) yok sayılır; yoksa gösterge her satırda kapanıp sayaç sıfırlanıyordu.
             _output.VScroll += (s, e) => { TrackFollow(); CheckReachedBottom(); };
@@ -388,25 +388,49 @@ namespace Vision
             if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(FlushPending));
         }
 
+        private void FlushPending() { FlushPending(null); }
+
         /// <summary>
-        /// Oturumda bekleyen çıktıyı ekrana basar. Fareyle seçim sürerken basmaz (G64.3): yalnız bekleyen satır sayısı
-        /// göstergede güncellenir. Seçim bitince (ya da bırakma kaçırıldıysa tuş bırakılmış görülünce) hepsi birlikte eklenir.
+        /// Oturumda bekleyen çıktıyı ekrana basar. Basmadığı durumlarda yalnız bekleyen satır sayısı göstergede güncellenir:
+        /// - fareyle seçim sürerken (G64.3); seçim bitince hepsi birlikte eklenir;
+        /// - kullanıcı yukarı kaydırıp eski çıktıyı okurken (G64.9): okunan ekran hiç değişmez. Her eklemede görünen alan
+        ///   baştan çiziliyor (satırlar yanıp sönüyordu), büyük satır sınırında (100.000) kırpma ve konum düzeltme kaydırmayı
+        ///   takılarak yürütüyordu. En alta inilince bekleyenler eklenir; çoksa kalınan yerden okunmaya devam edilir.
+        ///   Bekleyenler satır sınırı kadar birikirse (bellek) yine eklenir.
+        /// mode: null olağan; true: eklenip en sona gidilir (gösterge tıklandı); false: konum korunarak eklenir (arama açıldı).
         /// </summary>
-        private void FlushPending()
+        private void FlushPending(bool? mode)
         {
             if (IsDisposed) return;
             if (_mouseSelecting && (Control.MouseButtons & MouseButtons.Left) == 0) _mouseSelecting = false;   // kaçan bırakma
-            if (_mouseSelecting)
+            int held = Session.PendingLineCount;
+            if (mode == null)
             {
-                int held = Session.PendingLineCount;
-                if (held != _indicator.Held) { _indicator.SetHeld(held); SyncPill(); }
-                return;
+                bool reading = !_following && IsHandleCreated && held < Math.Max(1000, Session.MaxLines);
+                if (_mouseSelecting || reading)
+                {
+                    if (held != _indicator.Held) { _indicator.SetHeld(held); SyncPill(); }
+                    return;
+                }
             }
             bool wasHeld = _indicator.Held != 0;
             if (wasHeld) _indicator.SetHeld(0);
             string text = Session.TakePending();
-            if (text != null) AppendOutput(text);
-            else if (wasHeld) SyncPill();
+            if (text == null)
+            {
+                if (wasHeld) SyncPill();
+                return;
+            }
+            bool? follow = mode;
+            // Okurken en alta inildi ve bir ekrandan fazla satır bekliyor: ekran sona atlamaz, kalınan yerden aşağı okunur
+            if (mode == null && wasHeld && held > VisibleLineCount()) follow = false;
+            AppendOutput(text, follow);
+        }
+
+        private int VisibleLineCount()
+        {
+            int lh = Math.Max(1, _output.Font.Height);
+            return Math.Max(1, _output.ClientSize.Height / lh);
         }
 
         private void RefreshUptime()
@@ -574,7 +598,7 @@ namespace Vision
         /// konumu ve seçimi olduğu gibi korunur ve "↓ Yeni satırlar" göstergesi çıkar.
         /// (Eskiden AppendText imleci sona taşıdığı için kutu her seferinde en alta kayıyordu.)
         /// </summary>
-        private void AppendOutput(string text)
+        private void AppendOutput(string text, bool? follow = null)
         {
             if (!IsHandleCreated)
             {
@@ -582,8 +606,9 @@ namespace Vision
                 return;
             }
 
-            // Kullanıcının konumu EKLEMEDEN ÖNCE ölçülür; ekleme sırasındaki kayma olayları kullanıcıdan gelmiyor
-            bool userWasAtBottom = IsAtBottom();
+            // Kullanıcının konumu EKLEMEDEN ÖNCE ölçülür; ekleme sırasındaki kayma olayları kullanıcıdan gelmiyor.
+            // follow verilmişse (bekletilen satırlar eklenirken) ona uyulur (G64.9).
+            bool userWasAtBottom = follow ?? IsAtBottom();
             int newLines = 0;
             foreach (char c in text) if (c == '\n') newLines++;
 
@@ -882,6 +907,18 @@ namespace Vision
             HideNewLinesPill();
         }
 
+        /// <summary>
+        /// Canlı akışa dön: okurken bekletilen satırlar (G64.9) eklenir, en alta inilir, gösterge kapanır (göstergeye tıklama,
+        /// komut gönderme).
+        /// </summary>
+        private void JumpToLive()
+        {
+            _following = true;
+            FlushPending(true);
+            ScrollToEnd();
+            HideNewLinesPill();
+        }
+
         private void HideNewLinesPill()
         {
             _indicator.Reset();
@@ -1091,8 +1128,7 @@ namespace Vision
             Session.CommandHistory.Add(cmd);    // boş ve art arda tekrar eden komut saklanmaz
 
             // Komut gönderen kullanıcı yeni çıktıyı görmek ister: en alta in
-            ScrollToEnd();
-            HideNewLinesPill();
+            JumpToLive();
             if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
             try
             {
@@ -1133,6 +1169,7 @@ namespace Vision
             if (e.KeyCode == Keys.F && e.Control && !e.Alt && !e.Shift)
             {
                 e.SuppressKeyPress = e.Handled = true;
+                FlushPending(false);   // okurken bekletilen satırlar da aransın; konum korunur (G64.9)
                 _search.Open();
                 return true;
             }
