@@ -12,10 +12,10 @@ All in `AppInfo.cs`, changed together:
 
 | Location | Example (current) | Used for |
 |---|---|---|
-| `[assembly: AssemblyVersion("…")]` | `1.13.0.0` | .NET assembly identity |
-| `[assembly: AssemblyFileVersion("…")]` | `1.13.0.0` | Windows file properties |
-| `[assembly: AssemblyInformationalVersion("…")]` | `1.13` | Product version shown by Windows |
-| `public const string Version = "…"` in `AppInfo` | `1.13` | UI (`AppInfo.Signature`: "Vision v1.13 · Geliştiren: Ali Bedir"), About, **and CI** (release tag) |
+| `[assembly: AssemblyVersion("…")]` | `1.14.0.0` | .NET assembly identity |
+| `[assembly: AssemblyFileVersion("…")]` | `1.14.0.0` | Windows file properties |
+| `[assembly: AssemblyInformationalVersion("…")]` | `1.14` | Product version shown by Windows |
+| `public const string Version = "…"` in `AppInfo` | `1.14` | UI (`AppInfo.Signature`: "Vision v1.14 · Geliştiren: Ali Bedir"), About, **and CI** (release tag) |
 
 CI extracts the version with the regex `public const string Version = "([0-9.]+)"`; keep that line's exact shape.
 
@@ -68,6 +68,7 @@ released.
 | 1.11 | `v1.11` | Auto-update from `\\18.210.6.81\Vision\`; card-first completion and history, Tab cycling, library suggestions; terminal search; explorer column sort and in-folder search; faster folder delete (no EFI scan); "Seri Kanal" |
 | 1.12 | `v1.12` | Boot settings over a second hidden telnet connection (read all, edit in place, apply + verify, reboot / reboot 2 prompt); settings split into `config.xml` / `kartlar.xml` / `boot-kayitlari.xml` with migration and `.onceki` backup; update asks first, new share `\\18.210.6.81\HSEIR\Vision\`; explorer hides inaccessible devices (background probe); unsigned return values parsed; Sentinel page kept open in background (no connect/disconnect logs) |
 | 1.13 | `v1.13` | "Bu sürümde neler yeni" window after an update (this version only; Eklenenler / Değişenler / Düzeltilenler); open Vision checks for updates once a day with a badge on Yardım and "Güncellemeleri denetle"; settings export / import (merge or replace) |
+| 1.14 | `v1.14` | Reboot: screen switches to "restarting" as soon as the command is sent, card output held, no-drop fallback, elapsed time; "clear and reboot" clears after sending; terminal holds new lines while selecting with the mouse or reading scrolled up (no flicker, no stutter at 100,000 lines); command library / card tree flicker fix; Ctrl+Backspace / Ctrl+Delete word delete; "Yerel eko" removed; Ctrl+X (and other Ctrl keys) reach the card from the serial terminal and command line; Sentinel page kept as last snapshot when the card drops |
 
 Full history: "Sürüm notları" table in [`../Yardim/Gereksinimler.md`](../Yardim/Gereksinimler.md) and
 "Önceki sürümlerde gelenler" in [`../release/SurumNotlari.md`](../release/SurumNotlari.md).
