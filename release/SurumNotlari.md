@@ -31,7 +31,7 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 ### Düzeltilenler
 
-- "Temizleyip yeniden başlat" sonrasında kapanış logları görünür; yalnız kartın tekrarladığı "reboot" satırı ekrana düşmez.
+- "Temizleyip yeniden başlat" sonrasında kartın kapanırken bastıkları temiz ekranda görünür.
 
 ## Önemli notlar
 

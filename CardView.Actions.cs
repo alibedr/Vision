@@ -204,8 +204,8 @@ namespace Vision
             string cmd = RebootCommands.CommandFor(Session.Card.RebootOption);
             // Onay (G45): yanlışlıkla basılıp kartın gereksiz yere yeniden başlatılmasını önler. Varsayılan "Vazgeç".
             // Üçüncü seçenek (G50): reboot gönderilir, SONRA kartın Temizle düğmesinin yaptığı temizlik (ekran + geçmiş). Önce
-            // temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu (G64.2); bu eko ayıklanır, kartın sonra bastıkları
-            // (kapanış logları) ekrana gelir.
+            // temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu (G64.2). Kart gidene kadar bastıkları (kapanış
+            // logları) temiz ekrana gelir.
             int c = ChoiceDialog.Ask(FindForm(), "Kartı yeniden başlat",
                 Session.Card.Label + " kartına \"" + cmd + "\" gönderilsin mi?",
                 "Kart yeniden başlar; bağlantı kopar, kart açılınca Vision kendiliğinden yeniden bağlanır. Kartta süren işler yarıda kalır.\n" +
@@ -220,7 +220,6 @@ namespace Vision
             _rebootCooldown.Start();
             RefreshActionButtons();
             Session.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (kart penceresinden" + (clear ? ", ekran temizlenerek" : "") + ").");
-            if (clear) Session.ExpectEcho(cmd);
             bool sent = await SendActionCommandAsync(cmd, "reboot");
             if (clear && sent) ClearTerminal();   // gönderilemediyse ekran olduğu gibi kalır
             ShowToast("✓  \"" + cmd + "\" gönderildi.", true, null);

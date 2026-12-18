@@ -42,7 +42,6 @@ namespace Vision
             bool clear = choice == 2;
             if (s.State != CardState.Connected) throw new InvalidOperationException("kart bağlı değil");
             s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (" + source + (clear ? ", ekran temizlenerek" : "") + ").");
-            if (clear) s.ExpectEcho(cmd);   // kartın ekoladığı "reboot" temizlenmiş ekrana düşmesin (G64.2)
             await s.SendCommandAsync(cmd, source);
             // Temizlik reboot gönderildikten SONRA (G64.2): önce temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu
             if (clear)

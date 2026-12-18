@@ -302,7 +302,7 @@ Hızlı komutun yanındaki düğme iki bölmelidir:
   - **Yeniden başlat**: reboot komutu gönderilir.
   - **Temizleyip yeniden başlat**: reboot gönderilir, ardından kartın **Temizle** düğmesinin yaptığı yapılır (ekran ve geçmiş temizlenir). Ekranda `reboot` yazısı da kalmaz; kartın açılış çıktısı temiz ekranda görünür.
 
-  Reboot gönderildikten sonra kart penceresi, bağlantı gerçekten kopana kadar olduğu gibi kalır: kartın kapanırken bastıkları ekrana gelir. Bağlantı kopunca sarı **Kart yeniden başlatılıyor** durumuna geçer (aşağıda "Bağlantı koparsa"). **Temizleyip yeniden başlat**'ta da kapanış logları görünür; yalnız kartın ekoladığı `reboot` satırı ayıklanır.
+  Reboot gönderildikten sonra kart penceresi, bağlantı gerçekten kopana kadar olduğu gibi kalır: kartın kapanırken bastıkları ekrana gelir. Bağlantı kopunca sarı **Kart yeniden başlatılıyor** durumuna geçer (aşağıda "Bağlantı koparsa"). **Temizleyip yeniden başlat**'ta ekran reboot gönderildikten hemen sonra temizlenir; kart gidene kadar bastıkları temiz ekrana gelir.
 
   Genel komut çubuğundaki reboot da kaç kartın yeniden başlayacağını yazarak aynı üç seçenekle onay ister; orada **Temizleyip yeniden başlat** reboot gönderildikten sonra genel **Temizle** düğmesi gibi ekrandaki tüm kartların ekranını temizler.
 - Yanlışlıkla art arda tıklamaya karşı: gönderdikten sonra düğme **4 saniye** pasif kalır; bu sürede ikinci kez gönderilmez.

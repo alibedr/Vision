@@ -269,7 +269,6 @@ namespace Vision
             foreach (CardSession s in _targets().Where(t => t.State == CardState.Connected && !t.InteractiveInputActive))
             {
                 s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (genel komut çubuğundan" + (clear ? ", ekranlar temizlenerek" : "") + ").");
-                if (clear) s.ExpectEcho(cmd);   // kartın ekoladığı "reboot" temizlenmiş ekrana düşmesin (G64.2)
             }
             await BroadcastAsync(cmd, "genel reboot", false);
             if (clear) { var h = ClearAllRequested; if (h != null) h(); }

@@ -323,43 +323,6 @@ namespace Vision
             _outageIsReboot = false;
         }
 
-        /// <summary>
-        /// "Temizleyip yeniden başlat" (G64.2): kartın ekoladığı komut satırı (ör. "reboot") temizlenmiş ekrana düşmesin diye
-        /// gönderimden ÖNCE çağrılır; yalnız bu ekonun kendisi ayıklanır, kartın sonra bastıkları (kapanış logları) ekrana gelir.
-        /// </summary>
-        public void ExpectEcho(string cmd)
-        {
-            string c = (cmd ?? "").Trim();
-            lock (_lock)
-            {
-                _dropEchoLine = c.Length > 0 ? c + "\n" : null;
-                _dropEchoUntilUtc = DateTime.UtcNow.AddSeconds(3);
-            }
-        }
-
-        // ExpectEcho: kartın ekolayacağı komut satırı; arada log satırları gelse de yalnız bu satır bir kez çıkarılır
-        private string _dropEchoLine;
-        private DateTime _dropEchoUntilUtc;
-
-        /// <summary>Metinde satır başında duran beklenen eko satırını (bir kez) çıkarır; parçalar arasında bölünmüşse dokunmaz.</summary>
-        internal static string RemoveEchoLine(string text, string line, out bool removed)
-        {
-            removed = false;
-            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(line)) return text;
-            int from = 0;
-            while (true)
-            {
-                int i = text.IndexOf(line, from, StringComparison.Ordinal);
-                if (i < 0) return text;
-                if (i == 0 || text[i - 1] == '\n')
-                {
-                    removed = true;
-                    return text.Remove(i, line.Length);
-                }
-                from = i + 1;
-            }
-        }
-
         /// <summary>Reboot'tan sonra kartın açılması için beklenen süre ("3 dk"); aşılırsa kırmızı uyarı (G52).</summary>
         public string RebootReturnText
         {
@@ -976,17 +939,6 @@ namespace Vision
                     return;
                 }
                 text = _echoFilter.Filter(text, now);       // beklenen eko yoksa metne dokunmaz (yerel eko G64.6'da kaldırıldı)
-                if (_dropEchoLine != null)
-                {
-                    // "Temizleyip yeniden başlat": kartın ekoladığı komut satırı temizlenmiş ekrana düşmesin (G64.2)
-                    bool removed;
-                    if (now > _dropEchoUntilUtc) _dropEchoLine = null;
-                    else
-                    {
-                        text = RemoveEchoLine(text, _dropEchoLine, out removed);
-                        if (removed) _dropEchoLine = null;
-                    }
-                }
                 // Komut dönüş değerleri ("value = …") canlı loglardan ayrılır; yalnız açık bir komut varken
                 if (_settings.SeparateReturnValues) text = _responses.Process(text, now);
             }
