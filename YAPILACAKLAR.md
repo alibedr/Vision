@@ -22,7 +22,7 @@ durur.
 
 ## Planlanan gruplar
 
-### Telnet girişi: kullanıcı adı / parola (1.15 adayı, 1.14'ten sonra)
+### Telnet girişi: kullanıcı adı / parola (1.15, ilk öncelik)
 
 - [ ] **Kart telnet bağlantısında kullanıcı adı / parola sorduğunda kayıtlı bilgiyle otomatik giriş**
   - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi; Vision'a entegre edilmesi istendi · 16.12.2026
@@ -108,31 +108,57 @@ durur.
   - *Durum (Ali, 18.12.2026):* Bekliyor. Şalter ayrı uygulama olarak mı kalacak, Vision'a mı alınacak, ileride karar
     verilecek.
 
-### Güncelleme
+### Güncelleme (1.15, telnet girişinden sonra)
 
 - [ ] **Otomatik güncellemeyi kaldırmak (uygulamalar Hangar'dan dağıtılacak)**
   - *Kaynak:* Ali · 18.12.2026
   - *Karar:* Bütün uygulamalar insanlara Hangar üzerinden dağıtılacak; güncellemeyi de Hangar yapacak. Vision'a güncelleme
-    için ek bir şey konmayacak.
-  - *Kaldırılacaklar (G61 ve sonrası):* paylaşılan klasörde yeni sürüm arama (`AppUpdate.cs`: `AppUpdater`,
-    `UpdateWatcher`; açılışta ve günde bir denetim), "Şimdi güncellensin mi?" sorusu, kopyalama / değiştirme ve yeniden
-    başlatma (`PrepareAtStartup`, `RestartIfRequested`, `.old` temizliği), **Yardım → Güncellemeleri denetle**, Yardım
-    düğmesindeki sarı nokta, `config.xml`'deki `GuncellemeKlasoru` (okunurken yok sayılır), ilgili testler, kılavuz ve
-    tur metinleri; `release-process.md`'deki paylaşılan klasöre kopyalama adımı.
-  - *Kalacak (Ali, 18.12.2026):* "Bu sürümde neler yeni" penceresi (güncellemeden sonraki ilk açılış, **Yardım → Sürüm
-    notları**): yalnız sürüm numarasının değiştiğine bakıyor, Hangar'la gelen sürümde de çalışır.
+    için ek bir şey konmayacak. 1.15'te Hangar 1.0 ile birlikte duyurulacak. **Sıra:** önce telnet girişi, sonra bu.
   - *Hangar nasıl çalışıyor (Hangar reposu, `ilk-surum` dalı):* ortak klasördeki uygulama klasörünü
     (`\\18.210.6.81\HangarUygulamalari\Vision`: içinde doğrudan `Vision.exe` ve `lib`) `%LOCALAPPDATA%\Hangar\Uygulamalar\vision`'a
     kopyalar; güncellemede klasörün **tamamını** yenisiyle değiştirir, eskisini yedeğe alır ("Önceki sürüme dön", bir
     adım). Uygulama açıkken güncellemez ("önce kapatın"); yeni sürümü bildirimle haber verir, isteyen günceller.
     Ayarlar `%APPDATA%\TelnetCards`'ta olduğu için etkilenmez.
-  - *Bununla birlikte yapılacak:* Vision'ın `logs` klasörü (`hatalar.log`, kartların **olay günlükleri** `logs\olaylar`,
-    terminal kayıtları) bugün exe'nin yanında; Hangar klasörü değiştirince yedeğe gider, bir sonraki güncellemede
-    kaybolur. `%APPDATA%\TelnetCards\logs`'a (ya da `%LOCALAPPDATA%`) taşınmalı; ilk açılışta eski `logs` oraya
-    kopyalanır. **Yardım → Log klasörünü aç / Olay günlükleri klasörünü aç** yeni yeri açar.
-  - *Dağıtım:* `release-process.md`: sürüm, paylaşılan `HSEIR\Vision\vX.Y` yerine Hangar'ın ortak klasörüne
-    (`HangarUygulamalari\Vision`, sürüm alt klasörü yok) konur. Hangar'ın dağıtıma hazır olmasıyla aynı anda yapılmalı:
-    önce kaldırılırsa arada kalan kullanıcılar yeni sürüme ulaşamaz.
+  - *Kaldırılacaklar (G61 ve sonrası):*
+    - Açılışta ve günde bir `\\18.210.6.81\HSEIR\Vision\`'da yeni sürüm arama (`AppUpdate.cs`: `AppUpdater`,
+      `UpdateWatcher`).
+    - "Vision 1.x hazır, şimdi güncellensin mi?" sorusu, ilerleme penceresi, dosyaları kopyalayıp değiştirme, `.eski`
+      temizliği, güncellemeden sonra yeniden başlatma (`--bekle=`).
+    - **Yardım → Güncellemeleri denetle**, menüdeki "Yeni sürüm var — Güncelle…" satırı, Yardım düğmesindeki sarı nokta.
+    - `config.xml`'deki `GuncellemeKlasoru` (okunurken yok sayılır, açılışta artık yazılmaz).
+    - `UpdateTests`, kılavuzdaki "Güncelleme" bölümü, turdaki ilgili cümleler.
+  - *Kalacaklar:*
+    - **"Bu sürümde neler yeni" penceresi** ve **Yardım → Sürüm notları** (Ali, 18.12.2026): sürüm notları
+      (`release/SurumNotlari.md`) bugünkü gibi exe'nin içine gömülü; pencere yalnız sürüm numarasının değiştiğine
+      bakıyor, Hangar'la gelen sürümde de açılır.
+    - **Ayarları dışa / içe aktarma** ve içe aktardıktan sonra Vision'ın kendini yeniden başlatması (Ali, 18.12.2026:
+      güncellemeye bağlı olmamalı). Bugün güncelleyicinin yeniden başlatma kodunu (`AppUpdater.RestartAfterExit`,
+      `RestartIfRequested`, `--bekle=`) kullanıyor; bu parça güncelleyiciden ayrılıp ayar aktarmanın içinde tutulur.
+  - *Exe'nin yanından taşınacaklar* (Hangar klasörü her güncellemede değiştirdiği için; Ali, 18.12.2026: onaylandı):
+    - `logs` klasörü: `hatalar.log`, kartların **olay günlükleri** (`logs\olaylar`), terminal kayıtları →
+      `%APPDATA%\TelnetCards\logs`.
+    - Ayar içe aktarmadan önce alınan otomatik yedek (bugün exe'nin yanına yazılıyor) → aynı yere.
+    - İlk açılışta exe'nin yanında eski `logs` varsa içindekiler yeni yere kopyalanır; aynı adlı dosyanın üzerine
+      yazılmaz, eskisi yerinde bırakılır.
+    - **Yardım → Log klasörünü aç / Olay günlükleri klasörünü aç** yeni yeri açar.
+    - Not: kullanıcının eskiden kendi koyduğu ayrı klasördeki Vision'ın logları orada kalır (Hangar'dan kurulan Vision
+      o klasörü bilemez); gerekirse elle kopyalanır — Hangar duyurusunda bir satır.
+  - *Belgeler:* `release-process.md`: zip'in içeriği `\\18.210.6.81\HangarUygulamalari\Vision`'a doğrudan konur
+    (sürüm alt klasörü yok). Gereksinimler'e yeni G bölümü, G61 maddeleri "kaldırıldı". Sürüm notlarına: "Vision artık
+    Hangar üzerinden güncelleniyor."
+  - *Geçiş planı (konuşuldu, 18.12.2026):*
+    - Hangar duyurusundan önce ortak klasöre **1.14.1** konur; ilk kurulum 1.14.1 olur, 1.15 bunun üzerine güncelleme
+      olarak gelir — böylece 1.15'te sorun çıkarsa Hangar'ın "Önceki sürüme dön"ü baştan çalışır (ilk kurulumda yedek
+      yok). 1.14.1'in kendi güncelleyicisi eski klasöre bakar, orada yenisi olmadığı için zararsız.
+    - Eski paylaşılan klasör (`HSEIR\Vision`) 1.14.1'de bırakılır, oraya 1.15 konmaz: eski kopyalar sessizce
+      güncellenmez, kullanıcılar Hangar'a yönelir. Ayarlar `%APPDATA%`'da olduğu için Hangar'dan kurulan Vision onları
+      olduğu gibi görür.
+    - Duyurudan önce 2–3 kişiyle pilot: Hangar'ı kur, Vision'ı aç, ayarlar geldi mi, bir güncelleme ve "önceki sürüme
+      dön".
+    - Telnet girişi gecikirse bu iş tek başına 1.15 olabilir, giriş 1.16'ya kalır (Hangar duyurusu beklemesin).
+  - *Hazırlık:* Vision'ın kendi güncellemesi Hangar dağıtıma hazır olduğunda kaldırılır; önce kaldırılırsa arada kalan
+    kullanıcılar yeni sürüme ulaşamaz, Hangar'dan kurulan bir Vision'ın kendini güncellemeye çalışması da Hangar'ın
+    klasörüyle çakışır.
 
 ### Altyapı
 
