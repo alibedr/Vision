@@ -17,8 +17,8 @@ namespace Vision
     /// Boot ayarları için karta açılan, kullanıcının görmediği İKİNCİ telnet bağlantısı (G62). Kartın logları ilk telnet
     /// oturumuna (ekrandaki terminal) gittiği için bu bağlantıda bspBootChange / bootChange çıktısına log karışmaz;
     /// alanlar beklemeden okunup yazılabilir. Karar D1'in (kart başına tek bağlantı) bilinçli istisnasıdır: yalnız boot
-    /// ayarları penceresi / boot ayarı kayıtları açıkken vardır, kapanınca "logout" ile kapatılır. Kartlarda girişte
-    /// kullanıcı adı / parola sorulmaz (ana bağlantıyla aynı).
+    /// ayarları penceresi / boot ayarı kayıtları açıkken vardır, kapanınca "logout" ile kapatılır. Kart girişte kullanıcı
+    /// adı / şifre isterse ana bağlantıdaki hesapla girilir (G65.6).
     /// </summary>
     public sealed class BackgroundBootConsole : IBootConsole, IBootConsoleTiming, IDisposable
     {
@@ -106,9 +106,88 @@ namespace Vision
                 throw new InvalidOperationException("Kart ikinci bağlantıyı kapattı" + (said.Length > 0 ? ": " + Short(said) : ".") +
                                                     " Kart aynı anda tek telnet bağlantısına izin veriyor olabilir.");
             }
+            try
+            {
+                await c.LoginIfAskedAsync().ConfigureAwait(false);   // kart kullanıcı adı / şifre istiyorsa (G65.6)
+            }
+            catch
+            {
+                c.Dispose();
+                throw;
+            }
             c.TakeText();
             session.LogEvent(CardEventLog.Boot, "Boot ayarları için arka bağlantı açıldı.");
             return c;
+        }
+
+        /// <summary>Giriş adımı için bekleme süresi (istem / cevap).</summary>
+        public const int LoginStepMs = 5000;
+
+        /// <summary>Kartın son (bitmemiş) satırı.</summary>
+        private string LastLine()
+        {
+            string t;
+            lock (_lock) t = _lastText;
+            t = t.Replace("\r", "");
+            int nl = t.LastIndexOf('\n');
+            return nl >= 0 ? t.Substring(nl + 1) : t;
+        }
+
+        /// <summary>Son satır bu istem olana kadar (en çok ms) bekler.</summary>
+        private async Task<bool> WaitPromptAsync(string prompt, string other, int ms)
+        {
+            DateTime start = DateTime.UtcNow;
+            while ((DateTime.UtcNow - start).TotalMilliseconds < ms && _client.IsConnected)
+            {
+                string line = LastLine();
+                if (TelnetLogin.IsPrompt(line, prompt)) return true;
+                if (other != null && TelnetLogin.IsPrompt(line, other)) return false;
+                await WaitForDataAsync(50).ConfigureAwait(false);
+            }
+            return TelnetLogin.IsPrompt(LastLine(), prompt);
+        }
+
+        /// <summary>
+        /// Kart bağlanınca kullanıcı adı istiyorsa ana bağlantıdaki hesapla girer. Hesap yoksa ya da giriş reddedilirse
+        /// anlaşılır bir mesajla hata fırlatır (tek deneme). Şifre hiçbir yere yazılmaz.
+        /// </summary>
+        private async Task LoginIfAskedAsync()
+        {
+            string userPrompt = _session.LoginUserPromptText, passPrompt = _session.LoginPasswordPromptText;
+            if (!TelnetLogin.IsPrompt(LastLine(), userPrompt)) return;   // kart giriş istemiyor
+            LoginCandidate acc = _session.LoginForSecondConnection();
+            if (acc == null) throw new InvalidOperationException("Kart ikinci bağlantıda kullanıcı adı / şifre istiyor; kayıtlı hesap yok (Kullanıcı Hesapları).");
+            if (acc.Password == null)
+                throw new InvalidOperationException("Kart ikinci bağlantıda kullanıcı adı / şifre istiyor; \"" + acc.UserName + "\" hesabının şifresi kayıtlı değil ya da bu bilgisayarda okunamadı.");
+            Take();
+            lock (_lock) _lastText = "";
+            await SendLineAsync(acc.UserName).ConfigureAwait(false);
+            if (!await WaitPromptAsync(passPrompt, userPrompt, LoginStepMs).ConfigureAwait(false))
+                throw new InvalidOperationException("Boot ayarları için ikinci bağlantıda giriş yapılamadı (" + acc.UserName + "): şifre istemi gelmedi.");
+            lock (_lock) _lastText = "";
+            await SendLineAsync(acc.Password).ConfigureAwait(false);
+            acc.Password = null;
+            // İstem yeniden gelirse reddedildi; kabuk istemi ya da sessizlik gelirse girildi
+            DateTime start = DateTime.UtcNow;
+            DateTime quietFrom = DateTime.UtcNow;
+            while ((DateTime.UtcNow - start).TotalMilliseconds < LoginStepMs && _client.IsConnected)
+            {
+                await WaitForDataAsync(50).ConfigureAwait(false);
+                string tail;
+                DateTime last;
+                lock (_lock) { tail = _lastText; last = _lastDataUtc; }
+                string line = LastLine();
+                bool newLine = tail.IndexOf('\n') >= 0;
+                if (newLine && (TelnetLogin.IsPrompt(line, userPrompt) || TelnetLogin.IsPrompt(line, passPrompt)))
+                {
+                    _session.LogEvent(CardEventLog.Login, "Boot ayarları bağlantısında giriş reddedildi (" + acc.UserName + ").");
+                    throw new InvalidOperationException("Boot ayarları için ikinci bağlantıda giriş reddedildi (" + acc.UserName + ").");
+                }
+                if (newLine && tail.TrimEnd().EndsWith("->") && tail.EndsWith(" ")) break;
+                if (last > quietFrom) quietFrom = last;
+                if (newLine && (DateTime.UtcNow - quietFrom).TotalMilliseconds >= TelnetLogin.SuccessQuietMs) break;
+            }
+            if (!_client.IsConnected) throw new InvalidOperationException("Kart giriş sırasında ikinci bağlantıyı kapattı.");
         }
 
         private static string Short(string s) { s = s.Replace("\r", " ").Replace("\n", " "); return s.Length > 120 ? s.Substring(0, 120) + "…" : s; }

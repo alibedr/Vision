@@ -93,6 +93,7 @@ namespace Vision
             BuildOutput();
             BuildActions();
             BuildSentinel();
+            BuildLoginStrip();
             BuildHighlightMenu();
             ((TerminalBox)_output).ZoomWheel = OnTerminalZoomWheel;
 
@@ -370,6 +371,7 @@ namespace Vision
                 string t = RebootStripText();   // geçen süre saniyede bir değişir
                 if (_stateStrip.Text != t) _stateStrip.Text = t;
             }
+            RefreshLoginIfChanged();
             RefreshBootLock();
             RefreshSentinelButton();
             RefreshUptime();
@@ -488,7 +490,10 @@ namespace Vision
 
             // Bağlı değilken kart ekranda olsa da bunu açıkça göster
             _stateStrip.Visible = st != CardState.Connected;
-            switch (st)
+            _loginStripActive = false;
+            _stateStrip.Cursor = Cursors.Default;
+            if (st == CardState.Connected && ApplyLoginStrip()) _stateStrip.Visible = true;   // giriş şeridi (G65.4)
+            else switch (st)
             {
                 case CardState.Connecting:
                     _stateStrip.Text = "●  Bağlanıyor…";
@@ -1117,6 +1122,12 @@ namespace Vision
         {
             if (Session.State != CardState.Connected) return;
             if (Session.BootInputLocked) { BootChangeMultiDialog.Reveal(Session); return; }
+            if (Session.LoginPending)
+            {
+                // Komut satırda kalır: kullanıcı adı / şifre yerine karta gitmesin, şifre geçmişe düşmesin (G65.5)
+                ShowToast("⚠  " + CardSession.LoginBusyMessage + " Hesabı kart penceresinin üstündeki şeritten seçin.", false, null);
+                return;
+            }
             if (Session.TransferActive)
             {
                 // Komut satırda kalır; aktarım bitince Enter ile gönderilebilir (G42.10)

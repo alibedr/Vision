@@ -55,6 +55,11 @@ namespace Vision
         private string _plannedRebootCommand;
         private readonly LineNormalizer _normalizer = new LineNormalizer();
         private readonly EchoFilter _echoFilter = new EchoFilter();
+        private readonly TelnetLogin _login = new TelnetLogin();
+        /// <summary>Kullanıcının bu kart için seçtiği hesap (null: varsayılan hesap).</summary>
+        private string _loginAccount;
+        /// <summary>Bu kartta reddedilen hesap ve şifresinin saklanan hâli: şifre değişmedikçe kendiliğinden denenmez.</summary>
+        private string _rejectedUser, _rejectedSecret;
         private DateTime? _connectedSinceUtc;
         private readonly CommandHistory _commandHistory;
         private readonly ResponseSplitter _responses = new ResponseSplitter();   // dönüş değerleri (kilit içinde kullanılır)
@@ -214,6 +219,7 @@ namespace Vision
                 _state = s;
                 if (error != null) LastError = error;
                 if (s != CardState.Connected) _ftp = null;   // FTP bilgisi bağlantıya aittir
+                if (s != CardState.Connected && s != CardState.Connecting) _login.Stop();   // giriş bağlantıya aittir
             }
             var h = StateChanged;
             if (h != null) h(this);
@@ -235,6 +241,7 @@ namespace Vision
                 ResetOutage();
                 _normalizer.Reset();
                 _echoFilter.Clear();
+                _login.Reset(DateTime.UtcNow);
             }
             ResetResponses("yeni bağlantı");
             SetState(CardState.Connecting, null);
@@ -482,6 +489,9 @@ namespace Vision
 
             CheckStable(nowUtc);
             CheckRebootOverdue(nowUtc);
+            LoginAction la;
+            lock (_lock) la = _login.Tick(nowUtc);
+            HandleLogin(la);
             st = State;
 
             if ((st == CardState.Recovering && o.AutoReconnect) || st == CardState.Rebooting)
@@ -534,6 +544,7 @@ namespace Vision
                 gen = ++_connectGeneration;
                 _normalizer.Reset();
                 _echoFilter.Clear();
+                _login.Reset(DateTime.UtcNow);   // yeniden bağlanınca da giriş yapılır
             }
             try
             {
@@ -578,6 +589,7 @@ namespace Vision
             if (State != CardState.Connected) throw new InvalidOperationException("Kart bağlı değil.");
             if (TransferActive) throw new InvalidOperationException(TransferBusyMessage);
             if (BootAutomationActive) throw new InvalidOperationException(BootAutomationBusyMessage);
+            if (LoginPending) throw new InvalidOperationException(LoginBusyMessage);
             await _commandGate.WaitAsync().ConfigureAwait(false);
             try
             {
@@ -821,6 +833,7 @@ namespace Vision
         {
             if (State != CardState.Connected)
                 return ShellResponse.Failed(command, "Kart bağlı değil. Dosya gezgini ayrı bağlantı açmaz.", "");
+            if (LoginPending) return ShellResponse.Failed(command, LoginBusyMessage, "");
             if (InteractiveInputActive)
                 return ShellResponse.Failed(command, "Kartta boot ayarları (bspBootChange) düzenleniyor; komut gönderilmedi. " +
                                                      "Boot ayarları penceresi bitince tekrar deneyin.", "");
@@ -927,9 +940,23 @@ namespace Vision
             DateTime now = DateTime.UtcNow;
             LastRxUtc = now;
             string text = Ansi.Replace(raw, "");
+            LoginAction login = LoginAction.None;
+            try
+            {
+                Feed(ref text, now, ref login);
+            }
+            finally
+            {
+                HandleLogin(login);   // kartın istemi terminale yazıldıktan sonra cevap verilir
+            }
+        }
+
+        private void Feed(ref string text, DateTime now, ref LoginAction login)
+        {
             lock (_lock)
             {
                 text = _normalizer.Process(text);           // tüm satır sonu varyantları → tek '\n'
+                login = _login.Feed(text, now, LoginUserPromptText, LoginPasswordPromptText, ResolveLogin);
                 foreach (TerminalTap tap in _taps) tap.Append(text);
                 if (_capture != null)
                 {
@@ -943,6 +970,148 @@ namespace Vision
                 if (_settings.SeparateReturnValues) text = _responses.Process(text, now);
             }
             if (text.Length > 0) Append(text);
+        }
+
+        // ---------- Telnet girişi (G65) ----------
+
+        /// <summary>Girişin durumu (arayüz şeridi için).</summary>
+        public LoginStatus LoginState { get { lock (_lock) return _login.Status; } }
+
+        /// <summary>Girişte kullanılan / denenen hesabın kullanıcı adı.</summary>
+        public string LoginUser { get { lock (_lock) return _login.User; } }
+
+        /// <summary>Giriş durumu her değiştiğinde artar.</summary>
+        public int LoginVersion { get { lock (_lock) return _login.Version; } }
+
+        /// <summary>Kayıtlı giriş hesapları (ayarlardaki liste; "Başka hesapla dene" menüsü için).</summary>
+        public IList<LoginAccount> LoginAccounts { get { return new List<LoginAccount>(_settings.LoginAccounts ?? new List<LoginAccount>()); } }
+
+        /// <summary>Giriş sürüyor ya da kullanıcıyı bekliyor: karta komut gönderilmez.</summary>
+        public bool LoginPending { get { lock (_lock) return _login.Pending; } }
+
+        public const string LoginBusyMessage = "Kart kullanıcı adı / şifre bekliyor; komut gönderilmedi.";
+
+        /// <summary>Giriş durumu değişince tetiklenir (arka plan iş parçacığından gelebilir).</summary>
+        public event Action<CardSession> LoginChanged;
+
+        /// <summary>Kilit içinde çağrılır: girişte kullanılacak hesap.</summary>
+        private LoginCandidate ResolveLogin()
+        {
+            LoginAccount a = _loginAccount != null ? LoginAccountsLogic.Find(_settings.LoginAccounts, _loginAccount) : null;
+            if (a == null) a = _settings.DefaultAccount();
+            return Candidate(a);
+        }
+
+        /// <summary>
+        /// İkinci bağlantı (boot ayarları, G62) için hesap: ana bağlantıda giriş yapılan hesap, yoksa varsayılan / seçilen hesap
+        /// (null: kayıtlı hesap yok).
+        /// </summary>
+        public LoginCandidate LoginForSecondConnection()
+        {
+            lock (_lock)
+            {
+                LoginAccount a = null;
+                if (_login.Status == LoginStatus.LoggedIn && _login.User != null) a = LoginAccountsLogic.Find(_settings.LoginAccounts, _login.User);
+                LoginCandidate c = a != null ? Candidate(a) : ResolveLogin();
+                if (c != null) c.Blocked = false;
+                return c;
+            }
+        }
+
+        public string LoginUserPromptText { get { return LoginAccountsLogic.Prompt(_settings.LoginUserPrompt, AppSettings.DefaultLoginUserPrompt); } }
+        public string LoginPasswordPromptText { get { return LoginAccountsLogic.Prompt(_settings.LoginPasswordPrompt, AppSettings.DefaultLoginPasswordPrompt); } }
+
+        private LoginCandidate Candidate(LoginAccount a)
+        {
+            if (a == null) return null;
+            var c = new LoginCandidate { UserName = a.UserName, Password = LoginSecrets.Unprotect(a.ProtectedPassword) };
+            c.Blocked = _rejectedUser != null && string.Equals(_rejectedUser, a.UserName, StringComparison.OrdinalIgnoreCase) &&
+                        _rejectedSecret == a.ProtectedPassword;
+            return c;
+        }
+
+        private void HandleLogin(LoginAction action)
+        {
+            if (action == LoginAction.None) return;
+            string user;
+            string pass = null;
+            lock (_lock)
+            {
+                user = _login.User;
+                if (action == LoginAction.SendPassword) pass = _login.TakePassword();
+                if (action == LoginAction.Rejected)
+                {
+                    LoginAccount a = LoginAccountsLogic.Find(_settings.LoginAccounts, user);
+                    _rejectedUser = user;
+                    _rejectedSecret = a != null ? a.ProtectedPassword : null;
+                }
+                if (action == LoginAction.LoggedIn) { _rejectedUser = null; _rejectedSecret = null; }
+            }
+            switch (action)
+            {
+                case LoginAction.SendUser:
+                    SendLoginLine(user);
+                    break;
+                case LoginAction.SendPassword:
+                    SendLoginLine(pass);   // şifre ekrana, geçmişe, log'a ve olay kaydına yazılmaz
+                    break;
+                case LoginAction.NeedAccount:
+                    bool unreadable = LoginState == LoginStatus.Unreadable;
+                    string msg = unreadable
+                        ? "Kart kullanıcı adı / şifre istiyor; "" + user + "" hesabının şifresi kayıtlı değil ya da bu bilgisayarda okunamadı (Kullanıcı Hesapları'nda şifreyi yeniden girin)."
+                        : "Kart kullanıcı adı / şifre istiyor; kayıtlı hesap yok (Kullanıcı Hesapları'ndan ekleyin).";
+                    AppendSystem(msg);
+                    LogEvent(CardEventLog.Login, unreadable ? "Kart giriş istedi; "" + user + "" hesabının şifresi kayıtlı değil / okunamadı." : "Kart giriş istedi; kayıtlı hesap yok.");
+                    break;
+                case LoginAction.Blocked:
+                    AppendSystem("Kart kullanıcı adı / şifre istiyor; "" + user + "" bu kartta reddedilmişti, kendiliğinden yeniden denenmedi.");
+                    break;
+                case LoginAction.Rejected:
+                    AppendSystem("Giriş reddedildi (" + user + ").");
+                    LogEvent(CardEventLog.Login, "Giriş reddedildi (" + user + ").");
+                    break;
+                case LoginAction.LoggedIn:
+                    LogEvent(CardEventLog.Login, "Giriş yapıldı (" + user + ").");
+                    break;
+                case LoginAction.Stalled:
+                    AppendSystem("Kullanıcı adından sonra şifre istemi gelmedi; giriş metinlerini Kullanıcı Hesapları'ndan kontrol edin.");
+                    LogEvent(CardEventLog.Login, "Kullanıcı adından sonra şifre istemi gelmedi (" + user + ").");
+                    break;
+            }
+            var h = LoginChanged;
+            if (h != null) h(this);
+        }
+
+        private async void SendLoginLine(string text)
+        {
+            try
+            {
+                LastTxUtc = DateTime.UtcNow;
+                await _client.SendAsync((text ?? "") + _settings.LineEndingChars).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // Hata metnine gönderilen içerik eklenmez (şifre olabilir)
+                ErrorText.LogTechnical(Card.DisplayName + " giriş", ex);
+            }
+        }
+
+        /// <summary>
+        /// Kullanıcı hesap seçti (null: varsayılan hesap) ya da hesap ekledi: kart istemdeyse hemen bu hesapla denenir,
+        /// değilse istem gelince. Kullanıcının seçimi olduğu için daha önce reddedilmiş hesap da denenir.
+        /// </summary>
+        public void RetryLogin(string userName)
+        {
+            LoginAction a;
+            lock (_lock)
+            {
+                if (userName != null) _loginAccount = userName;
+                _rejectedUser = null;
+                _rejectedSecret = null;
+                a = _login.Retry(DateTime.UtcNow, ResolveLogin());
+            }
+            if (a == LoginAction.None) { var h = LoginChanged; if (h != null) h(this); return; }
+            HandleLogin(a);
         }
 
         private void AppendSystem(string message)

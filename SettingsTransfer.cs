@@ -14,7 +14,8 @@ namespace Vision
     /// özeti gösterilir; seçilen kip (Birleştir / Değiştir) bir hazırlık klasörüne yazılır ve Vision yeniden başlar. Asıl
     /// uygulama yeni Vision açılırken, ayarlar okunmadan önce yapılır (<see cref="ApplyPending"/>): eski Vision kapanırken
     /// kendi ayarlarını yazdığı için içe aktarılanların üzerine yazılmasın diye. Uygulamadan önce mevcut ayarlar
-    /// kendiliğinden dışa aktarılır (geri dönülebilsin).
+    /// kendiliğinden dışa aktarılır (geri dönülebilsin). Telnet giriş şifreleri dosyaya konmaz; içe aktarınca bu
+    /// bilgisayardaki hesaplar ve şifreleri korunur (G65.7).
     /// </summary>
     public static class SettingsTransfer
     {
@@ -75,7 +76,12 @@ namespace Vision
                     ZipArchiveEntry e = zip.CreateEntry(Path.GetFileName(f), CompressionLevel.Optimal);
                     using (Stream outS = e.Open())
                     using (var inS = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                        inS.CopyTo(outS);
+                    {
+                        if (string.Equals(Path.GetFileName(f), ConfigStore.FileName, StringComparison.OrdinalIgnoreCase))
+                            WriteWithoutPasswords(inS, outS);   // giriş şifreleri dosyaya konmaz (G65.7)
+                        else
+                            inS.CopyTo(outS);
+                    }
                 }
                 ZipArchiveEntry m = zip.CreateEntry(ManifestName);
                 using (var w = new StreamWriter(m.Open(), new UTF8Encoding(false)))
@@ -88,6 +94,54 @@ namespace Vision
             if (File.Exists(zipPath)) File.Delete(zipPath);
             File.Move(tmp, zipPath);
             return files.Count;
+        }
+
+        /// <summary>
+        /// Vision ayarlarını telnet giriş şifreleri olmadan yazar (kullanıcı adları, varsayılan hesap ve istem metinleri kalır).
+        /// Şifreler bu Windows kullanıcısına bağlı saklanır (DPAPI): başka bilgisayarda zaten çözülemez, dosyada da bulunmaz.
+        /// Dosya okunamazsa olduğu gibi kopyalanır (eski / bozuk dosyada şifre yoktur).
+        /// </summary>
+        public static void WriteWithoutPasswords(Stream input, Stream output)
+        {
+            var ms = new MemoryStream();
+            input.CopyTo(ms);
+            var doc = new System.Xml.XmlDocument { PreserveWhitespace = true };
+            try
+            {
+                ms.Position = 0;
+                doc.Load(ms);
+            }
+            catch (System.Xml.XmlException)
+            {
+                ms.Position = 0;
+                ms.CopyTo(output);
+                return;
+            }
+            System.Xml.XmlNodeList secrets = doc.SelectNodes("//GirisHesaplari/Hesap/Sifre");
+            if (secrets != null)
+                foreach (System.Xml.XmlNode n in secrets.Cast<System.Xml.XmlNode>().ToList())
+                    if (n.ParentNode != null) n.ParentNode.RemoveChild(n);
+            doc.Save(output);
+        }
+
+        /// <summary>
+        /// İçe aktarmadan sonra: bu bilgisayardaki giriş şifreleri korunur (dosyada şifre yoktur). Aynı kullanıcı adının şifresi
+        /// bu bilgisayardakinden alınır; yalnız burada olan hesaplar kalır; varsayılan hesap yoksa buradaki kullanılır.
+        /// </summary>
+        public static void KeepLoginAccounts(AppSettings target, AppSettings current)
+        {
+            if (target == null || current == null || current.LoginAccounts == null) return;
+            if (target.LoginAccounts == null) target.LoginAccounts = new List<LoginAccount>();
+            foreach (LoginAccount mine in current.LoginAccounts)
+            {
+                LoginAccount t = LoginAccountsLogic.Find(target.LoginAccounts, mine.UserName);
+                if (t == null) target.LoginAccounts.Add(mine.Clone());
+                else if (string.IsNullOrEmpty(t.ProtectedPassword)) t.ProtectedPassword = mine.ProtectedPassword;
+            }
+            if (LoginAccountsLogic.Find(target.LoginAccounts, target.DefaultLoginAccount) == null)
+                target.DefaultLoginAccount = LoginAccountsLogic.Find(target.LoginAccounts, current.DefaultLoginAccount) != null
+                    ? current.DefaultLoginAccount
+                    : (target.LoginAccounts.Count > 0 ? target.LoginAccounts[0].UserName : null);
         }
 
         /// <summary>
@@ -213,9 +267,24 @@ namespace Vision
 
                 if (mode == Mode.Replace)
                 {
+                    string from0;
+                    bool failed0;
+                    AppConfig before = ConfigStore.LoadSafe(configPath, out from0, out failed0);
                     foreach (string f in TransferableFiles(dataDir)) File.Delete(f);
                     foreach (string f in info.Files) File.Copy(Path.Combine(pending, f), Path.Combine(dataDir, f), true);
                     // Eski biçimde (tek config.xml) gelen dosya bir sonraki okumada üç dosyaya taşınır
+                    if (!failed0 && before.Settings != null && before.Settings.LoginAccounts != null && before.Settings.LoginAccounts.Count > 0)
+                    {
+                        // Giriş hesapları bu bilgisayarındır: dosyada şifre yoktur, buradakiler korunur (G65.7)
+                        string from1;
+                        bool failed1;
+                        AppConfig after = ConfigStore.LoadSafe(configPath, out from1, out failed1);
+                        if (!failed1)
+                        {
+                            KeepLoginAccounts(after.Settings, before.Settings);
+                            ConfigStore.Save(after, configPath);
+                        }
+                    }
                 }
                 else
                 {
@@ -259,6 +328,7 @@ namespace Vision
             if (takeSettings && incoming.Settings != null)
             {
                 AppSettings keep = current.Settings;
+                KeepLoginAccounts(incoming.Settings, keep);
                 incoming.Settings.TourVersionSeen = Math.Max(incoming.Settings.TourVersionSeen, keep.TourVersionSeen);
                 incoming.Settings.LastSeenVersion = keep.LastSeenVersion;
                 current.Settings = incoming.Settings;

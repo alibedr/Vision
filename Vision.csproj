@@ -53,6 +53,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="LoginAccounts.cs" />
+    <Compile Include="TelnetLogin.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="WordDelete.cs" />
     <Compile Include="AppInfo.cs" />
@@ -142,6 +143,10 @@
     <Compile Include="UploadProgress.cs" />
     <Compile Include="Tour.cs">
       <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="CardView.Login.cs">
+      <DependentUpon>CardView.cs</DependentUpon>
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="CardView.Sentinel.cs">
       <DependentUpon>CardView.cs</DependentUpon>

@@ -781,7 +781,16 @@ namespace Vision
         internal void ShowLoginAccounts()
         {
             using (var d = new LoginAccountsDialog(_config.Settings))
-                if (d.ShowDialog(this) == DialogResult.OK) SaveConfig();
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+            }
+            SaveConfig();
+            // Hesap bekleyen kartlar yeni (varsayılan) hesapla denenir; reddedilen kartlarda kullanıcı hesabı şeritten seçer
+            foreach (CardSession s in _sessions.Values)
+            {
+                LoginStatus ls = s.LoginState;
+                if (ls == LoginStatus.NoAccount || ls == LoginStatus.Unreadable) s.RetryLogin(null);
+            }
         }
 
         private void SaveConfig()

@@ -266,7 +266,7 @@ namespace Vision
             _rebootCooldown.Stop();
             _rebootCooldown.Start();
             UpdateTargets();
-            foreach (CardSession s in _targets().Where(t => t.State == CardState.Connected && !t.InteractiveInputActive))
+            foreach (CardSession s in _targets().Where(t => t.State == CardState.Connected && !t.InteractiveInputActive && !t.LoginPending))
             {
                 s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (genel komut çubuğundan" + (clear ? ", ekranlar temizlenerek" : "") + ").");
             }
@@ -285,11 +285,13 @@ namespace Vision
             // Boot ayarları süren kartlar atlanır (1.9): genel komut, hızlı komut ya da reboot kartın sorduğu boot alanına
             // değer olarak gidip ayarı bozardı. Pencereler açılmadan önce belirlenir (yeni açılanlar komutu almalı).
             List<CardSession> busy = targets.Where(t => t != null && t.InteractiveInputActive).Distinct().ToList();
+            List<CardSession> login = targets.Where(t => t != null && !t.InteractiveInputActive && t.LoginPending).Distinct().ToList();   // G65.5
             if (OpenBootChangeWindows(targets, cmd)) { _sending = false; UpdateTargets(); return; }   // ayrı bağlantıda (G62)
             BroadcastResult r;
-            try { r = await CommandBroadcaster.SendToAllAsync(targets.Where(t => !busy.Contains(t)).ToList(), cmd, source); }
+            try { r = await CommandBroadcaster.SendToAllAsync(targets.Where(t => !busy.Contains(t) && !login.Contains(t)).ToList(), cmd, source); }
             finally { _sending = false; UpdateTargets(); }
             foreach (CardSession s in busy) r.Failed.Add(new KeyValuePair<CardSession, string>(s, "boot ayarları sürüyor"));
+            foreach (CardSession s in login) r.Failed.Add(new KeyValuePair<CardSession, string>(s, "kullanıcı adı / şifre bekliyor"));
             ReportBroadcast(cmd, r, fromInput);
         }
 

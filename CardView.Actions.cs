@@ -230,6 +230,7 @@ namespace Vision
         {
             if (Session.TransferActive) { ShowToast("✕  " + CardSession.TransferBusyMessage, false, null); return false; }
             if (Session.InteractiveInputActive) { ShowToast("⚠  " + CardSession.BootBusyMessage, false, null); return false; }
+            if (Session.LoginPending) { ShowToast("⚠  " + CardSession.LoginBusyMessage, false, null); return false; }
             Session.CommandHistory.Add(cmd);
             JumpToLive();
             if (OpenBootChangeIfNeeded(cmd)) return false;   // boot ayarları ayrı bağlantıda (G62)
@@ -250,7 +251,7 @@ namespace Vision
         private void RefreshActionButtons()
         {
             // Boot ayarları sürerken (tek ya da genel pencere) karta komut gönderen düğmeler kilitli (1.9)
-            bool connected = Session.State == CardState.Connected && !Session.InteractiveInputActive;
+            bool connected = Session.State == CardState.Connected && !Session.InteractiveInputActive && !Session.LoginPending;
             if (_quickBtn.Enabled != connected) _quickBtn.Enabled = connected;
             bool reboot = connected && !_rebootCooldown.Enabled;
             if (_rebootBtn.Enabled != reboot) _rebootBtn.Enabled = reboot;

@@ -29,8 +29,9 @@ namespace Vision
         public const string Sentinel = "Sentinel";
         public const string Files = "Dosya";
         public const string Transfer = "Aktarım";
+        public const string Login = "Giriş";
 
-        public static readonly string[] Categories = { Connection, Reboot, Boot, Sentinel, Files, Transfer };
+        public static readonly string[] Categories = { Connection, Login, Reboot, Boot, Sentinel, Files, Transfer };
 
         /// <summary>Kart başına günlük dosyasının üst sınırı.</summary>
         public const long MaxBytes = 5L * 1024 * 1024;
