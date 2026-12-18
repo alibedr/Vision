@@ -756,25 +756,50 @@ namespace Vision
             public Func<int, int, bool> IsToggleArea;
             public event Action<int> ToggleClick;
 
-            private const int WS_EX_COMPOSITED = 0x02000000;
+            // Yanıp sönmeyi önleme (G64.4). Önce WS_EX_COMPOSITED denendi; bazı bilgisayarlarda liste kutusunun penceresi
+            // oluşturulamadı ("Error creating window handle"), sekme açılmadı. Bunun yerine: satırlar zemin silinmeden, bellekte
+            // çizilip ekrana tek seferde basılır; zemin yalnız satırların altında kalan boş alana boyanır.
+            private const int WM_ERASEBKGND = 0x0014;
 
-            /// <summary>
-            /// Liste kutusu çift tamponlu çizilir (G64.4): sahibi çizilen satırlar yeniden çizilirken önce zemin silinip sonra
-            /// satır çiziliyordu; fare listede gezerken seçili komut yanıp sönüyor gibi görünüyordu. Pencere ekrana bir kerede,
-            /// tamamlanmış hâliyle gelir.
-            /// </summary>
-            protected override CreateParams CreateParams
+            protected override void OnDrawItem(DrawItemEventArgs e)
             {
-                get
+                if (e.Index < 0 || e.Bounds.Width <= 0 || e.Bounds.Height <= 0) { base.OnDrawItem(e); return; }
+                BufferedGraphics buf = null;
+                try { buf = BufferedGraphicsManager.Current.Allocate(e.Graphics, e.Bounds); }
+                catch { buf = null; }
+                if (buf == null) { base.OnDrawItem(e); return; }
+                using (buf)
                 {
-                    CreateParams cp = base.CreateParams;
-                    cp.ExStyle |= WS_EX_COMPOSITED;
-                    return cp;
+                    base.OnDrawItem(new DrawItemEventArgs(buf.Graphics, e.Font, e.Bounds, e.Index, e.State, e.ForeColor, e.BackColor));
+                    buf.Render(e.Graphics);
                 }
+            }
+
+            /// <summary>Zemin silme yalnız satırların kaplamadığı alana yapılır (satırlar kendi zeminini çizer).</summary>
+            private void EraseEmptyArea(IntPtr hdc)
+            {
+                int bottom = 0;
+                int h = ClientSize.Height;
+                for (int i = Math.Max(0, TopIndex); i < Items.Count; i++)
+                {
+                    Rectangle r = GetItemRectangle(i);
+                    if (r.Top >= h) break;
+                    bottom = r.Bottom;
+                }
+                if (bottom >= h) return;
+                using (Graphics g = Graphics.FromHdc(hdc))
+                using (var b = new SolidBrush(BackColor))
+                    g.FillRectangle(b, 0, bottom, ClientSize.Width, h - bottom);
             }
 
             protected override void WndProc(ref Message m)
             {
+                if (m.Msg == WM_ERASEBKGND)
+                {
+                    try { EraseEmptyArea(m.WParam); } catch { }
+                    m.Result = (IntPtr)1;
+                    return;
+                }
                 const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203;
                 if ((m.Msg == WM_LBUTTONDOWN || m.Msg == WM_LBUTTONDBLCLK) && IsToggleArea != null)
                 {

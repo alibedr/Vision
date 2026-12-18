@@ -330,6 +330,16 @@ namespace Vision
             _rebootHeld.Clear();
         }
 
+        /// <summary>Reboot'tan sonra kartın açılması için beklenen süre ("3 dk"); aşılırsa kırmızı uyarı (G52).</summary>
+        public string RebootReturnText
+        {
+            get
+            {
+                int ms = Monitor.RebootReturnMs;
+                return ms >= 60000 && ms % 60000 == 0 ? (ms / 60000) + " dk" : (int)Math.Round(ms / 1000.0) + " sn";
+            }
+        }
+
         /// <summary>Reboot gönderildi, bağlantının düşmesi bekleniyor mu (G64.1)?</summary>
         public bool AwaitingRebootDrop { get { lock (_lock) return _awaitingRebootDrop; } }
 
@@ -394,6 +404,9 @@ namespace Vision
                 // Bizim gönderdiğimiz reboot: kırmızı uyarı yok (G52). Satır reboot gönderilirken yazıldıysa tekrar yazılmaz (G64.1)
                 if (!wasAwaiting) AppendSystem("Kart yeniden başlatılıyor (\"" + rebootCmd + "\", " + rebootAt.ToLocalTime().ToString("HH:mm:ss") +
                              ") — kart açılınca bağlantı otomatik kurulacak.");
+                // Kopma ânı da yazılır: kart hiç açılmazsa (ör. elle kapatıldı) ne kadar bekleneceği görünsün (1.14 denemesi)
+                AppendSystem("Bağlantı koptu (" + now.ToLocalTime().ToString("HH:mm:ss") + "), kart açılması bekleniyor — " +
+                             RebootReturnText + " içinde açılmazsa uyarı verilecek.");
                 LogEvent(CardEventLog.Reboot, "Kart yeniden başlıyor (\"" + rebootCmd + "\" gönderildikten sonra); bağlantı beklenen şekilde koptu.");
                 SetState(CardState.Rebooting, null);
                 return;

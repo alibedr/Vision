@@ -365,6 +365,11 @@ namespace Vision
             _tx.ForeColor = now - Session.LastTxUtc < ActivityWindow ? Theme.Accent : Theme.TextFaint;
 
             if (Session.State != _shownState) RefreshState();
+            else if (_shownState == CardState.Rebooting)
+            {
+                string t = RebootStripText();   // geçen süre saniyede bir değişir
+                if (_stateStrip.Text != t) _stateStrip.Text = t;
+            }
             RefreshBootLock();
             RefreshSentinelButton();
             RefreshUptime();
@@ -416,6 +421,24 @@ namespace Vision
             if (widthChanged) LayoutHeader();
         }
 
+        /// <summary>
+        /// Yeniden başlatma şeridi: komut, saat ve geçen süre; kart açılmazsa ne zaman uyarılacağı (1.14 denemesi: kart elle
+        /// kapatılınca şerit hiç değişmeden "yeniden başlatılıyor"da kalıyor gibi görünüyordu).
+        /// </summary>
+        private string RebootStripText()
+        {
+            DateTime? rb = Session.PlannedRebootUtc;
+            string text = "↻  Kart yeniden başlatılıyor";
+            if (rb.HasValue)
+            {
+                TimeSpan gone = DateTime.UtcNow - rb.Value;
+                if (gone < TimeSpan.Zero) gone = TimeSpan.Zero;
+                text += " (\"" + (Session.PlannedRebootCommand ?? "reboot") + "\", " + rb.Value.ToLocalTime().ToString("HH:mm:ss") + ")  ·  " +
+                        (int)gone.TotalMinutes + ":" + gone.Seconds.ToString("00");
+            }
+            return text + "  —  kart açılınca bağlantı otomatik kurulacak; " + Session.RebootReturnText + " içinde açılmazsa uyarı verilir";
+        }
+
         private void RefreshState()
         {
             CardState st = Session.State;
@@ -449,10 +472,7 @@ namespace Vision
                     _stateStrip.ForeColor = Theme.Warning;
                     break;
                 case CardState.Rebooting:
-                    DateTime? rb = Session.PlannedRebootUtc;
-                    _stateStrip.Text = "↻  Kart yeniden başlatılıyor" +
-                        (rb.HasValue ? " (\"" + (Session.PlannedRebootCommand ?? "reboot") + "\", " + rb.Value.ToLocalTime().ToString("HH:mm:ss") + ")" : "") +
-                        "  —  kart açılınca bağlantı otomatik kurulacak";
+                    _stateStrip.Text = RebootStripText();
                     _stateStrip.BackColor = Theme.StripConnecting;
                     _stateStrip.ForeColor = Theme.Warning;
                     break;

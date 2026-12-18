@@ -987,26 +987,49 @@ namespace Vision
                 if (h != null) h(s);
             }
 
+            /// <summary>
+            /// ShortcutsEnabled kapalıyken metin kutusu Ctrl+X / C / V / Z / A / Backspace / Delete, Shift+Insert / Delete gibi
+            /// kısayolları burada yutar; tuş OnKeyDown'a hiç gelmiyor, karta gitmiyordu (Ctrl+X ile kart yeniden başlatılamıyordu,
+            /// G64.7). Ctrl'li tuşlar ve bu Shift kısayolları önce karta gönderme kuralından geçirilir.
+            /// </summary>
+            protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+            {
+                const int WM_KEYDOWN = 0x0100;
+                Keys mods = keyData & Keys.Modifiers;
+                Keys key = keyData & Keys.KeyCode;
+                bool ctrl = (mods & Keys.Control) != 0 && (mods & Keys.Alt) == 0 &&
+                            ((key >= Keys.A && key <= Keys.Z) || key == Keys.Back || key == Keys.Delete);
+                bool shiftKey = mods == Keys.Shift && (key == Keys.Insert || key == Keys.Delete);
+                if (msg.Msg == WM_KEYDOWN && (ctrl || shiftKey) && HandleKey(new KeyEventArgs(keyData))) return true;
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
+
             protected override void OnKeyDown(KeyEventArgs e)
+            {
+                if (!HandleKey(e)) base.OnKeyDown(e);
+            }
+
+            /// <summary>Tuşu karta gönderir ya da kendisi işler; işlendiyse true.</summary>
+            private bool HandleKey(KeyEventArgs e)
             {
                 Keys k = e.KeyCode;
                 string seq = null;
-                if (e.Shift && k == Keys.Insert) { e.Handled = e.SuppressKeyPress = true; var p = PasteRequested; if (p != null) p(); return; }
+                if (e.Shift && k == Keys.Insert) { e.Handled = e.SuppressKeyPress = true; var p = PasteRequested; if (p != null) p(); return true; }
                 // Ctrl+V: panodaki metin karta yazılır; Ctrl+C: seçili metin varsa yalnız kopyalanır (karta kesme gitmez),
                 // seçim yoksa karta kesme (Ctrl+C) gider — Telnet ekranındaki gibi (1.10)
-                if (e.Control && !e.Alt && !e.Shift && k == Keys.V) { e.Handled = e.SuppressKeyPress = true; var p = PasteRequested; if (p != null) p(); return; }
+                if (e.Control && !e.Alt && !e.Shift && k == Keys.V) { e.Handled = e.SuppressKeyPress = true; var p = PasteRequested; if (p != null) p(); return true; }
                 if (e.Control && !e.Alt && !e.Shift && k == Keys.C && SelectionLength > 0)
                 {
                     e.Handled = e.SuppressKeyPress = true;
                     try { Clipboard.SetText(SelectedText.Replace("\n", "\r\n")); } catch { }
-                    return;
+                    return true;
                 }
                 if (e.Shift && !e.Control && !e.Alt && (k == Keys.PageUp || k == Keys.PageDown || k == Keys.Home || k == Keys.End))
                 {
                     // Shift + sayfa tuşları: yalnız görünümü kaydırır (karta gitmez)
                     e.Handled = e.SuppressKeyPress = true;
                     ScrollView(k);
-                    return;
+                    return true;
                 }
                 // TeraTerm varsayılanları: Backspace = BS, Delete = DEL, F tuşları ve oklar VT kodları (SerialKeys)
                 var app = AppCursor;
@@ -1015,9 +1038,9 @@ namespace Vision
                 {
                     e.Handled = e.SuppressKeyPress = true;
                     Send(seq);
-                    return;
+                    return true;
                 }
-                base.OnKeyDown(e);
+                return false;
             }
 
             private const int WM_VSCROLL_BOX = 0x0115;

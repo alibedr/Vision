@@ -341,10 +341,18 @@ namespace Vision
             foreach (KeyValuePair<CardConfig, Slot> kv in _slots.ToList())
             {
                 CardSession s = _sessionOf(kv.Key);
-                SentinelSlotAction act = SentinelFreeze.Decide(kv.Value.Frozen, kv.Value.EverLoaded, cards.Contains(kv.Key),
+                SentinelSlotAction act = SentinelFreeze.Decide(kv.Value.Frozen, cards.Contains(kv.Key),
                     s != null ? s.State : (CardState?)null, s != null ? s.Sentinel.Status : SentinelStatus.Stopped);
                 if (act == SentinelSlotAction.Close) CloseSlot(kv.Key);
-                else if (act == SentinelSlotAction.Freeze) { kv.Value.Frozen = true; kv.Value.FrozenAtUtc = now; }
+                else if (act == SentinelSlotAction.Freeze)
+                {
+                    kv.Value.Frozen = true;
+                    kv.Value.FrozenAtUtc = now;
+                    _listSignature = null;
+                    _barSignature = null;
+                    if (s != null) s.LogEvent(CardEventLog.Sentinel, "Kart bağlantısı koptu: Sentinel sayfası son hâliyle tutuluyor" +
+                                                (kv.Value.EverLoaded ? "." : " (sayfa yüklendi bilgisi gelmemişti)."));
+                }
                 else if (act == SentinelSlotAction.Unfreeze) Unfreeze(kv.Value, now);
             }
 
@@ -642,11 +650,10 @@ namespace Vision
     public static class SentinelFreeze
     {
         /// <param name="frozen">Sayfa şu an donmuş mu</param>
-        /// <param name="everLoaded">Sayfa en az bir kez yüklendi mi (yüklenmemiş sayfanın son görüntüsü yoktur)</param>
         /// <param name="cardListed">Kart hâlâ kart listesinde mi</param>
         /// <param name="state">Kartın bağlantı durumu (oturum yoksa null)</param>
         /// <param name="status">Kartın Sentinel durumu</param>
-        public static SentinelSlotAction Decide(bool frozen, bool everLoaded, bool cardListed, CardState? state, SentinelStatus status)
+        public static SentinelSlotAction Decide(bool frozen, bool cardListed, CardState? state, SentinelStatus status)
         {
             if (!cardListed || !state.HasValue) return SentinelSlotAction.Close;
             CardState st = state.Value;
@@ -661,7 +668,8 @@ namespace Vision
                 return status == SentinelStatus.Running || status == SentinelStatus.Starting ? SentinelSlotAction.Keep
                                                                                               : SentinelSlotAction.Close;   // kullanıcı durdurdu
             // Beklenmeyen kopma, reboot, yeniden bağlanma: son görüntü tutulur. Kullanıcı bağlantıyı kestiyse kapanır.
-            if (st == CardState.Disconnected || !everLoaded) return SentinelSlotAction.Close;
+            // (1.14 denemesi: "sayfa yüklendi" bilgisine bağlı tutulunca sayfa yine kapandı; sayfa ne gösteriyorsa o tutulur.)
+            if (st == CardState.Disconnected) return SentinelSlotAction.Close;
             return SentinelSlotAction.Freeze;
         }
     }
