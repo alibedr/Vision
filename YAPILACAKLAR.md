@@ -16,21 +16,7 @@ durur.
 
 ## Hatalar
 
-- [ ] **Kart Dosya Gezgini'nde bazı .txt dosyaları çift tıklayınca açılmıyor**
-  - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Nasıl çalışıyor:* **Çift tık / Enter** dosyayı telnet üzerinden okur (`copy "dosya"`) ve Vision'ın metin penceresinde
-    gösterir. **Birlikte aç (Ctrl+Enter, sağ tık)** ise dosyayı kartta geçici adla (`_tkt_xxxxxxxx_<ad>`) FTP klasörüne
-    kopyalar → indirir → boyutunu doğrular → salt okunur kopyayı Windows uygulamasıyla açar. Kullanıcının hangisini
-    kastettiği ve hangi adımda takıldığı henüz bilinmiyor.
-  - *Muhtemel nedenler:* 1 MB'tan büyük dosyada "yine de görüntülensin mi?" sorusu; telnet okumasında zaman aşımı; ad
-    (Türkçe / özel karakter, boşluk, uzun ad) kartta farklı görünüp `copy`'nin başarısız olması; içerikte çok kontrol
-    karakteri (renk kodlu log, UTF-16 metin) → "İkili dosya" uyarısında İptal; FTP bilgisi alınamaması.
-  - *1.11'de eklenen:* Dosya açılamadığında `logs\hatalar.log`'a "DOSYA AÇILAMADI" kaydı yazılıyor (dosya yolu, boyut,
-    tür, adda ASCII dışı karakter, komut, dönüş değeri, zaman aşımı, kartın cevabının ilk satırları; ikili dosya
-    uyarısında vazgeçme ve FTP bilgisi alınamaması da). `FileBrowser.LogOpenFailure`.
-  - *Gereken bilgi:* Kullanıcı 1.11 ile aynı dosyayı yeniden açmayı denesin; `logs\hatalar.log`'u ve dosyayı nasıl açmaya
-    çalıştığını (çift tık mı, Birlikte aç mı) göndersin.
-  - *Öncelik:* Hata — gruplanmayı beklemeden, bilgi gelince düzeltilir.
+Şu an açık hata yok.
 
 ---
 
@@ -74,20 +60,8 @@ durur.
   - *Dipnot:* Taslak madde (16.12.2026). Gerçek kart örneği ve ekipten gelecek geri bildirimlerle üzerinde
     düzeltmeler ve güncellemeler yapılacak; işe başlamadan önce son hâli birlikte gözden geçirilecek.
 
-### Dosya aktarımı (1.12 adayı)
+### Dosya aktarımı
 
-İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
-
-- [ ] **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı**
-  - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Karar (Ali, 03.12.2026):* 1.11'e alınmadı. Sürükle-bırak ve "Bilgisayara kaydet" ihtiyacın çoğunu karşılıyor;
-    otomatik güncellemeden sonra kullanıcılara hâlâ gerekli mi diye sorulacak. Konuşulan tasarım: kartta Ctrl+C
-    100 MB altını hemen indirir (üstü sorulur), Vision'da Ctrl+V aynı kartta kartın `copy`'siyle, başka kartta
-    indir + yükle; Ctrl+X yok.
-  - *İstek:* Sürükle-bırak dışında, Windows Gezgini'nde kopyalanan dosya / klasör Vision'da Ctrl+V ile karta yüklensin;
-    kartta seçilen dosyalar Ctrl+C ile kopyalanıp bilgisayarda istenen klasöre Ctrl+V ile alınsın.
-  - *Not:* Karttan alma yönünde dosyanın önce karttan indirilmesi gerekir; Windows ancak ondan sonra yapıştırabilir.
-    Büyük dosyada indirme ilerlemesi gösterilmeli.
 - [ ] **Aynı dosyaları birden çok karta tek seferde yükleme**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
   - *İstek:* 5, 8 … kartı seçip dosya / klasörü bir kez bırakınca hepsine yüklensin; tek tek uğraşılmasın.
@@ -100,13 +74,6 @@ durur.
 
 ### Terminalde kolaylık
 
-- [ ] **Kütüphaneden tamamlama seri komut satırında da olsun mu?**
-  - *Kaynak:* 1.11 çalışması · 01.12.2026
-  - *Not:* Şimdilik yalnız Telnet (kart komut satırı ve genel komut çubuğu). Seri port çoğunlukla BIOS / boot için
-    kullanılıyorsa öneriler yanıltabilir; kart açıldıktan sonra seriden VxWorks komutu yazılıyorsa işe yarar. Karar
-    verilince `SerialHistoryStore.For` içinde `Library` atanır.
-
-
 - [ ] **(Ekibe sorulacak) "Dönüş değerlerini ayır" paneliyle birlikte kaldırılsın mı?**
   - *Kaynak:* Ali · 11.12.2026
   - *Durum:* Ali kapalı kullanıyor, son dönemde ihtiyaç duymadı. Varsayılan açık olduğu için başkaları farkında
@@ -116,16 +83,6 @@ durur.
     `SeparateReturnValues`, G17.8) kaldırılır; `config.xml`'deki değer yok sayılır. Dönüş değerleri terminalde
     komutun altında kalır.
   - *Kullanan çıkarsa:* Özellik kalır, düğme üst çubuktan Dönüş panelinin içine taşınır.
-
-### Kart Dosya Gezgini
-
-- [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
-  - *Kaynak:* Kullanıcı isteği · 03.12.2026 (60 GB'lık diske tarihli adlarla kayıt alan kullanıcı)
-  - *Durum:* Ek istek gelirse ele alınacak (içinde bulunulan klasörde arama zaten var: Ctrl+F).
-  - *Not:* Kartın kabuğunda `find` yok; her klasör ayrı `ll` (klasör başına bir telnet gidiş-dönüşü). Sonuçlar
-    geldikçe listede (Yol sütunuyla), durdurulabilir, taranan klasör sayısı şeritte. Önce sorulacak: kayıtlar tek
-    klasörde mi, gün / ay alt klasörlerinde mi; dosya adı örneği; klasör başına dosya sayısı; tarih aralığıyla arama
-    gerekiyor mu.
 
 ### PDU sekmesi (Şalter'in Vision'a taşınması)
 
@@ -148,6 +105,25 @@ durur.
   - *Açık soru:* PDU işlemleri için olay günlüğü (kim, ne zaman, hangi PDU / prizde ne yaptı) tutulsun mu? Karar
     verilmedi.
   - *Önce gereken:* Şalter'in kaynak kodu ve kullandığı PDU modeli / bağlantı yöntemi (Vision reposunda yok).
+  - *Durum (Ali, 18.12.2026):* Bekliyor. Şalter ayrı uygulama olarak mı kalacak, Vision'a mı alınacak, ileride karar
+    verilecek.
+
+### Güncelleme
+
+- [ ] **Otomatik güncellemeyi kaldırmak (uygulamalar Hangar'dan dağıtılacak)**
+  - *Kaynak:* Ali · 18.12.2026
+  - *Karar:* Bütün uygulamalar insanlara Hangar üzerinden dağıtılacak; güncellemeyi de Hangar yapacak. Vision'a güncelleme
+    için ek bir şey konmayacak.
+  - *Kaldırılacaklar (G61 ve sonrası):* paylaşılan klasörde yeni sürüm arama (`AppUpdate.cs`: `AppUpdater`,
+    `UpdateWatcher`; açılışta ve günde bir denetim), "Şimdi güncellensin mi?" sorusu, kopyalama / değiştirme ve yeniden
+    başlatma (`PrepareAtStartup`, `RestartIfRequested`, `.old` temizliği), **Yardım → Güncellemeleri denetle**, Yardım
+    düğmesindeki sarı nokta, `config.xml`'deki `GuncellemeKlasoru` (okunurken yok sayılır), ilgili testler, kılavuz ve
+    tur metinleri; `release-process.md`'deki paylaşılan klasöre kopyalama adımı.
+  - *Açık soru:* "Bu sürümde neler yeni" penceresi (güncellemeden sonraki ilk açılış, **Yardım → Sürüm notları**)
+    güncellemeyi kimin yaptığından bağımsız çalışıyor (yalnız sürüm numarasının değiştiğine bakıyor); Hangar'la gelen
+    sürümde de gösterilebilir. Kalsın mı?
+  - *Sorulacak:* Hangar Vision'ı nereye kuruyor, kullanıcının ayarları (`config.xml`, `kartlar.xml`, geçmişler) uygulama
+    klasöründe duruyor; Hangar güncellerken bu dosyaları koruyor mu?
 
 ### Altyapı
 
@@ -181,6 +157,12 @@ durur.
 
 ## Yapılmayacaklar (karar verildi)
 
+- **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı** — 1.3 kullanıcı isteği; sürükle-bırak ve "Bilgisayara
+  kaydet" yetiyor. (Ali, 18.12.2026)
+- **Kart Dosya Gezgini'nde alt klasörler dahil dosya adıyla arama** — içinde bulunulan klasörde arama (Ctrl+F) yetiyor;
+  kartta `find` olmadığı için her klasör ayrı taranmak zorundaydı. (Ali, 18.12.2026)
+- **Seri komut satırında kütüphaneden tamamlama** — tamamlama yalnız Telnet'te (kart komut satırı, genel komut çubuğu)
+  kalıyor. (Ali, 18.12.2026)
 - **Kart pencerelerini taşıma / boyutlandırma** — 1.9 beta geri bildirimi. Serbest yerleşim düzen saklama, çakışma ve
   çözünürlük sorunları getiriyor; kartlar grup ve IP sırasıyla ızgarada kalıyor, odaklanmak için Büyüt. (G58.5)
 - **Yardım menüsünde ayar klasörü** — ayarlar uygulamadan değiştirilir; elle düzenlenen `config.xml` bozulup kart listesi
