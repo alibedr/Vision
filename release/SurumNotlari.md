@@ -28,6 +28,7 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 - Reboot gönderildiğinde kart penceresi bağlantı gerçekten kopana kadar açık kalır; kartın kapanırken bastıkları yine ekranda görünür.
 - Reboot komutu kartta çalışmazsa kart penceresi bağlı kalır ve kartın cevabı görünür.
 - Bağlantı kopunca kopma saati ve kart açılmazsa ne kadar sonra uyarılacağı yazılır.
+- Sentinel sayfası yalnız Sentinel düğmesiyle ya da Başlat ile başlatılınca açılır; komut satırından başlatmak sayfayı açmaz.
 
 ### Düzeltilenler
 
