@@ -59,6 +59,7 @@
     <Compile Include="ReleaseNotesTests.cs" />
     <Compile Include="SettingsTransferTests.cs" />
     <Compile Include="TerminalTests.cs" />
+    <Compile Include="LoginTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

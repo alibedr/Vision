@@ -52,6 +52,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="LoginAccounts.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="WordDelete.cs" />
     <Compile Include="AppInfo.cs" />

@@ -184,9 +184,38 @@ namespace Vision
             SeparateReturnValues = true;
             TerminalZoom = DefaultTerminalZoom;
             GlobalRebootOption = RebootOption.Reboot;
+            LoginAccounts = new List<LoginAccount>();
+            LoginUserPrompt = DefaultLoginUserPrompt;
+            LoginPasswordPrompt = DefaultLoginPasswordPrompt;
         }
 
         public string LineEnding { get; set; }   // CRLF, CR, LF, NONE
+
+        // ---------- Telnet girişi (G65) ----------
+
+        public const string DefaultLoginUserPrompt = "Kullanici:";
+        public const string DefaultLoginPasswordPrompt = "Password:";
+
+        /// <summary>
+        /// Kartın telnet girişinde kullanılacak hesaplar (G65.1). Kullanıcı adları açık (ne olduğu görülsün), şifreler
+        /// Windows'un kullanıcıya özel şifrelemesiyle (<see cref="LoginSecrets"/>). Sayı sınırı yok.
+        /// </summary>
+        [XmlArray("GirisHesaplari"), XmlArrayItem("Hesap")] public List<LoginAccount> LoginAccounts { get; set; }
+
+        /// <summary>Vision'ın kartlara girdiği hesabın kullanıcı adı; yoksa null (G65.1).</summary>
+        [XmlElement("VarsayilanHesap")] public string DefaultLoginAccount { get; set; }
+
+        /// <summary>Kartın kullanıcı adı istemi; imaj değişince "Kullanıcı Hesapları" penceresinden değiştirilir (G65.1).</summary>
+        [XmlElement("GirisKullaniciIstemi")] public string LoginUserPrompt { get; set; }
+
+        /// <summary>Kartın şifre istemi (G65.1).</summary>
+        [XmlElement("GirisSifreIstemi")] public string LoginPasswordPrompt { get; set; }
+
+        /// <summary>Varsayılan hesap; tanımlı değilse ya da listede yoksa null.</summary>
+        public LoginAccount DefaultAccount()
+        {
+            return LoginAccountsLogic.Find(LoginAccounts, DefaultLoginAccount);
+        }
 
         /// <summary>
         /// Otomatik güncelleme klasörü (G61.8): Vision açılışta buradaki "v1.12" gibi sürüm klasörlerine bakar. Ayarlar

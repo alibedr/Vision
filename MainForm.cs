@@ -60,6 +60,7 @@ namespace Vision
             ThousandsSeparator = true,
         };
         private readonly Button _closeAllBtn = Theme.MakeButton("Tümünü kapat", IconKind.Close, Theme.ButtonKind.Ghost);
+        private readonly Button _accountsBtn = Theme.MakeButton("Kullanıcı Hesapları", IconKind.User, Theme.ButtonKind.Ghost);
         private readonly Label _statusLeft = new GlyphLabel { Font = Theme.UiSmall, ForeColor = Theme.TextMuted, AutoSize = true, BackColor = Color.Transparent };
         private readonly Label _statusRight = Theme.MakeLabel("", Theme.UiSmall, Theme.TextFaint);
         private readonly Label _signature = Theme.MakeLabel(AppInfo.Signature, Theme.UiSmall, Theme.TextMuted);
@@ -204,6 +205,9 @@ namespace Vision
                 cb.Margin = new Padding(0, 5, 14, 0);
             }
             _closeAllBtn.Size = new Size(124, 30);
+            _accountsBtn.Size = new Size(166, 30);
+            _accountsBtn.Margin = new Padding(0, 1, 0, 0);
+            _accountsBtn.Click += (s, e) => ShowLoginAccounts();
             var maxLinesLabel = Theme.MakeLabel("Satır sınırı", Theme.Ui, Theme.TextMuted);
             maxLinesLabel.Margin = new Padding(2, 8, 4, 0);
             Theme.StyleNumeric(_maxLines);
@@ -218,7 +222,7 @@ namespace Vision
             _zoomReset.Font = Theme.Ui;
             _zoomOut.Margin = _zoomIn.Margin = _zoomReset.Margin = new Padding(0, 2, 0, 0);
             _zoomIn.Margin = new Padding(0, 2, 12, 0);
-            options.Controls.AddRange(new Control[] { lineLabel, _lineEnd, sep(), _timestamp, _separate, sep(), maxLinesLabel, _maxLines, sep(), zoomLabel, _zoomOut, _zoomReset, _zoomIn, sep(), _closeAllBtn });
+            options.Controls.AddRange(new Control[] { lineLabel, _lineEnd, sep(), _timestamp, _separate, sep(), maxLinesLabel, _maxLines, sep(), zoomLabel, _zoomOut, _zoomReset, _zoomIn, sep(), _accountsBtn, sep(), _closeAllBtn });
 
             var tips = new DarkToolTip();
             tips.SetToolTip(_lineEnd,
@@ -239,6 +243,8 @@ namespace Vision
             tips.SetToolTip(_maxLines, maxTip);
             tips.SetToolTip(maxLinesLabel, maxTip);
             tips.SetToolTip(_closeAllBtn, "Tüm kart görünümlerini ekrandan kaldır (bağlantılar sürer)");
+            tips.SetToolTip(_accountsBtn, "Kartların telnet girişinde kullanılan kullanıcı adı / şifre hesapları ve varsayılan hesap.\n" +
+                                          "Kullanıcı adı / şifre soran kartlara Vision varsayılan hesapla girer.");
 
             bar.Controls.Add(_workspaceTitle);
             bar.Controls.Add(_workspaceSub);
@@ -769,6 +775,13 @@ namespace Vision
                 foreach (CardSession cs in _sessions.Values) cs.ApplyLineLimit();
             }
             SaveConfig();
+        }
+
+        /// <summary>"Kullanıcı Hesapları" penceresi (G65.2); Kaydet'te ayarlar dosyaya yazılır.</summary>
+        internal void ShowLoginAccounts()
+        {
+            using (var d = new LoginAccountsDialog(_config.Settings))
+                if (d.ShowDialog(this) == DialogResult.OK) SaveConfig();
         }
 
         private void SaveConfig()
