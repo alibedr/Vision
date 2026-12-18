@@ -267,7 +267,9 @@ namespace Vision
             _rebootCooldown.Start();
             UpdateTargets();
             foreach (CardSession s in _targets().Where(t => t.State == CardState.Connected && !t.InteractiveInputActive))
+            {
                 s.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (genel komut çubuğundan" + (clear ? ", ekranlar temizlenerek" : "") + ").");
+            }
             await BroadcastAsync(cmd, "genel reboot", false);
             if (clear) { var h = ClearAllRequested; if (h != null) h(); }
         }

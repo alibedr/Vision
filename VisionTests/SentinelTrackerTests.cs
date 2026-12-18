@@ -62,10 +62,45 @@ namespace VisionTests
             var t = new SentinelTracker();
             DateTime now = new DateTime(2026, 12, 4, 10, 0, 0, DateTimeKind.Utc);
             t.Tick(now, true, "");
+            t.BeginStart(now);
             t.ReportPageLoaded(now);
             t.BeginStop(now.AddSeconds(1));
             t.ReportPageLoaded(now.AddSeconds(2));   // kapanmadan önce gelen geç yükleme
             Check.Equal(SentinelStatus.Stopping, t.Status, "durduruluyor kalır");
+        }
+
+        [Test]
+        public void YalnizDugmeyleBaslatilinca_SayfaAcilir()
+        {
+            // G64.10: komut satırından / başka bilgisayardan başlatılan sunucu algılanmaz, sayfa açılmaz; yalnız Başlat
+            var t = new SentinelTracker();
+            DateTime now = new DateTime(2026, 12, 18, 10, 0, 0, DateTimeKind.Utc);
+            t.Tick(now, true, "");
+            t.Apply(SentinelProbe.Open, now);
+            Check.Equal(SentinelStatus.Stopped, t.Status, "port açık olsa da başlatılmadıysa çalışıyor sayılmaz");
+            t.ReportPageLoaded(now);
+            Check.Equal(SentinelStatus.Stopped, t.Status, "sayfa yüklenmesi de sayılmaz");
+            Check.True(!t.Requested, "başlatılmadı");
+
+            t.BeginStart(now.AddSeconds(1));
+            Check.True(t.Requested, "Başlat'a basıldı");
+            t.Apply(SentinelProbe.Open, now.AddSeconds(2));
+            Check.Equal(SentinelStatus.Running, t.Status, "başlatıldı: çalışıyor");
+
+            t.BeginStop(now.AddSeconds(3));
+            t.Apply(SentinelProbe.Refused, now.AddSeconds(4));
+            Check.Equal(SentinelStatus.Stopped, t.Status, "durdu");
+            Check.True(!t.Requested, "durdurulunca işaret kalkar");
+            t.Apply(SentinelProbe.Open, now.AddSeconds(5));
+            Check.Equal(SentinelStatus.Stopped, t.Status, "sonra komut satırından başlatılsa da algılanmaz");
+
+            t.BeginStart(now.AddSeconds(6));
+            t.Apply(SentinelProbe.Open, now.AddSeconds(7));
+            t.Tick(now.AddSeconds(8), false, "");   // kart koptu / reboot
+            Check.True(!t.Requested, "kopunca işaret kalkar");
+            t.Tick(now.AddSeconds(30), true, "");
+            t.Apply(SentinelProbe.Open, now.AddSeconds(31));
+            Check.Equal(SentinelStatus.Stopped, t.Status, "kart açılınca kendiliğinden gösterilmez; yeniden Başlat gerekir");
         }
 
         [Test]

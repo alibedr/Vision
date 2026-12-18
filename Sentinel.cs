@@ -62,8 +62,15 @@ namespace Vision
         private DateTime _firstRefusedUtc;
         private string _message;
         private int _version;
+        // Bu Vision'da Sentinel düğmesiyle / Başlat ile başlatıldı (G64.10). Yalnız o zaman port denenir ve sayfa açılır;
+        // komut satırından ya da başka bir bilgisayardan başlatılan sunucuya Vision bağlanmaz (çoklu istemci sorunu).
+        // Durdurulunca, süresinde açılmayınca, sunucu durunca ve kart bağlantısı kopunca kalkar.
+        private bool _requested;
 
         public SentinelStatus Status { get { lock (_lock) return _status; } }
+
+        /// <summary>Sentinel bu Vision'da düğmeyle başlatıldı mı (G64.10)?</summary>
+        public bool Requested { get { lock (_lock) return _requested; } }
 
         /// <summary>
         /// Bağlı karttaki kendiliğinden durum geçişi (önceki, yeni, uyarı ya da null). Olay günlüğü için (G49); kart
@@ -92,6 +99,7 @@ namespace Vision
             lock (_lock)
             {
                 _status = SentinelStatus.Starting;
+                _requested = true;
                 _transitionUtc = nowUtc;
                 _nextProbeUtc = nowUtc + FastInterval;
                 _refused = 0;
@@ -109,7 +117,7 @@ namespace Vision
             SentinelStatus before, after;
             lock (_lock)
             {
-                if (!_connected) return;
+                if (!_connected || !_requested) return;
                 before = _status;
                 if (_status == SentinelStatus.Starting || _status == SentinelStatus.Stopped)
                 {
@@ -147,11 +155,12 @@ namespace Vision
             {
                 if (!connected)
                 {
-                    // Bağlı olmayan kart denenmez; yeniden bağlanınca hemen denenir
-                    if (_connected || _status != SentinelStatus.Stopped)
+                    // Bağlı olmayan kart denenmez. Kopunca (reboot dahil) "başlatıldı" işareti kalkar: yeniden göstermek için Başlat
+                    if (_connected || _status != SentinelStatus.Stopped || _requested)
                     {
                         _status = SentinelStatus.Stopped;
                         _refused = 0;
+                        _requested = false;
                         _version++;
                     }
                     _connected = false;
@@ -164,6 +173,7 @@ namespace Vision
                 if (_status == SentinelStatus.Starting && nowUtc - _transitionUtc > StartTimeout)
                 {
                     _status = SentinelStatus.Stopped;
+                    _requested = false;
                     _message = "Sentinel " + (int)StartTimeout.TotalSeconds + " sn içinde açılmadı (port " + Port + " cevap vermiyor). " +
                                "Komutun kartta tanımlı olduğunu terminalden kontrol edin.";
                     timeoutMessage = _message;
@@ -178,7 +188,8 @@ namespace Vision
                 }
                 after = _status;
 
-                start = !(_probing || nowUtc < _nextProbeUtc || string.IsNullOrWhiteSpace(ip));
+                // Port yalnız bu Vision'da başlatıldıysa denenir (G64.10): Vision istenmeyen bir karta 8080'den bağlanmaz
+                start = _requested && !(_probing || nowUtc < _nextProbeUtc || string.IsNullOrWhiteSpace(ip));
                 if (start) _probing = true;
             }
             RaiseChanged(before, after, timeoutMessage);
@@ -191,13 +202,13 @@ namespace Vision
             });
         }
 
-        private void Apply(SentinelProbe result, DateTime nowUtc)
+        internal void Apply(SentinelProbe result, DateTime nowUtc)
         {
             SentinelStatus before, after;
             lock (_lock)
             {
                 _probing = false;
-                if (!_connected) return;
+                if (!_connected || !_requested) return;   // durduruldu / koptu: geç gelen deneme sayılmaz
                 before = _status;
                 bool open = result == SentinelProbe.Open;
                 if (open) _refused = 0;
@@ -208,7 +219,7 @@ namespace Vision
                         break;
                     case SentinelStatus.Stopping:
                         // Kullanıcı durdurdu: kartın reddetmesi yeterli kanıt
-                        if (result == SentinelProbe.Refused) { _status = SentinelStatus.Stopped; _message = null; }
+                        if (result == SentinelProbe.Refused) { _status = SentinelStatus.Stopped; _message = null; _requested = false; }
                         break;
                     case SentinelStatus.Running:
                         // Cevapsız deneme sayılmaz (sunucu sayfa sunarken meşgul olabilir); yalnız sürekli ret "durdu" demektir
@@ -220,11 +231,12 @@ namespace Vision
                             {
                                 _status = SentinelStatus.Stopped;
                                 _refused = 0;
+                                _requested = false;   // sunucu durdu: yeniden göstermek için Başlat
                             }
                         }
                         break;
                     default:
-                        if (open) _status = SentinelStatus.Running;   // terminalden başlatılmış olabilir
+                        // Terminalden / başka bilgisayardan başlatılan sunucu algılanmaz (G64.10): deneme yalnız Başlat'tan sonra
                         break;
                 }
                 TimeSpan next = _status == SentinelStatus.Starting || _status == SentinelStatus.Stopping ? FastInterval
