@@ -770,7 +770,11 @@ namespace Vision
                 if (buf == null) { base.OnDrawItem(e); return; }
                 using (buf)
                 {
-                    base.OnDrawItem(new DrawItemEventArgs(buf.Graphics, e.Font, e.Bounds, e.Index, e.State, e.ForeColor, e.BackColor));
+                    // Tampon kendi köşesinden (0,0) çizilir: TextRenderer (GDI) tamponun kaydırma dönüşümünü uygulamıyor,
+                    // satır yazıları tamponun dışına düşüyordu (1.14 2. tur: komutlar görünmüyordu).
+                    buf.Graphics.ResetTransform();
+                    var local = new Rectangle(0, 0, e.Bounds.Width, e.Bounds.Height);
+                    base.OnDrawItem(new DrawItemEventArgs(buf.Graphics, e.Font, local, e.Index, e.State, e.ForeColor, e.BackColor));
                     buf.Render(e.Graphics);
                 }
             }
