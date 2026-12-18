@@ -24,41 +24,50 @@ durur.
 
 ### Telnet girişi: kullanıcı adı / parola (1.15, ilk öncelik)
 
-- [ ] **Kart telnet bağlantısında kullanıcı adı / parola sorduğunda kayıtlı bilgiyle otomatik giriş**
-  - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi; Vision'a entegre edilmesi istendi · 16.12.2026
-  - *Neden öncelikli:* Bugün böyle bir kartta kullanıcı adı / parola komut satırından elle yazılmak zorunda; parola
-    düz metin olarak kalıcı komut geçmişine yazılır, ↑ ve otomatik tamamlamada geri gelir. Vision'ın arka planda
-    açtığı ikinci bağlantı (Boot ayarları, `BootBackground`) girişte takılır ve hata verir.
-  - *Saklama:*
-    - Kart başına kullanıcı adı / parola; grup başına varsayılan, kart kendi bilgisiyle ezebilir.
-    - Ayrı bir dosyada (ör. `kimlik.dat`), Windows'un kullanıcıya özel şifrelemesiyle (DPAPI, `ProtectedData`,
-      CurrentUser): dosyayı başka bilgisayara / Windows kullanıcısına kopyalayan çözemez. `config.xml` /
-      `kartlar.xml`'e düz metin yazılmaz.
-    - Hash kullanılmaz: hash tek yönlüdür, Vision parolanın kendisini karta göndermek zorunda.
-    - Parola alanı yıldızlı; kaydedildikten sonra açık hâli gösterilmez, yalnız değiştirilir.
+- [ ] **Kart telnet bağlantısında kullanıcı adı / şifre sorduğunda kayıtlı hesapla otomatik giriş**
+  - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi (Ali ve imajı hazırlayan ekip arkadaşı) · 16–18.12.2026
+  - *Kart tarafı (ekip arkadaşı, 18.12.2026):* İmajı güncellenen kartlar bağlanınca önce `Kullanici:` yazar; kullanıcı
+    adı + Enter'dan sonra alt satırda `Password:`; doğru şifreyle giriş olur. Kullanıcı adı / şifre verilmezse kart
+    bağlanmaz, bekler. 3 yanlış girişte bağlantıyı keser (bu sayı ileride değişebilir). İmajı güncellenmeyen kartlar
+    hiçbir şey sormaz: Vision onlarda bugünkü gibi çalışır.
+  - *Neden öncelikli:* Bugün böyle bir kartta kullanıcı adı / şifre komut satırından elle yazılmak zorunda; şifre
+    kalıcı komut geçmişine yazılır, ↑ ve otomatik tamamlamada geri gelir. Vision'ın arka planda açtığı ikinci bağlantı
+    (Boot ayarları, `BootBackground`) girişte takılır.
+  - *Hesaplar (kararlar, Ali, 18.12.2026):*
+    - Sayı sınırı yok (bugün 3, ileride 5 olabilir). Biri **varsayılan**; Vision kartlara bununla girer, seçim kapanıp
+      açınca hatırlanır.
+    - Kullanıcı adları **şifrelenmez** (ne olduğu görülebilsin); `config.xml`'de, varsayılan seçimiyle birlikte.
+      Şifreler Windows'un kullanıcıya özel şifrelemesiyle (DPAPI, CurrentUser) saklanır; hash değil (Vision şifrenin
+      kendisini göndermek zorunda). Hepsi `%APPDATA%\TelnetCards`'ta; Hangar dokunmaz.
+    - Şifre her yerde, uzunluğundan bağımsız **sabit sayıda** yıldızla gösterilir (`••••••••`); düzenlerken alan boş
+      gelir ("boş bırakılırsa aynı kalır"), kayıtlı şifre açık hâliyle hiçbir yerde gösterilmez.
+    - Giriş metinleri (`Kullanici:`, `Password:`) ayar; aynı pencereden değiştirilir (imaj değişince yazılım
+      değişmeden).
+  - *Arayüz (karar):* Sekme değil, **"Kullanıcı Hesapları" penceresi**. Telnet sekmesinin üst çubuğunda simge + yazılı
+    düğme ("Kullanıcı Hesapları"); kart penceresindeki giriş şeridinde "Hesapları aç…" bağlantısı. Pencerede: liste
+    (varsayılan, kullanıcı adı, şifre ••••••••), Ekle / Düzenle / Sil, katlanır "Kartın giriş metinleri" bölümü.
   - *Giriş akışı:*
-    - Bağlantının ilk saniyelerinde giriş istemi aranır (kullanıcı adı, sonra parola istemi); kayıtlı bilgi
-      gönderilir. Sormayan kartta hiçbir şey yapılmaz (bugünkü kartlar etkilenmez).
-    - Kayıtlı bilgi yoksa küçük bir pencere: kullanıcı adı, parola, "bu kart için kaydet". Parola komut satırından
-      geçmez.
-    - Parola ekrana, komut geçmişine, terminal log dosyasına, olay günlüğüne, `hatalar.log`'a yazılmaz; olay
-      günlüğünde yalnız "giriş yapıldı / reddedildi".
-    - Yanlış parola: istem yeniden gelirse ikinci kez denenmez; bağlantı durur, "parola reddedildi" uyarısı ve
-      pencere. Sürekli parola gönderme / kartta hesap kilitleme olmamalı (AxisView'daki durum).
-    - Kendiliğinden yeniden bağlanmada (reboot sonrası dahil) giriş sessizce, otomatik yapılır.
-    - Bütün telnet bağlantıları aynı giriş kodunu kullanır: `CardSession` ve `BootBackground`.
-  - *Kenar durumları:* Ayar dışa aktarmada (`SettingsTransfer`) parolalar pakete konmaz (başka bilgisayarda
-    çözülemez), kullanıcı adları gider; parola ilk bağlantıda sorulur. Seri kanal kapsam dışı.
-  - *Testler:* Sahte telnet sunucusuna giriş istemi: doğru parolayla giriş, yanlışta tek deneme ve durma, yeniden
-    bağlanmada otomatik giriş, ikinci bağlantıda giriş, parolanın hiçbir çıktıda görünmemesi.
-  - *Önce gereken:* Gerçek kartın giriş ekranı örneği (Ali paylaşacak): istemlerin tam metni, yanlış parolada kartın
-    cevabı, kaç denemeden sonra bağlantıyı kestiği.
-  - *Açık soru:* Bilgiler kart ekle / düzenle ve grup penceresinde mi (önerilen, az düğme), yoksa ayrı bir "Kimlik
-    bilgileri" panelinde mi tutulsun?
-  - *Bilinmesi gereken:* Telnet kullanıcı adı / parolayı ağda şifresiz gönderir; diskteki şifreleme bunu kapatmaz.
-  - *Kapsam dışı:* Boot kayıtlarındaki FTP parolasının şifrelenmesi (Fikirler'de) — ayrı iş, sonra.
-  - *Dipnot:* Taslak madde (16.12.2026). Gerçek kart örneği ve ekipten gelecek geri bildirimlerle üzerinde
-    düzeltmeler ve güncellemeler yapılacak; işe başlamadan önce son hâli birlikte gözden geçirilecek.
+    - Bağlantının başında kullanıcı adı istemi aranır: satır başında, satır bitmemiş (kart imleçle bekliyor), büyük /
+      küçük harf ve sondaki boşluk önemsiz; log satırı içinde geçen kelimeyle karışmaz. İstem gelmezse hiçbir şey
+      yapılmaz.
+    - Varsayılan hesap varsa kullanıcı adı, `Password:` gelince şifre gönderilir; kart penceresinde kısa "Giriş
+      yapılıyor (ad)…".
+    - Kayıtlı hesap yoksa hiçbir şey gönderilmez, kart bekler; sarı şerit: "Kart kullanıcı adı / şifre istiyor; kayıtlı
+      hesap yok — Hesapları aç…".
+    - Yanlış şifre (istem yeniden geldi): Vision her bağlantıda kendiliğinden **en fazla bir** deneme yapar, ikinciyi
+      yalnız kullanıcı başka hesap seçince; kırmızı şerit "Giriş reddedildi (ad) — Başka hesapla dene…". **Kalan
+      deneme hakkı yazılmaz** (kartın sınırı değişebilir).
+    - Şifre ekrana, komut geçmişine, log dosyalarına, olay günlüğüne yazılmaz; olay günlüğünde yalnız "Giriş yapıldı /
+      reddedildi (ad)".
+    - Kopma / reboot sonrası yeniden bağlanmada giriş sessizce otomatik; Boot ayarlarının ikinci bağlantısı da aynı
+      hesapla girer. Seri kanal kapsam dışı.
+    - Ayar dışa aktarmada kullanıcı adları, varsayılan seçimi ve giriş metinleri gider; şifreler gitmez (başka
+      bilgisayarda çözülemez).
+  - *Adımlar:* (1) saklama + pencere, (2) giriş akışı + sahte kartla testler, (3) kart penceresi şeritleri,
+    (4) Boot ayarları bağlantısı, dışa aktarma, belgeler, (5) gerçek kartla deneme.
+  - *Açık sorular:* Kart / grup bazında farklı hesap gerekir mi? Kart şifreyi ekrana geri yazıyor mu? Doğru girişten
+    sonra kart ne yazıyor (istem, karşılama satırı)?
+  - *Bilinmesi gereken:* Telnet kullanıcı adı / şifreyi ağda şifresiz gönderir; diskteki şifreleme bunu kapatmaz.
 
 ### Dosya aktarımı
 
