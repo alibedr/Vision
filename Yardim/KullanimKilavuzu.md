@@ -425,6 +425,39 @@ Kartın boot ayarlarını adıyla saklayıp sonra aynı karta ya da başka bir k
 - Kayıtlar yeniden adlandırılabilir ve silinebilir (yalnız Vision'daki kayıt silinir, kart değişmez). Kaydetme, uygulama, silme ve yeniden adlandırma olay günlüğüne yazılır.
 - Kayıtlar `boot-kayitlari.xml`'de kartın grubu, portu ve IP'siyle tutulur.
 
+### Kullanıcı adı / şifre isteyen kartlar (telnet girişi)
+
+İmajı güncellenmiş kartlar bağlanınca önce `Kullanici:` sorar, kullanıcı adından sonra `Password:` ister. Vision bunu kendisi
+cevaplar; şifreyi elle yazmanız gerekmez (elle yazılan şifre komut geçmişine düşerdi).
+
+- **Hesaplar:** Telnet sekmesinin üst çubuğundaki **Kullanıcı Hesapları** düğmesi. Ekle… ile kullanıcı adı ve şifre
+  girilir; listede biri **varsayılan** olur (ilk eklenen kendiliğinden). Vision kartlara varsayılan hesapla girer.
+  Şifre her yerde uzunluğundan bağımsız `••••••••` olarak görünür; Düzenle'de şifre alanı boş gelir, boş bırakılırsa
+  şifre değişmez. Kullanıcı adları açık, şifreler Windows kullanıcınıza özel şifreli olarak `%APPDATA%\TelnetCards\config.xml`'de
+  saklanır: başka bir bilgisayarda ya da başka bir Windows kullanıcısında çözülemez.
+- **Kartın giriş metinleri:** Aynı pencerede, kartın sorduğu metinler (varsayılan `Kullanici:` ve `Password:`). Kartın
+  imajı farklı metin yazarsa buradan değiştirin; **Varsayılana dön** eski hâline getirir.
+- **Bağlanınca:** Kart istemi yazınca kullanıcı adı, şifre istemi gelince şifre gönderilir. Bu sırada kart penceresinin
+  üstünde kısa bir **Giriş yapılıyor (ad)…** şeridi görünür; giriş yapılınca şerit kalkar. Kopma ya da reboot'tan sonra
+  yeniden bağlanınca giriş yine kendiliğinden yapılır. Boot ayarları penceresinin açtığı ikinci bağlantı da aynı hesapla
+  girer.
+- **Kayıtlı hesap yoksa:** Karta hiçbir şey gönderilmez, kart bekler. Sarı şerit: *Kart kullanıcı adı / şifre istiyor;
+  kayıtlı hesap yok — Hesapları aç…*. Şeride tıklayıp hesabı ekleyince Vision hemen girer.
+- **Giriş reddedilirse** (kart istemi yeniden sorarsa): kırmızı şerit *Giriş reddedildi (ad) — Başka hesapla dene…*.
+  Vision **kendiliğinden yeniden denemez** (kart birkaç yanlış girişte bağlantıyı keser); reddedilen hesap, şifresi
+  değişene kadar yeniden bağlanmalarda da denenmez. Şeride tıklayınca hesaplar listelenir: birini seçince o hesapla
+  denenir; **Hesapları aç…** ile şifreyi düzeltebilirsiniz. Kalan deneme hakkı gösterilmez.
+- **Giriş beklerken komut gitmez:** Kart kullanıcı adı / şifre beklerken komut satırı, hızlı komut, reboot düğmesi ve genel
+  komut çubuğu o karta komut göndermez (komut kullanıcı adı yerine giderdi); genel komut sonucunda kart "kullanıcı adı /
+  şifre bekliyor" olarak listelenir.
+- **Şifre hiçbir yere yazılmaz:** ekrana, komut geçmişine, ekran kayıtlarına, hatalar.log'a ve olay günlüğüne. Olay
+  günlüğünde (**Giriş** türü) yalnız *Giriş yapıldı / reddedildi (ad)* görünür.
+- **Giriş istemeyen kartlar** (imajı güncellenmemiş) hiçbir şey sormaz; Vision onlarda eskisi gibi çalışır. İstem yalnız
+  bağlantının ilk 20 saniyesinde aranır ve satırın tamamı olmalıdır; loglarda geçen "Kullanici:" kelimesi istem sayılmaz.
+- **Ayarları dışa aktarma:** Kullanıcı adları, varsayılan hesap ve giriş metinleri dosyaya gider; şifreler gitmez. İçe
+  aktarınca bu bilgisayardaki hesaplar ve şifreleri korunur; dosyadan gelen yeni hesabın şifresini bir kez girmeniz gerekir.
+- Telnet kullanıcı adını ve şifreyi ağda şifresiz gönderir; bilgisayardaki şifreleme bunu değiştirmez.
+
 ### Bağlı olmayan kart
 
 Ekranda gösterilen ama bağlı olmayan kart gri tonlarda görünür; komut satırı kilitlenir ("Kart bağlı değil — komut yazılamaz"). Başlığın altındaki şerit durumu açıklar.

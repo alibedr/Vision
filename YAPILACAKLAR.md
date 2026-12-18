@@ -24,7 +24,7 @@ durur.
 
 ### Telnet girişi: kullanıcı adı / parola (1.15, ilk öncelik)
 
-- [ ] **Kart telnet bağlantısında kullanıcı adı / şifre sorduğunda kayıtlı hesapla otomatik giriş**
+- [ ] **Kart telnet bağlantısında kullanıcı adı / şifre sorduğunda kayıtlı hesapla otomatik giriş** — *yapıldı (surum/1.15, G65); gerçek kartla deneme bekliyor*
   - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi (Ali ve imajı hazırlayan ekip arkadaşı) · 16–18.12.2026
   - *Kart tarafı (ekip arkadaşı, 18.12.2026):* İmajı güncellenen kartlar bağlanınca önce `Kullanici:` yazar; kullanıcı
     adı + Enter'dan sonra alt satırda `Password:`; doğru şifreyle giriş olur. Kullanıcı adı / şifre verilmezse kart
@@ -65,8 +65,9 @@ durur.
       bilgisayarda çözülemez).
   - *Adımlar:* (1) saklama + pencere, (2) giriş akışı + sahte kartla testler, (3) kart penceresi şeritleri,
     (4) Boot ayarları bağlantısı, dışa aktarma, belgeler, (5) gerçek kartla deneme.
-  - *Açık sorular:* Kart / grup bazında farklı hesap gerekir mi? Kart şifreyi ekrana geri yazıyor mu? Doğru girişten
-    sonra kart ne yazıyor (istem, karşılama satırı)?
+  - *Açık sorular → kararlar (Ali, 18.12.2026):* Şimdilik tek hesap kümesi; kart / grup bazında gerekirse söylenecek.
+    Kartın şifreyi ekrana geri yazıp yazmadığı bilinmiyor; şimdilik ele alınmadı. Doğru girişten sonra ek bir şey
+    yapılmaz; yanlış girişte uyarı yeterli.
   - *Bilinmesi gereken:* Telnet kullanıcı adı / şifreyi ağda şifresiz gönderir; diskteki şifreleme bunu kapatmaz.
 
 ### Dosya aktarımı

@@ -1058,13 +1058,13 @@ namespace Vision
                 case LoginAction.NeedAccount:
                     bool unreadable = LoginState == LoginStatus.Unreadable;
                     string msg = unreadable
-                        ? "Kart kullanıcı adı / şifre istiyor; "" + user + "" hesabının şifresi kayıtlı değil ya da bu bilgisayarda okunamadı (Kullanıcı Hesapları'nda şifreyi yeniden girin)."
+                        ? "Kart kullanıcı adı / şifre istiyor; \"" + user + "\" hesabının şifresi kayıtlı değil ya da bu bilgisayarda okunamadı (Kullanıcı Hesapları'nda şifreyi yeniden girin)."
                         : "Kart kullanıcı adı / şifre istiyor; kayıtlı hesap yok (Kullanıcı Hesapları'ndan ekleyin).";
                     AppendSystem(msg);
-                    LogEvent(CardEventLog.Login, unreadable ? "Kart giriş istedi; "" + user + "" hesabının şifresi kayıtlı değil / okunamadı." : "Kart giriş istedi; kayıtlı hesap yok.");
+                    LogEvent(CardEventLog.Login, unreadable ? "Kart giriş istedi; \"" + user + "\" hesabının şifresi kayıtlı değil / okunamadı." : "Kart giriş istedi; kayıtlı hesap yok.");
                     break;
                 case LoginAction.Blocked:
-                    AppendSystem("Kart kullanıcı adı / şifre istiyor; "" + user + "" bu kartta reddedilmişti, kendiliğinden yeniden denenmedi.");
+                    AppendSystem("Kart kullanıcı adı / şifre istiyor; \"" + user + "\" bu kartta reddedilmişti, kendiliğinden yeniden denenmedi.");
                     break;
                 case LoginAction.Rejected:
                     AppendSystem("Giriş reddedildi (" + user + ").");
