@@ -72,6 +72,20 @@ namespace VisionTests
         }
 
         [Test]
+        public void TemizleyipReboot_EkoSatiriCikarilir()
+        {
+            // G64.2 (1.14.1): kartın ekoladığı "reboot" satırı bir kez çıkarılır; arada gelen loglar ve sonraki çıktı kalır
+            bool removed;
+            Check.Equal("LOG 1\nkapanıyor\n", CardSession.RemoveEchoLine("reboot\nLOG 1\nkapanıyor\n", "reboot\n", out removed), "baştaki eko");
+            Check.True(removed, "çıkarıldı");
+            Check.Equal("LOG 1\nLOG 2\n", CardSession.RemoveEchoLine("LOG 1\nreboot\nLOG 2\n", "reboot\n", out removed), "loglar arasındaki eko");
+            Check.Equal("x reboot\n", CardSession.RemoveEchoLine("x reboot\n", "reboot\n", out removed), "satır ortasındaki metne dokunulmaz");
+            Check.True(!removed, "çıkarılmadı");
+            Check.Equal("reboot 2\n", CardSession.RemoveEchoLine("reboot 2\n", "reboot\n", out removed), "başka komut");
+            Check.Equal("reboot\n", CardSession.RemoveEchoLine("reboot\nreboot\n", "reboot\n", out removed), "yalnız bir kez");
+        }
+
+        [Test]
         public void YeniSatirGostergesi_BekletilenSatirlarSayilir()
         {
             var ind = new NewLinesIndicator();

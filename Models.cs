@@ -121,7 +121,6 @@ namespace Vision
             StableAfterMs = 5000;
             RebootDropWindowMs = 60000;
             RebootReturnMs = 180000;
-            RebootNoDropMs = 20000;
         }
 
         /// <summary>Yeniden kurulan bağlantı bu kadar sürünce kalıcı sayılır; daha önce koparsa aynı kesintinin devamıdır (G52).</summary>
@@ -130,8 +129,6 @@ namespace Vision
         public int RebootDropWindowMs { get; set; }
         /// <summary>Planlı yeniden başlatmada kart bu süre içinde geri gelmezse kırmızı uyarı verilir (G52).</summary>
         public int RebootReturnMs { get; set; }
-        /// <summary>Reboot gönderildikten sonra bağlantı bu süre içinde kopmazsa kart yeniden başlamadı sayılır, ekran normale döner (G64.1).</summary>
-        public int RebootNoDropMs { get; set; }
 
         /// <summary>Son trafikten sonra ilk sağlık yoklamasına kadar geçen süre.</summary>
         public int KeepAliveIdleMs { get; set; }

@@ -204,8 +204,8 @@ namespace Vision
             string cmd = RebootCommands.CommandFor(Session.Card.RebootOption);
             // Onay (G45): yanlışlıkla basılıp kartın gereksiz yere yeniden başlatılmasını önler. Varsayılan "Vazgeç".
             // Üçüncü seçenek (G50): reboot gönderilir, SONRA kartın Temizle düğmesinin yaptığı temizlik (ekran + geçmiş). Önce
-            // temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu (G64.2); reboot gidince karttan gelen veri zaten
-            // ekrana yazılmaz (G64.1).
+            // temizlenince kartın ekoladığı "reboot" temiz ekranda kalıyordu (G64.2); bu eko ayıklanır, kartın sonra bastıkları
+            // (kapanış logları) ekrana gelir.
             int c = ChoiceDialog.Ask(FindForm(), "Kartı yeniden başlat",
                 Session.Card.Label + " kartına \"" + cmd + "\" gönderilsin mi?",
                 "Kart yeniden başlar; bağlantı kopar, kart açılınca Vision kendiliğinden yeniden bağlanır. Kartta süren işler yarıda kalır.\n" +
@@ -220,26 +220,30 @@ namespace Vision
             _rebootCooldown.Start();
             RefreshActionButtons();
             Session.LogEvent(CardEventLog.Reboot, "\"" + cmd + "\" gönderildi (kart penceresinden" + (clear ? ", ekran temizlenerek" : "") + ").");
-            await SendActionCommandAsync(cmd, "reboot");
-            if (clear && Session.State == CardState.Rebooting) ClearTerminal();   // gönderilemediyse ekran olduğu gibi kalır
+            if (clear) Session.ExpectEcho(cmd);
+            bool sent = await SendActionCommandAsync(cmd, "reboot");
+            if (clear && sent) ClearTerminal();   // gönderilemediyse ekran olduğu gibi kalır
             ShowToast("✓  \"" + cmd + "\" gönderildi.", true, null);
         }
 
-        private async Task SendActionCommandAsync(string cmd, string source)
+        /// <summary>Komutu karta gönderir; gittiyse true.</summary>
+        private async Task<bool> SendActionCommandAsync(string cmd, string source)
         {
-            if (Session.TransferActive) { ShowToast("✕  " + CardSession.TransferBusyMessage, false, null); return; }
-            if (Session.InteractiveInputActive) { ShowToast("⚠  " + CardSession.BootBusyMessage, false, null); return; }
+            if (Session.TransferActive) { ShowToast("✕  " + CardSession.TransferBusyMessage, false, null); return false; }
+            if (Session.InteractiveInputActive) { ShowToast("⚠  " + CardSession.BootBusyMessage, false, null); return false; }
             Session.CommandHistory.Add(cmd);
             JumpToLive();
-            if (OpenBootChangeIfNeeded(cmd)) return;   // boot ayarları ayrı bağlantıda (G62)
+            if (OpenBootChangeIfNeeded(cmd)) return false;   // boot ayarları ayrı bağlantıda (G62)
             try
             {
                 await Session.SendCommandAsync(cmd, source);
+                return true;
             }
             catch (Exception ex)
             {
                 ErrorText.LogTechnical(Session.Card.DisplayName + " " + source, ex);
                 ShowToast("✕  Gönderilemedi: " + ErrorText.Describe(ex), false, null);
+                return false;
             }
         }
 
