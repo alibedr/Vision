@@ -119,11 +119,20 @@ durur.
     başlatma (`PrepareAtStartup`, `RestartIfRequested`, `.old` temizliği), **Yardım → Güncellemeleri denetle**, Yardım
     düğmesindeki sarı nokta, `config.xml`'deki `GuncellemeKlasoru` (okunurken yok sayılır), ilgili testler, kılavuz ve
     tur metinleri; `release-process.md`'deki paylaşılan klasöre kopyalama adımı.
-  - *Açık soru:* "Bu sürümde neler yeni" penceresi (güncellemeden sonraki ilk açılış, **Yardım → Sürüm notları**)
-    güncellemeyi kimin yaptığından bağımsız çalışıyor (yalnız sürüm numarasının değiştiğine bakıyor); Hangar'la gelen
-    sürümde de gösterilebilir. Kalsın mı?
-  - *Sorulacak:* Hangar Vision'ı nereye kuruyor, kullanıcının ayarları (`config.xml`, `kartlar.xml`, geçmişler) uygulama
-    klasöründe duruyor; Hangar güncellerken bu dosyaları koruyor mu?
+  - *Kalacak (Ali, 18.12.2026):* "Bu sürümde neler yeni" penceresi (güncellemeden sonraki ilk açılış, **Yardım → Sürüm
+    notları**): yalnız sürüm numarasının değiştiğine bakıyor, Hangar'la gelen sürümde de çalışır.
+  - *Hangar nasıl çalışıyor (Hangar reposu, `ilk-surum` dalı):* ortak klasördeki uygulama klasörünü
+    (`\\18.210.6.81\HangarUygulamalari\Vision`: içinde doğrudan `Vision.exe` ve `lib`) `%LOCALAPPDATA%\Hangar\Uygulamalar\vision`'a
+    kopyalar; güncellemede klasörün **tamamını** yenisiyle değiştirir, eskisini yedeğe alır ("Önceki sürüme dön", bir
+    adım). Uygulama açıkken güncellemez ("önce kapatın"); yeni sürümü bildirimle haber verir, isteyen günceller.
+    Ayarlar `%APPDATA%\TelnetCards`'ta olduğu için etkilenmez.
+  - *Bununla birlikte yapılacak:* Vision'ın `logs` klasörü (`hatalar.log`, kartların **olay günlükleri** `logs\olaylar`,
+    terminal kayıtları) bugün exe'nin yanında; Hangar klasörü değiştirince yedeğe gider, bir sonraki güncellemede
+    kaybolur. `%APPDATA%\TelnetCards\logs`'a (ya da `%LOCALAPPDATA%`) taşınmalı; ilk açılışta eski `logs` oraya
+    kopyalanır. **Yardım → Log klasörünü aç / Olay günlükleri klasörünü aç** yeni yeri açar.
+  - *Dağıtım:* `release-process.md`: sürüm, paylaşılan `HSEIR\Vision\vX.Y` yerine Hangar'ın ortak klasörüne
+    (`HangarUygulamalari\Vision`, sürüm alt klasörü yok) konur. Hangar'ın dağıtıma hazır olmasıyla aynı anda yapılmalı:
+    önce kaldırılırsa arada kalan kullanıcılar yeni sürüme ulaşamaz.
 
 ### Altyapı
 
