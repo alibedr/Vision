@@ -12,10 +12,10 @@ All in `AppInfo.cs`, changed together:
 
 | Location | Example (current) | Used for |
 |---|---|---|
-| `[assembly: AssemblyVersion("…")]` | `1.14.1.0` | .NET assembly identity |
-| `[assembly: AssemblyFileVersion("…")]` | `1.14.1.0` | Windows file properties |
-| `[assembly: AssemblyInformationalVersion("…")]` | `1.14.1` | Product version shown by Windows |
-| `public const string Version = "…"` in `AppInfo` | `1.14.1` | UI (`AppInfo.Signature`: "Vision v1.14.1 · Geliştiren: Ali Bedir"), About, **and CI** (release tag) |
+| `[assembly: AssemblyVersion("…")]` | `1.15.0.0` | .NET assembly identity |
+| `[assembly: AssemblyFileVersion("…")]` | `1.15.0.0` | Windows file properties |
+| `[assembly: AssemblyInformationalVersion("…")]` | `1.15` | Product version shown by Windows |
+| `public const string Version = "…"` in `AppInfo` | `1.15` | UI (`AppInfo.Signature`: "Vision v1.15 · Geliştiren: Ali Bedir"), About, **and CI** (release tag) |
 
 CI extracts the version with the regex `public const string Version = "([0-9.]+)"`; keep that line's exact shape.
 
@@ -70,6 +70,7 @@ released.
 | 1.13 | `v1.13` | "Bu sürümde neler yeni" window after an update (this version only; Eklenenler / Değişenler / Düzeltilenler); open Vision checks for updates once a day with a badge on Yardım and "Güncellemeleri denetle"; settings export / import (merge or replace) |
 | 1.14 | `v1.14` | Reboot: screen switches to "restarting" as soon as the command is sent, card output held, no-drop fallback, elapsed time; "clear and reboot" clears after sending; terminal holds new lines while selecting with the mouse or reading scrolled up (no flicker, no stutter at 100,000 lines); command library / card tree flicker fix; Ctrl+Backspace / Ctrl+Delete word delete; "Yerel eko" removed; Ctrl+X (and other Ctrl keys) reach the card from the serial terminal and command line; Sentinel page kept as last snapshot when the card drops |
 | 1.14.1 | `v1.14.1` | Reverts 1.14's immediate "restarting" on reboot send (no output hold, no 20 s no-drop warning): the screen stays live until the connection really drops; drop line with wait time and elapsed strip kept; "clear and reboot" clears right after sending, closing logs stay visible; Sentinel page / port probing only after this Vision's Start button (command-line start no longer triggers it) |
+| 1.15 | `v1.15` | Field feedback on 1.14.1: WebView2 DLLs marked as downloaded (copied from another PC) load again, real reason shown when the Edge viewer fails; explorer no longer splits unreadable `ll` lines into phantom files; card's real answer on failed deletes; folder upload retries a copy whose answer could not be read; delete checks the card when the answer could not be read |
 
 Full history: "Sürüm notları" table in [`../Yardim/Gereksinimler.md`](../Yardim/Gereksinimler.md) and
 "Önceki sürümlerde gelenler" in [`../release/SurumNotlari.md`](../release/SurumNotlari.md).
