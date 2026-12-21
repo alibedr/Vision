@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -48,7 +49,7 @@ namespace Vision
             {
                 string name = new AssemblyName(args.Name).Name;
                 string path = Path.Combine(_dir, name + ".dll");
-                return File.Exists(path) ? Load(path) : null;
+                return File.Exists(path) ? Load(path, args.Name) : null;
             }
             catch (Exception ex)
             {
@@ -59,17 +60,32 @@ namespace Vision
             }
         }
 
+        // Bayt olarak yüklenenler: aynı DLL iki kez yüklenirse türleri birbirinden farklı sayılır
+        private static readonly Dictionary<string, Assembly> _fromBytes = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>
-        /// İnternetten / ağdan kopyalandığı işaretli DLL'i .NET LoadFrom ile yüklemez (FileLoadException). Bunlar Vision'ın
-        /// kendi paketindeki dosyalardır; Vision.exe zaten çalıştırıldığı için UnsafeLoadFrom ile yüklenir.
+        /// DLL'i yükler. Windows, başka bilgisayardan / internetten kopyalanan dosyaları işaretler (Zone.Identifier); .NET
+        /// işaretli DLL'i dosya yolundan yüklemez (FileLoadException 0x80131515). LoadFrom'dan sonra UnsafeLoadFrom da aynı
+        /// hatayı verdi (geri bildirim, 21.12.2026). Bunlar Vision'ın kendi paketindeki dosyalardır: içerik okunup bellekten
+        /// yüklenir; yalnız istenen DLL (ad, sürüm ve imza anahtarı tutuyorsa) kabul edilir.
         /// </summary>
-        private static Assembly Load(string path)
+        private static Assembly Load(string path, string fullName)
         {
-            try { return Assembly.LoadFrom(path); }
-            catch (FileLoadException ex)
+            lock (_fromBytes)
             {
-                ErrorText.LogTechnical("lib: DLL işaretli (ağ / internet), UnsafeLoadFrom deneniyor " + path, ex);
-                return Assembly.UnsafeLoadFrom(path);
+                Assembly a;
+                if (_fromBytes.TryGetValue(path, out a)) return a;
+                try { return Assembly.LoadFrom(path); }
+                catch (FileLoadException ex)
+                {
+                    string found = AssemblyName.GetAssemblyName(path).FullName;
+                    if (!string.Equals(found, new AssemblyName(fullName).FullName, StringComparison.OrdinalIgnoreCase))
+                        throw new FileLoadException("Beklenen DLL değil: " + found, path, ex);
+                    a = Assembly.Load(File.ReadAllBytes(path));
+                    _fromBytes[path] = a;
+                    ErrorText.LogTechnical("lib: DLL başka bilgisayardan geldiği için işaretli, bellekten yüklendi " + path, ex);
+                    return a;
+                }
             }
         }
 
@@ -120,7 +136,8 @@ namespace Vision
             string arch = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") ?? "").ToUpperInvariant();
             string rid = arch == "ARM64" ? "win-arm64" : Environment.Is64BitProcess ? "win-x64" : "win-x86";
             string path = Path.Combine(dir, "runtimes", rid, "native", "WebView2Loader.dll");
-            if (File.Exists(path)) LoadLibrary(path);
+            if (File.Exists(path) && LoadLibrary(path) == IntPtr.Zero)
+                ErrorText.LogTechnical("lib: WebView2Loader.dll yüklenemedi " + path, new System.ComponentModel.Win32Exception());
         }
     }
 }
