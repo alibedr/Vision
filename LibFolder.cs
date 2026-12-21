@@ -23,6 +23,7 @@ namespace Vision
         public const string Name = "lib";
 
         private static string _dir;
+        private static bool _blocked;   // DLL yerinde ama Windows / .NET yüklemeye izin vermedi
 
         public static void Setup()
         {
@@ -47,12 +48,64 @@ namespace Vision
             {
                 string name = new AssemblyName(args.Name).Name;
                 string path = Path.Combine(_dir, name + ".dll");
-                return File.Exists(path) ? Assembly.LoadFrom(path) : null;
+                return File.Exists(path) ? Load(path) : null;
             }
-            catch
+            catch (Exception ex)
             {
+                // Sessiz geçilirse .NET yalnız "dosya bulunamadı" der, asıl neden görünmez (G66.3)
+                _blocked = true;
+                ErrorText.LogTechnical("lib klasöründen DLL yüklenemedi " + args.Name, ex);
                 return null;
             }
+        }
+
+        /// <summary>
+        /// İnternetten / ağdan kopyalandığı işaretli DLL'i .NET LoadFrom ile yüklemez (FileLoadException). Bunlar Vision'ın
+        /// kendi paketindeki dosyalardır; Vision.exe zaten çalıştırıldığı için UnsafeLoadFrom ile yüklenir.
+        /// </summary>
+        private static Assembly Load(string path)
+        {
+            try { return Assembly.LoadFrom(path); }
+            catch (FileLoadException ex)
+            {
+                ErrorText.LogTechnical("lib: DLL işaretli (ağ / internet), UnsafeLoadFrom deneniyor " + path, ex);
+                return Assembly.UnsafeLoadFrom(path);
+            }
+        }
+
+        /// <summary>
+        /// Edge görüntüleyicisi neden açılamadı: üst çubuk için kısa, ipucu için açıklama + ne yapılacağı (G66.3). Eskiden her
+        /// hatada "WebView2 Runtime bulunamadı" yazıyordu; lib klasörü eksik olunca da kullanıcı yanlış yere yönleniyordu.
+        /// </summary>
+        public static string ExplainEdgeFailure(Exception ex, out string details)
+        {
+            return ExplainEdgeFailure(ex, _blocked, out details);
+        }
+
+        internal static string ExplainEdgeFailure(Exception ex, bool blocked, out string details)
+        {
+            for (Exception e = ex; e != null; e = e.InnerException)
+            {
+                // Tür adıyla bakılır: WebView2 kitaplığı yüklenememiş olabilir. Runtime hatası FileNotFoundException'dan
+                // türeyebildiği için önce denetlenir.
+                if (e.GetType().Name == "WebView2RuntimeNotFoundException")
+                {
+                    details = "Bu bilgisayarda Microsoft Edge WebView2 Runtime bulunamadı.\n" +
+                              "Microsoft'un \"WebView2 Runtime\" kurulumu yapılırsa sayfa tam çalışır.";
+                    return "WebView2 Runtime yok";
+                }
+                if (e is FileNotFoundException || e is FileLoadException || e is BadImageFormatException || e is DllNotFoundException)
+                {
+                    details = blocked
+                        ? "Vision'ın \"lib\" klasöründeki dosyalar yüklenemedi (Windows engellemiş ya da dosya bozuk olabilir).\n" +
+                          "Vision'ı kapatın, paketi yeniden indirip bütün klasörü bu bilgisayarın diskine kopyalayın."
+                        : "Vision.exe'nin yanındaki \"lib\" klasörü eksik (yalnız Vision.exe kopyalanmış olabilir).\n" +
+                          "Vision'ı kapatın, paketteki Vision klasörünü lib ile birlikte, bütün olarak kopyalayın.";
+                    return blocked ? "lib dosyaları yüklenemedi" : "lib klasörü eksik";
+                }
+            }
+            details = "Edge görüntüleyicisi başlatılamadı. Vision'ı kapatıp yeniden açın.";
+            return "Edge başlatılamadı";
         }
 
         [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
