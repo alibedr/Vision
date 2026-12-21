@@ -108,46 +108,6 @@ namespace VisionTests
             Check.Equal(FsKind.File, list.First(e => e.Name == "notlar.txt").Kind, "uzantılı ad dosya");
         }
 
-        /// <summary>Geri bildirim 21.12.2026: "?---------" satırı bölünüp "0 0", "0 Jan" gibi olmayan dosyalar görünüyordu.</summary>
-        [Test]
-        public void Ll_BilgisiOkunamayanSatirTekOge()
-        {
-            var list = LsParser.Parse(new[]
-            {
-                "Listing Directory /bd0a/RRR:",
-                "-rwxrwxrwx  1 0       0        2048 Jun 12 14:30 saglam.txt",
-                "?---------  0 0       0           0 Jan  1 00:00 dosya",
-                "?---------  0 0       0           0 Jan  1 00:00 bozuk ad.bin",
-            }, "/bd0a/RRR");
-            Check.Equal("saglam.txt|dosya|bozuk ad.bin", string.Join("|", list.Select(e => e.Name)), "her satır tek öğe");
-            Check.True(!list[0].Unreadable, "sağlam dosya");
-            Check.True(list[1].Unreadable && list[2].Unreadable, "bilgisi okunamıyor işareti");
-            Check.Equal("Bilgisi okunamıyor", list[1].KindText, "tür yazısı");
-            Check.Null(list[1].Size, "boyut bilinmiyor");
-            Check.Null(list[1].Modified, "tarih bilinmiyor");
-            Check.Equal("/bd0a/RRR/dosya", list[1].FullPath, "gerçek yol");
-        }
-
-        [Test]
-        public void Ll_AdiOlmayanSatirBolunmez()
-        {
-            var list = LsParser.Parse(new[] { "?---------  0 0       0           0 Jan  1 00:00", "?---------  0 0       0           0" }, "/bd0a");
-            Check.Equal(0, list.Count, "parçalar dosya sayılmamalı");
-        }
-
-        // ---------- Edge görüntüleyicisi açılamadı (G66.3) ----------
-
-        [Test]
-        public void Edge_LibEksikseRuntimeSuclanmaz()
-        {
-            string d;
-            var ex = new System.IO.FileNotFoundException("Could not load file or assembly 'Microsoft.Web.WebView2.WinForms'");
-            Check.Equal("lib klasörü eksik", LibFolder.ExplainEdgeFailure(ex, false, out d), "lib yok");
-            Check.True(d.Contains("lib") && !d.Contains("Runtime"), "Runtime suçlanmamalı: " + d);
-            Check.Equal("lib dosyaları yüklenemedi", LibFolder.ExplainEdgeFailure(ex, true, out d), "DLL yerinde ama yüklenemedi");
-            Check.Equal("Edge başlatılamadı", LibFolder.ExplainEdgeFailure(new InvalidOperationException("x"), false, out d), "başka hata");
-        }
-
         // ---------- bootChange ----------
 
         [Test]

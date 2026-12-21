@@ -8,7 +8,7 @@ namespace Vision
 {
     /// <summary>
     /// Sentinel sayfasını uygulama içinde gösteren görüntüleyici. Önce Edge (WebView2, Chromium) kullanılır: sayfadaki
-    /// modern JavaScript (veri çekme, düğmeler, kendi yenilemesi) çalışır. Edge açılamazsa (Runtime yok, lib klasörü eksik …)
+    /// modern JavaScript (veri çekme, düğmeler, kendi yenilemesi) çalışır. Bilgisayarda Edge WebView2 Runtime yoksa
     /// Windows'un eski görüntüleyicisine (WebBrowser, IE11 kipi) dönülür; orada JavaScript sınırlı çalıştığı için sayfa
     /// Vision tarafından düzenli yeniden yüklenir (G28.4).
     /// </summary>
@@ -45,7 +45,7 @@ namespace Vision
     internal sealed class EdgeSentinelPage : SentinelPage
     {
         private readonly WebView2 _web = new WebView2 { Dock = DockStyle.Fill, Visible = false };
-        private bool _started, _ready, _disposed;
+        private bool _started, _ready;
         private string _pending;
 
         /// <summary>Edge görüntüleyicisi başlatılamadı (Runtime yok vb.); neden.</summary>
@@ -68,9 +68,7 @@ namespace Vision
                                              AppInfo.DataFolder, "WebView2");
                 Directory.CreateDirectory(folder);
                 CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, folder);
-                if (_disposed) return;   // hazırlanırken sayfa kapatıldı
                 await _web.EnsureCoreWebView2Async(env);
-                if (_disposed) return;
                 CoreWebView2 core = _web.CoreWebView2;
                 core.NewWindowRequested += (s, e) => e.Handled = true;   // sayfa dış tarayıcı / yeni pencere açamaz
                 core.Settings.IsStatusBarEnabled = false;
@@ -90,9 +88,6 @@ namespace Vision
             }
             catch (Exception ex)
             {
-                // Hazırlanırken sayfa kapatıldıysa (Sentinel durduruldu, bağlantı kesildi) hata Edge'in açılamadığı anlamına
-                // gelmez; eskiden bütün kartlar eski görüntüleyiciye düşüyordu (G66.4)
-                if (_disposed) return;
                 ErrorText.LogTechnical("Sentinel Edge WebView2", ex);
                 Action<Exception> h = InitFailed;
                 if (h != null) h(ex);
@@ -121,7 +116,6 @@ namespace Vision
 
         public override void Dispose()
         {
-            _disposed = true;
             try { _web.Dispose(); } catch { }
         }
     }

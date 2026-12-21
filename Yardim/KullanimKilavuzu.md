@@ -606,8 +606,7 @@ Bir klasörün içindeyken araç çubuğu, sağ tık menüsü ve klavye kısayol
 - Öğeleri yol çubuğundaki (breadcrumb) bir bölümün üzerine bırakarak üst klasörlere de taşıyabilirsiniz.
 - **`EFI` korumalıdır:** Adı `EFI` olan dosya ya da klasör (büyük / küçük harf fark etmez) kartın çalışması (açılışı) için gereklidir; **silinemez, taşınamaz, yeniden adlandırılamaz**. İçindeki öğeler de korunur. Diğer klasörler silinirken ya da taşınırken içleri taranmaz; işlem hemen başlar. Menüde bu işlemler pasif görünür; Delete ya da F2'ye basılırsa karta hiçbir komut gönderilmez, uyarı şeritte gösterilir. Kopyalamak serbesttir.
 - Silme her zaman onay ister. Klasörlerde **Yalnız boşsa sil** (`rmdir`, klasör doluysa hiçbir şey silmez) ve **İçindekilerle birlikte sil** (`xdelete`) seçenekleri vardır.
-- Her işlemden sonra dönüş değeri kontrol edilir: **0** başarılıdır ve liste yenilenir; **0 dışı** değerde kırmızı hata şeridi çıkar; kart bir açıklama bastıysa o da yazılır.
-- Türü **"Bilgisi okunamıyor"** olan öğe: kart o öğenin türünü, boyutunu ve tarihini okuyamadı (`ll` çıktısında `?---------`). Silme sürerken görünebilir; F5 ile listeyi yenileyin.
+- Her işlemden sonra dönüş değeri kontrol edilir: **0** başarılıdır ve liste yenilenir; **0 dışı** değerde kırmızı hata şeridi çıkar.
 - Görüntüleyicide satır kaydırma ve **Bilgisayara kaydet…** vardır. 1 MB'tan büyük dosyalar ve metin olmayan (ikili) dosyalar için önce onay istenir. Telnet bağlantısı ASCII karakterleri taşıdığı için Türkçe karakterler `?` olarak görünebilir.
 
 > **Eksik komut uyarısı:** Kartın imajında (sembol tablosunda) olmayan bir komut gerektiren işlemde kart `undefined symbol: …` cevabı verir ve komutu çalıştırmaz. Uygulama bunu turuncu bir uyarı olarak gösterir: *Bu işlem için gereken "xdelete" komutu kartın imajında (sembol tablosunda) yok. Kartta hiçbir değişiklik yapılmadı.*
@@ -811,11 +810,7 @@ Seri pencereye **iki yoldan** yazılır:
 - Aynı anda en fazla **8 kartın** sayfası açık tutulur (her sayfa bir tarayıcıdır ve bellek kullanır). Dokuzuncu kartta Sentinel yine çalışır, ancak sayfası açılmaz ve kart bu logları basmaya devam edebilir; o kart seçilince açıklama çıkar.
 - Başlatırken sunucu açılana kadar birkaç saniye geçer; bu arada terminale bir iki log satırı düşebilir.
 - Sayfa **Microsoft Edge (WebView2)** motoruyla gösterilir; sayfadaki düğmeler, veri çekme ve kendi yenilemesi tarayıcıdaki gibi çalışır. Edge WebView2 Runtime Windows 11'de ve güncel Windows 10'da hazır gelir.
-- Edge görüntüleyicisi açılamazsa sayfa Windows'un eski görüntüleyicisiyle açılır; üst çubukta sarı **"Eski görüntüleyici — …"** uyarısı nedeni yazar ve sayfa her 2 sn'de yeniden yüklenir. Bu durumda sayfadaki betikler (düğmeler) çalışmayabilir. Uyarının üzerine gelince ne yapılacağı görünür:
-  - **lib klasörü eksik:** yalnız `Vision.exe` kopyalanmış. Vision'ı kapatıp paketteki klasörü `lib` ile birlikte, bütün olarak kopyalayın.
-  - **lib dosyaları yüklenemedi:** paketi yeniden indirip bilgisayarın kendi diskine kopyalayın.
-  - **WebView2 Runtime yok:** Microsoft'un **WebView2 Runtime** kurulumunu yapın.
-  - **Edge başlatılamadı:** Vision'ı kapatıp yeniden açın; sürerse `logs\hatalar.log` dosyasına bakın.
+- Bilgisayarda Edge WebView2 Runtime yoksa sayfa Windows'un eski görüntüleyicisiyle açılır; üst çubukta sarı **"Edge görüntüleyicisi yok"** uyarısı çıkar ve sayfa her 2 sn'de yeniden yüklenir. Bu durumda sayfadaki betikler (düğmeler) çalışmayabilir; Microsoft'un **WebView2 Runtime** kurulumu yapılınca sayfa tam çalışır.
 
 ## Komut Kütüphanesi
 

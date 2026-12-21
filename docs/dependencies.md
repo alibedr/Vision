@@ -28,8 +28,8 @@ Related: [build-system.md](build-system.md) · [architecture.md](architecture.md
 - Declared in `packages.config`; restored into `packages/` (git-ignored). CI downloads the same version explicitly.
 - The DLLs are moved into `lib\` (not beside the exe) by the CI packaging step and found at run time by
   `LibFolder.Setup` (called first in `Program.Main`).
-- The **Microsoft Edge WebView2 Runtime** must be installed on the user's machine. If it is missing (or
-  the `lib\` DLLs cannot be loaded; `LibFolder.ExplainEdgeFailure` tells which), `SentinelPage` falls back to `LegacySentinelPage` (`WebBrowser` control in IE11 mode, set by `SentinelView.EnableModernPageMode`).
+- The **Microsoft Edge WebView2 Runtime** must be installed on the user's machine. If it is missing, `SentinelPage`
+  falls back to `LegacySentinelPage` (`WebBrowser` control in IE11 mode, set by `SentinelView.EnableModernPageMode`).
 
 ## Build-time only
 

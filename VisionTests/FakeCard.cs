@@ -36,8 +36,6 @@ namespace VisionTests
         public readonly List<string> FailCopyOf = new List<string>();
         /// <summary>Hedefi bu metinle biten copy dosyayı bir bayt eksik yazar (boyut doğrulaması testi).</summary>
         public readonly List<string> TruncateCopyOf = new List<string>();
-        /// <summary>Komut → kartın ham cevabı (eko hariç); taklit yerine aynen döner.</summary>
-        public readonly Dictionary<string, string> RawReplies = new Dictionary<string, string>();
         public readonly Dictionary<string, string> Cleanups = new Dictionary<string, string>();
         public readonly List<string> Events = new List<string>();
         public int TransfersActive;
@@ -129,9 +127,6 @@ namespace VisionTests
             string c = cmd.Trim();
             List<string> s = Strings(c);
             Match m;
-
-            string rawReply;
-            if (RawReplies.TryGetValue(c, out rawReply)) return ShellResponse.Parse(c, c + "\n" + rawReply);
 
             if (c == "devs")
             {
