@@ -1632,7 +1632,7 @@ namespace Vision
                     Raise();
                     if (progress != null) progress.Report(PendingCommand);
                     _tp.StartCard("Kartta kopyalanıyor (FTP → " + dst + ")", fileBytes);
-                    ShellResponse resp = await Exec(cmd, CopyTimeoutSec(fileBytes));
+                    ShellResponse resp = await ExecCopyAsync(cmd, CopyTimeoutSec(fileBytes));
                     _tp.EndCard();
                     OpResult bad = CheckReturn(resp, name + ": FTP'ye gönderildi ama kartta kopyalanamadı (kaynak " + src + ")",
                         "Kart bu yolu göremiyor olabilir: FTP ayarlarında \"Bağlantıyı sına\" kartın FTP klasörünü görüp görmediğini denetler.");
@@ -2046,6 +2046,8 @@ namespace Vision
             }
 
             var copied = new List<KeyValuePair<string, long>>();      // tek copy ile kopyalanan: sonda boyutu denetlenir
+            // Kartın cevabı okunamayan kopyalar (neden): kopyalanmış olabilir, sonda karttaki boyutuna bakılır (G66.5)
+            var unclear = new Dictionary<string, string>(StringComparer.Ordinal);
             for (int k = 0; k < plan.Files.Count; k++)
             {
                 if (_tp != null && _tp.CancelRequested)
@@ -2077,7 +2079,7 @@ namespace Vision
                 Raise();
                 if (progress != null) progress.Report(PendingCommand);
                 if (_tp != null) _tp.StartCard("Kartta kopyalanıyor  ·  dosya " + (k + 1) + "/" + plan.Files.Count + "  ·  " + rel, size);
-                ShellResponse resp = await Exec(cmd, CopyTimeoutSec(size));
+                ShellResponse resp = await ExecCopyAsync(cmd, CopyTimeoutSec(size));
                 if (_tp != null) _tp.EndCard();
                 OpResult bad = CheckReturn(resp, rel, null);
                 if (bad == null) { copied.Add(new KeyValuePair<string, long>(rel, size)); continue; }
@@ -2086,19 +2088,46 @@ namespace Vision
                     SetError(bad);
                     return FolderFailure("kartta kopyalama durdu (" + bad.Message + ")", failed, plan.Files.Count, k, null);
                 }
-                failed.Add(rel + (resp.ReturnCode.HasValue ? " (kart hata kodu " + resp.ReturnCode.Value + ")" : ""));
+                if (!resp.ReturnCode.HasValue)
+                {
+                    unclear[rel] = FailureReason(resp, 60);
+                    copied.Add(new KeyValuePair<string, long>(rel, size));
+                    continue;
+                }
+                failed.Add(rel + " (" + FailureReason(resp, 60) + ")");
             }
 
             // Boyut doğrulaması (G42.11'in klasör içi karşılığı): her hedef klasör bir kez listelenir, kopyalanan dosyaların
             // kartta boyutu bilgisayardakiyle aynı mı? "ll" yoksa ("ls" boyut vermez) denetlenemez.
-            await VerifyFolderSizesAsync(dstRoot, copied, failed, step, progress);
+            await VerifyFolderSizesAsync(dstRoot, copied, unclear, failed, step, progress);
+            // Kartta denetlenemeyenler (liste alınamadı, iptal …): neden yazılarak listelenir
+            foreach (KeyValuePair<string, string> u in unclear) failed.Add(u.Key + " (" + u.Value + ")");
 
             if (failed.Count == 0) return null;
             return FolderFailure(null, failed, plan.Files.Count, plan.Files.Count, srcRoot);
         }
 
-        /// <summary>Kopyalanan dosyaların karttaki boyutunu bilgisayardakiyle karşılaştırır; tutmayanı / bulunmayanı listeye ekler.</summary>
-        private async Task VerifyFolderSizesAsync(string dstRoot, List<KeyValuePair<string, long>> copied, List<string> failed, string step, IProgress<string> progress)
+        /// <summary>
+        /// FTP'den karta "copy". Kart hata vermeden cevabın dönüş değeri okunamadıysa (ör. araya kart logu karıştı) aynı
+        /// kopya bir kez daha gönderilir: copy üzerine yazar, ikinci cevap sonucu kesinleştirir (G66.5). Ham cevap log'a yazılır.
+        /// </summary>
+        private async Task<ShellResponse> ExecCopyAsync(string cmd, int timeoutSec)
+        {
+            ShellResponse resp = await Exec(cmd, timeoutSec);
+            if (resp.ReturnCode.HasValue || resp.Failure != null || resp.TimedOut || resp.UndefinedSymbol != null) return resp;
+            ErrorText.LogDetail("kopya cevabında dönüş değeri okunamadı, yeniden deneniyor: " + cmd, resp.Raw);
+            if (_tp != null && _tp.CancelRequested) return resp;
+            resp = await Exec(cmd, timeoutSec);
+            if (!resp.ReturnCode.HasValue) ErrorText.LogDetail("ikinci denemede de okunamadı: " + cmd, resp.Raw);
+            return resp;
+        }
+
+        /// <summary>
+        /// Kopyalanan dosyaların karttaki boyutunu bilgisayardakiyle karşılaştırır; tutmayanı / bulunmayanı listeye ekler.
+        /// Cevabı okunamayan kopya (<paramref name="unclear"/>) denetlenince oradan çıkar; boyutu tutsa da başarılı sayılmaz
+        /// (aynı boyutta eski bir dosya olabilir), durumu yazılır.
+        /// </summary>
+        private async Task VerifyFolderSizesAsync(string dstRoot, List<KeyValuePair<string, long>> copied, Dictionary<string, string> unclear, List<string> failed, string step, IProgress<string> progress)
         {
             if (copied.Count == 0 || _listCommand != "ll") return;
             Func<string, string> dirOf = rel => { int i = rel.LastIndexOf('/'); return i < 0 ? dstRoot : FsPath.Join(dstRoot, rel.Substring(0, i)); };
@@ -2120,7 +2149,18 @@ namespace Vision
                 {
                     string name = FsPath.LastSegment(c.Key);
                     long? onCard;
-                    if (!sizes.TryGetValue(name, out onCard))
+                    bool found = sizes.TryGetValue(name, out onCard);
+                    string reason;
+                    if (unclear.TryGetValue(c.Key, out reason) && (!found || onCard.HasValue))
+                    {
+                        unclear.Remove(c.Key);
+                        failed.Add(c.Key + " (" + reason + "; " +
+                                   (!found ? "kartta yok"
+                                    : onCard.Value == c.Value ? "dosya kartta ve boyutu doğru, yüklenmiş olabilir"
+                                    : "kartta eksik: " + DeviceSpace.FormatBytes(onCard.Value) + ", bilgisayarda " + DeviceSpace.FormatBytes(c.Value)) + ")");
+                    }
+                    else if (reason != null) continue;               // boyutu okunamadı: neden sonda yazılır
+                    else if (!found)
                         failed.Add(c.Key + " (doğrulama: kopyalandı ama kartta bulunamadı)");
                     else if (onCard.HasValue && onCard.Value != c.Value)
                         failed.Add(c.Key + " (doğrulama: kartta " + DeviceSpace.FormatBytes(onCard.Value) + ", bilgisayarda " +

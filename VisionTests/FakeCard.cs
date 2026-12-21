@@ -38,6 +38,8 @@ namespace VisionTests
         public readonly List<string> TruncateCopyOf = new List<string>();
         /// <summary>Komut → kartın ham cevabı (eko hariç); taklit yerine aynen döner.</summary>
         public readonly Dictionary<string, string> RawReplies = new Dictionary<string, string>();
+        /// <summary>Hedefi bu metinle biten copy yapılır ama cevabında dönüş değeri okunamaz (değer: kaç kez).</summary>
+        public readonly Dictionary<string, int> UnreadableCopyOf = new Dictionary<string, int>();
         public readonly Dictionary<string, string> Cleanups = new Dictionary<string, string>();
         public readonly List<string> Events = new List<string>();
         public int TransfersActive;
@@ -222,6 +224,9 @@ namespace VisionTests
                 if (TruncateCopyOf.Any(x => s[1].EndsWith(x, StringComparison.OrdinalIgnoreCase)) && copy.Length > 0)
                     Array.Resize(ref copy, copy.Length - 1);          // kopya eksik yazıldı (doğrulama testi)
                 if (IsFtp(s[1])) FtpFiles[FtpName(s[1])] = copy; else CardFiles[s[1]] = copy;
+                string unreadable = UnreadableCopyOf.Keys.FirstOrDefault(x => s[1].EndsWith(x, StringComparison.OrdinalIgnoreCase));
+                if (unreadable != null && UnreadableCopyOf[unreadable]-- > 0)
+                    return ShellResponse.Parse(c, c + "\nvalue = 0 =[log] task basladi 0x0\n-> ");   // araya kart logu karıştı
                 return Reply(c, 0);
             }
             if (c == "tickGet") return Reply(c, 123456);
