@@ -469,6 +469,7 @@ namespace Vision
         {
             CardState st = Session.State;
             _shownState = st;
+            _shownLoginVersion = Session.LoginVersion;   // bağlı değilken de: yoksa her tick'te yeniden çizilir (titreme)
 
             string group = Session.Card.Group != null ? Session.Card.Group.Name : "";
             int port = Session.Card.Group != null ? Session.Card.Group.Port : 23;
