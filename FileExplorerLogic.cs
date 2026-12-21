@@ -402,6 +402,12 @@ namespace Vision
         private static readonly Regex Columns = new Regex(@"\s{2,}|\t", RegexOptions.Compiled);
         private static readonly Regex Extension = new Regex(@"[^.]\.[A-Za-z0-9_]{1,5}$", RegexOptions.Compiled);
 
+        /// <summary>Çıktı gerçekten bir "ll" listesi mi (başlık ya da yetki sütunlu satır var)? Başka komutun gecikmiş cevabı değil.</summary>
+        public static bool LooksLikeLongListing(IEnumerable<string> lines)
+        {
+            return lines.Any(l => ListingHeader.IsMatch(l) || ModeColumn.IsMatch(l));
+        }
+
         public static List<FsEntry> Parse(IEnumerable<string> lines, string dirPath)
         {
             var result = new List<FsEntry>();
@@ -1128,7 +1134,7 @@ namespace Vision
 
             string failHint = entry.Kind == FsKind.File ? null
                 : recursive ? null : "Klasör boş değilse \"İçindekilerle birlikte sil\"i kullanın.";
-            OpResult result = await RunAsync(cmd, timeout, "\"" + entry.Name + "\" silinemedi", "\"" + entry.Name + "\" silindi.", failHint);
+            OpResult result = await RunAsync(cmd, timeout, "\"" + entry.Name + "\" silinemedi", "\"" + entry.Name + "\" silindi.", failHint, entry);
             if (result.Ok || result.Response != null) await RefreshSpaceAsync(entry.FullPath);
             return result;
         }
@@ -1165,9 +1171,17 @@ namespace Vision
                     OpResult bad = CheckReturn(resp, e.Name, null);
                     if (bad == null) { ok++; continue; }
                     if (resp.Failure != null || bad.MissingCommand != null) { SetError(bad); lost = true; break; }
+                    string state = "";
+                    if (!resp.ReturnCode.HasValue)
+                    {
+                        // Cevap okunamadı: silinmiş olabilir, karttan bakılır (G66.6)
+                        bool? there = await StillOnCardAsync(e, cmd, resp);
+                        if (there == false) { ok++; continue; }
+                        state = there == true ? "; hâlâ kartta" : "; silinip silinmediği denetlenemedi";
+                    }
                     // Neden tahmin edilmez (eskiden hep "boş değil" yazıyordu): kartın gerçek cevabı gösterilir (G66.2)
-                    failed.Add(e.Name + " (" + FailureReason(resp, 60) + ")");
-                    failedFull.Add(e.Name + " (" + FailureReason(resp, MaxAnswerLength) + ")");
+                    failed.Add(e.Name + " (" + FailureReason(resp, 60) + state + ")");
+                    failedFull.Add(e.Name + " (" + FailureReason(resp, MaxAnswerLength) + state + ")");
                     if (e.Kind == FsKind.Folder && !recursive) notEmptyHint = true;
                 }
                 if (!lost)
@@ -2806,7 +2820,28 @@ namespace Vision
             return code + (answer != null ? "; kartın cevabı: " + answer : "");
         }
 
-        private async Task<OpResult> RunAsync(string cmd, int timeoutSec, string failPrefix, string successMessage, string failHint = null)
+        /// <summary>
+        /// Silme cevabının dönüş değeri okunamadığında öğe hâlâ kartta mı (G66.6)? Bulunduğu klasör listelenir; silme komutu
+        /// yeniden gönderilmez. null: denetlenemedi. Gelen çıktının gerçekten liste olduğu denetlenir: silme sürüyorsa
+        /// onun gecikmiş dönüş değeri bu komutun cevabı sanılabilir, boş çıktı "silindi" sayılmaz.
+        /// </summary>
+        private async Task<bool?> StillOnCardAsync(FsEntry entry, string deleteCmd, ShellResponse deleteResp)
+        {
+            ErrorText.LogDetail("silme cevabında dönüş değeri okunamadı, karttan bakılıyor: " + deleteCmd, deleteResp.Raw);
+            string dir = ParentOf(entry);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                ShellResponse r = await Exec(_listCommand + " " + FsPath.Quote(dir), ShortTimeoutSec);
+                if (r.Failure != null) return null;
+                if (!r.IsSuccess || !LsParser.LooksLikeLongListing(r.OutputLines)) continue;
+                return LsParser.Parse(r.OutputLines, dir).Any(x => string.Equals(x.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
+            }
+            return null;
+        }
+
+        /// <param name="deleted">Silme komutuysa silinen öğe: cevap okunamazsa kartta hâlâ var mı diye bakılır (G66.6).</param>
+        private async Task<OpResult> RunAsync(string cmd, int timeoutSec, string failPrefix, string successMessage, string failHint = null,
+                                              FsEntry deleted = null)
         {
             if (Busy) return Reject("Başka bir işlem sürüyor.");
             BeginWork(cmd);
@@ -2819,6 +2854,19 @@ namespace Vision
                     // Kartın bastığı metin de gösterilir: neden yalnız dönüş değerinden anlaşılmıyor (G66.2)
                     string answer = bad.MissingCommand == null && resp.Failure == null ? CardAnswer(resp, MaxAnswerLength) : null;
                     if (answer != null) bad.Message += " Kartın cevabı: " + answer;
+                    if (deleted != null && bad.MissingCommand == null && resp.Failure == null && !resp.ReturnCode.HasValue)
+                    {
+                        bool? there = await StillOnCardAsync(deleted, cmd, resp);
+                        if (there == false)
+                        {
+                            LogEvent(CardEventLog.Files, successMessage + "  (" + cmd + "; kartın cevabı okunamadı, silindiği listeden görüldü)");
+                            await RefreshListingQuietly();
+                            Notice = successMessage;
+                            return new OpResult { Ok = true, Message = successMessage, Response = resp };
+                        }
+                        bad.Message += there == true ? " Öğe hâlâ kartta." : " Silinip silinmediği denetlenemedi; F5 ile listeyi yenileyin.";
+                        await RefreshListingQuietly();   // içindekilerin bir kısmı silinmiş olabilir
+                    }
                     SetError(bad);
                     LogEvent(CardEventLog.Files, "Başarısız: " + bad.Message + "  (" + cmd + ")");
                     return bad;

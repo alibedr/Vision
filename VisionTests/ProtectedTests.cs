@@ -58,7 +58,7 @@ namespace VisionTests
             OpResult r = await b.DeleteManyAsync(new[] { Folder("/bd0a/RRR"), file }, false);
             Check.True(!r.Ok, "silinemedi");
             Check.True(r.Message.Contains("RRR (dönüş değeri -1; kartın cevabı: rmdir: S_dosFsLib_DIR_NOT_EMPTY)"), "kartın cevabı: " + r.Message);
-            Check.True(r.Message.Contains("a.txt (dönüş değeri gelmedi)"), "dönüş değeri yok: " + r.Message);
+            Check.True(r.Message.Contains("a.txt (dönüş değeri gelmedi; silinip silinmediği denetlenemedi)"), "dönüş değeri yok: " + r.Message);
             Check.True(card.Events.Any(e => e.Contains("S_dosFsLib_DIR_NOT_EMPTY")), "olay günlüğünde de olmalı");
         }
 
@@ -81,7 +81,48 @@ namespace VisionTests
             var b = new FileBrowser(card);
             OpResult r = await b.DeleteAsync(Folder("/bd0a/RRR"), true);
             Check.True(!r.Ok, "silinemedi");
-            Check.True(r.Message.EndsWith("Kartın cevabı: Can't remove /bd0a/RRR/dosya"), "kartın cevabı: " + r.Message);
+            Check.True(r.Message.Contains("Kartın cevabı: Can't remove /bd0a/RRR/dosya"), "kartın cevabı: " + r.Message);
+        }
+
+        /// <summary>Kartın cevabı okunamadı ama öğe artık listede yok: silindi (G66.6).</summary>
+        [Test]
+        public async Task Silme_CevapOkunamazsaKarttanBakilir()
+        {
+            var card = new FakeCard();
+            card.CardFiles["/bd0a/diger.txt"] = new byte[5];
+            card.RawReplies["xdelete \"/bd0a/RRR\""] = "value = 0 =[log] task 0x0\n-> ";
+            var b = new FileBrowser(card);
+            OpResult r = await b.DeleteAsync(Folder("/bd0a/RRR"), true);
+            Check.True(r.Ok, "listede yok: silindi — " + r.Message);
+            Check.Equal(1, card.Commands.Count(c => c.StartsWith("xdelete ")), "silme komutu yeniden gönderilmemeli");
+            r = await b.DeleteManyAsync(new[] { Folder("/bd0a/RRR") }, true);
+            Check.True(r.Ok && r.Message.StartsWith("1 öğe silindi"), "çoklu silmede de: " + r.Message);
+        }
+
+        [Test]
+        public async Task Silme_CevapOkunamazOgeDuruyorsaSilinmediDenir()
+        {
+            var card = new FakeCard();
+            card.CardFiles["/bd0a/a.txt"] = new byte[5];
+            card.RawReplies["rm \"/bd0a/a.txt\""] = "-> ";
+            var file = new FsEntry { Name = "a.txt", FullPath = "/bd0a/a.txt", Kind = FsKind.File };
+            var b = new FileBrowser(card);
+            OpResult r = await b.DeleteAsync(file, false);
+            Check.True(!r.Ok && r.Message.Contains("hâlâ kartta"), "duruyor: " + r.Message);
+            r = await b.DeleteManyAsync(new[] { file }, false);
+            Check.True(!r.Ok && r.Message.Contains("hâlâ kartta"), "çoklu silmede de: " + r.Message);
+            Check.Equal(2, card.Commands.Count(c => c.StartsWith("rm ")), "silme komutu yeniden gönderilmemeli");
+        }
+
+        /// <summary>Boş cevap (silmenin gecikmiş dönüş değeri olabilir) "silindi" kanıtı değildir.</summary>
+        [Test]
+        public async Task Silme_ListeAlinamazsaSilindiDenmez()
+        {
+            var card = new FakeCard();
+            card.RawReplies["xdelete \"/bd0a/RRR\""] = "-> ";
+            card.RawReplies["ll \"/bd0a\""] = "value = 0 = 0x0\n-> ";
+            OpResult r = await new FileBrowser(card).DeleteAsync(Folder("/bd0a/RRR"), true);
+            Check.True(!r.Ok && r.Message.Contains("denetlenemedi"), "kesin olmayan sonuç: " + r.Message);
         }
 
         [Test]
