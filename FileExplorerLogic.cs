@@ -164,6 +164,11 @@ namespace Vision
         public FsKind Kind { get; set; }
         /// <summary>Boyut (bayt); yalnız "ll" çıktısında bilinir.</summary>
         public long? Size { get; set; }
+        /// <summary>
+        /// Kart öğenin bilgisini okuyamadı ("ll" satırı "?---------" ile başlıyor; ör. bozuk dosya kaydı ya da öğe o sırada
+        /// siliniyor). Türü, boyutu ve tarihi bilinmez (G66.1).
+        /// </summary>
+        public bool Unreadable { get; set; }
         /// <summary>Değiştirilme zamanı, kartın yazdığı gibi (ör. "Jun 12 14:30"); yalnız "ll" çıktısında.</summary>
         public string Modified { get; set; }
         /// <summary>
@@ -201,7 +206,7 @@ namespace Vision
                             : "Cihaz";
                     case FsKind.Folder: return "Klasör";
                     case FsKind.File: return "Dosya";
-                    default: return "Klasör / dosya";
+                    default: return Unreadable ? "Bilgisi okunamıyor" : "Klasör / dosya";
                 }
             }
         }
@@ -382,17 +387,26 @@ namespace Vision
     public static class LsParser
     {
         // ll: "drwxrwxrwx  1 0       0        2048 Jun 12 14:30 BOOT" (gid sütunu olmayabilir)
+        // İlk karakter türdür: d klasör, - dosya, l bağlantı …; "?" kart öğenin bilgisini okuyamadı (G66.1)
         private static readonly Regex LongFormatDetailed = new Regex(
-            @"^\s*([dl\-])[rwxsStT\-]{9}\S*\s+(\d+)\s+(\d+)\s+(?:(\d+)\s+)?(\d+)\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}:\d{2}|\d{4})\s+(.+?)\s*$",
+            @"^\s*([dlbcps?\-])[rwxsStT\-]{9}\S*\s+(\d+)\s+(\d+)\s+(?:(\d+)\s+)?(\d+)\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}:\d{2}|\d{4})\s+(.+?)\s*$",
             RegexOptions.Compiled);
         // ll başlığı: "Listing Directory /ata0a:"
         private static readonly Regex ListingHeader = new Regex(@"^\s*Listing\s+Director", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex LongFormat =
-            new Regex(@"^\s*([dl\-])[rwxsStT\-]{9}\S*\s+.*?\s(?:\d{1,2}:\d{2}|\d{4})\s+(.+?)\s*$", RegexOptions.Compiled);
+            new Regex(@"^\s*([dlbcps?\-])[rwxsStT\-]{9}\S*\s+.*?\s(?:\d{1,2}:\d{2}|\d{4})\s+(.+?)\s*$", RegexOptions.Compiled);
+        // "ll" satırı gibi başlayan ama okunamayan satır (ör. adı boş): sütunlara bölünmez, yoksa parçaları dosya görünür (G66.1)
+        private static readonly Regex ModeColumn = new Regex(@"^\s*\S[rwxsStT\-]{9}\S*\s+\d+\s", RegexOptions.Compiled);
         private static readonly Regex DirMarker = new Regex(@"<DIR>\s+(.+?)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Columns = new Regex(@"\s{2,}|\t", RegexOptions.Compiled);
         private static readonly Regex Extension = new Regex(@"[^.]\.[A-Za-z0-9_]{1,5}$", RegexOptions.Compiled);
+
+        /// <summary>Çıktı gerçekten bir "ll" listesi mi (başlık ya da yetki sütunlu satır var)? Başka komutun gecikmiş cevabı değil.</summary>
+        public static bool LooksLikeLongListing(IEnumerable<string> lines)
+        {
+            return lines.Any(l => ListingHeader.IsMatch(l) || ModeColumn.IsMatch(l));
+        }
 
         public static List<FsEntry> Parse(IEnumerable<string> lines, string dirPath)
         {
@@ -406,8 +420,9 @@ namespace Vision
                 Match ld = LongFormatDetailed.Match(line);
                 if (ld.Success)
                 {
-                    FsEntry e = Add(result, seen, dirPath, ld.Groups[9].Value, ld.Groups[1].Value == "d" ? FsKind.Folder : FsKind.File);
-                    if (e != null)
+                    FsEntry e = Add(result, seen, dirPath, ld.Groups[9].Value, KindOf(ld.Groups[1].Value));
+                    if (e != null && ld.Groups[1].Value == "?") e.Unreadable = true;
+                    else if (e != null)
                     {
                         long size;
                         if (long.TryParse(ld.Groups[5].Value, out size)) e.Size = size;
@@ -419,9 +434,11 @@ namespace Vision
                 Match lm = LongFormat.Match(line);
                 if (lm.Success)
                 {
-                    Add(result, seen, dirPath, lm.Groups[2].Value, lm.Groups[1].Value == "d" ? FsKind.Folder : FsKind.File);
+                    FsEntry e = Add(result, seen, dirPath, lm.Groups[2].Value, KindOf(lm.Groups[1].Value));
+                    if (e != null && lm.Groups[1].Value == "?") e.Unreadable = true;
                     continue;
                 }
+                if (ModeColumn.IsMatch(line)) continue;
                 Match dm = DirMarker.Match(line);
                 if (dm.Success)
                 {
@@ -432,6 +449,12 @@ namespace Vision
                     Add(result, seen, dirPath, token, null);
             }
             return result;
+        }
+
+        /// <summary>"ll" satırının tür karakteri → tür; "?" (kart okuyamadı) bilinmiyor.</summary>
+        private static FsKind KindOf(string type)
+        {
+            return type == "d" ? FsKind.Folder : type == "?" ? FsKind.Unknown : FsKind.File;
         }
 
         private static FsEntry Add(List<FsEntry> list, HashSet<string> seen, string dirPath, string token, FsKind? kind)
@@ -1111,7 +1134,7 @@ namespace Vision
 
             string failHint = entry.Kind == FsKind.File ? null
                 : recursive ? null : "Klasör boş değilse \"İçindekilerle birlikte sil\"i kullanın.";
-            OpResult result = await RunAsync(cmd, timeout, "\"" + entry.Name + "\" silinemedi", "\"" + entry.Name + "\" silindi.", failHint);
+            OpResult result = await RunAsync(cmd, timeout, "\"" + entry.Name + "\" silinemedi", "\"" + entry.Name + "\" silindi.", failHint, entry);
             if (result.Ok || result.Response != null) await RefreshSpaceAsync(entry.FullPath);
             return result;
         }
@@ -1126,7 +1149,9 @@ namespace Vision
             if (Busy) return Reject("Başka bir işlem sürüyor.");
             var targets = entries.Where(e => e.Kind != FsKind.Device).ToList();
             int ok = 0;
-            var failed = new List<string>();
+            var failed = new List<string>();       // şerit için kısa
+            var failedFull = new List<string>();   // olay günlüğü için kartın cevabıyla tam
+            bool notEmptyHint = false;
             bool lost = false;
             BeginWork(targets.Count + " öğe siliniyor");
             try
@@ -1136,7 +1161,7 @@ namespace Vision
                     FsEntry e = targets[i];
                     PendingCommand = "Siliniyor (" + (i + 1) + "/" + targets.Count + ")  ·  " + e.FullPath;
                     Raise();
-                    if (IsProtected(e)) { failed.Add(e.Name + " (korumalı)"); continue; }
+                    if (IsProtected(e)) { failed.Add(e.Name + " (korumalı)"); failedFull.Add(e.Name + " (korumalı)"); continue; }
                     string cmd;
                     int timeout = ShortTimeoutSec;
                     if (e.Kind == FsKind.File) cmd = "rm " + FsPath.Quote(e.FullPath);
@@ -1146,7 +1171,18 @@ namespace Vision
                     OpResult bad = CheckReturn(resp, e.Name, null);
                     if (bad == null) { ok++; continue; }
                     if (resp.Failure != null || bad.MissingCommand != null) { SetError(bad); lost = true; break; }
-                    failed.Add(e.Name + (e.Kind != FsKind.File && !recursive ? " (boş değil)" : ""));
+                    string state = "";
+                    if (!resp.ReturnCode.HasValue)
+                    {
+                        // Cevap okunamadı: silinmiş olabilir, karttan bakılır (G66.6)
+                        bool? there = await StillOnCardAsync(e, cmd, resp);
+                        if (there == false) { ok++; continue; }
+                        state = there == true ? "; hâlâ kartta" : "; silinip silinmediği denetlenemedi";
+                    }
+                    // Neden tahmin edilmez (eskiden hep "boş değil" yazıyordu): kartın gerçek cevabı gösterilir (G66.2)
+                    failed.Add(e.Name + " (" + FailureReason(resp, 60) + state + ")");
+                    failedFull.Add(e.Name + " (" + FailureReason(resp, MaxAnswerLength) + state + ")");
+                    if (e.Kind == FsKind.Folder && !recursive) notEmptyHint = true;
                 }
                 if (!lost)
                 {
@@ -1158,20 +1194,23 @@ namespace Vision
             {
                 ErrorText.LogTechnical("çoklu silme", ex);
                 failed.Add(ErrorText.Describe(ex));
+                failedFull.Add(ErrorText.Describe(ex));
             }
             finally
             {
                 EndWork();
             }
-            string msg = ok + " öğe silindi" + (failed.Count > 0 ? "; " + failed.Count + " silinemedi: " + string.Join(", ", failed.Take(6)) + (failed.Count > 6 ? " …" : "") : "") + ".";
-            if (failed.Count > 0 && failed.Any(f => f.EndsWith("(boş değil)"))) msg += "  Dolu klasörler için \"İçindekilerle birlikte sil\"i kullanın.";
+            string hint = notEmptyHint ? "  Klasör boş değilse \"İçindekilerle birlikte sil\"i kullanın." : "";
+            string head = ok + " öğe silindi" + (failed.Count > 0 ? "; " + failed.Count + " silinemedi: " : "");
+            string msg = head + string.Join(", ", failed.Take(6)) + (failed.Count > 6 ? " …" : "") + "." + hint;
+            string full = head + string.Join(", ", failedFull) + "." + hint;
             if (Error == null)
             {
                 if (failed.Count > 0) ShowWarning(msg); else Notice = msg;
             }
             Raise();
-            LogEvent(CardEventLog.Files, "Çoklu silme: " + msg + (lost && Error != null ? "  Bağlantı koptu: " + Error : ""));
-            return new OpResult { Ok = failed.Count == 0 && !lost, Message = msg };
+            LogEvent(CardEventLog.Files, "Çoklu silme: " + full + (lost && Error != null ? "  Bağlantı koptu: " + Error : ""));
+            return new OpResult { Ok = failed.Count == 0 && !lost, Message = msg, Detail = full };
         }
 
         public async Task<OpResult> RenameAsync(FsEntry entry, string newName)
@@ -1607,7 +1646,7 @@ namespace Vision
                     Raise();
                     if (progress != null) progress.Report(PendingCommand);
                     _tp.StartCard("Kartta kopyalanıyor (FTP → " + dst + ")", fileBytes);
-                    ShellResponse resp = await Exec(cmd, CopyTimeoutSec(fileBytes));
+                    ShellResponse resp = await ExecCopyAsync(cmd, CopyTimeoutSec(fileBytes));
                     _tp.EndCard();
                     OpResult bad = CheckReturn(resp, name + ": FTP'ye gönderildi ama kartta kopyalanamadı (kaynak " + src + ")",
                         "Kart bu yolu göremiyor olabilir: FTP ayarlarında \"Bağlantıyı sına\" kartın FTP klasörünü görüp görmediğini denetler.");
@@ -2021,6 +2060,8 @@ namespace Vision
             }
 
             var copied = new List<KeyValuePair<string, long>>();      // tek copy ile kopyalanan: sonda boyutu denetlenir
+            // Kartın cevabı okunamayan kopyalar (neden): kopyalanmış olabilir, sonda karttaki boyutuna bakılır (G66.5)
+            var unclear = new Dictionary<string, string>(StringComparer.Ordinal);
             for (int k = 0; k < plan.Files.Count; k++)
             {
                 if (_tp != null && _tp.CancelRequested)
@@ -2052,7 +2093,7 @@ namespace Vision
                 Raise();
                 if (progress != null) progress.Report(PendingCommand);
                 if (_tp != null) _tp.StartCard("Kartta kopyalanıyor  ·  dosya " + (k + 1) + "/" + plan.Files.Count + "  ·  " + rel, size);
-                ShellResponse resp = await Exec(cmd, CopyTimeoutSec(size));
+                ShellResponse resp = await ExecCopyAsync(cmd, CopyTimeoutSec(size));
                 if (_tp != null) _tp.EndCard();
                 OpResult bad = CheckReturn(resp, rel, null);
                 if (bad == null) { copied.Add(new KeyValuePair<string, long>(rel, size)); continue; }
@@ -2061,19 +2102,46 @@ namespace Vision
                     SetError(bad);
                     return FolderFailure("kartta kopyalama durdu (" + bad.Message + ")", failed, plan.Files.Count, k, null);
                 }
-                failed.Add(rel + (resp.ReturnCode.HasValue ? " (kart hata kodu " + resp.ReturnCode.Value + ")" : ""));
+                if (!resp.ReturnCode.HasValue)
+                {
+                    unclear[rel] = FailureReason(resp, 60);
+                    copied.Add(new KeyValuePair<string, long>(rel, size));
+                    continue;
+                }
+                failed.Add(rel + " (" + FailureReason(resp, 60) + ")");
             }
 
             // Boyut doğrulaması (G42.11'in klasör içi karşılığı): her hedef klasör bir kez listelenir, kopyalanan dosyaların
             // kartta boyutu bilgisayardakiyle aynı mı? "ll" yoksa ("ls" boyut vermez) denetlenemez.
-            await VerifyFolderSizesAsync(dstRoot, copied, failed, step, progress);
+            await VerifyFolderSizesAsync(dstRoot, copied, unclear, failed, step, progress);
+            // Kartta denetlenemeyenler (liste alınamadı, iptal …): neden yazılarak listelenir
+            foreach (KeyValuePair<string, string> u in unclear) failed.Add(u.Key + " (" + u.Value + ")");
 
             if (failed.Count == 0) return null;
             return FolderFailure(null, failed, plan.Files.Count, plan.Files.Count, srcRoot);
         }
 
-        /// <summary>Kopyalanan dosyaların karttaki boyutunu bilgisayardakiyle karşılaştırır; tutmayanı / bulunmayanı listeye ekler.</summary>
-        private async Task VerifyFolderSizesAsync(string dstRoot, List<KeyValuePair<string, long>> copied, List<string> failed, string step, IProgress<string> progress)
+        /// <summary>
+        /// FTP'den karta "copy". Kart hata vermeden cevabın dönüş değeri okunamadıysa (ör. araya kart logu karıştı) aynı
+        /// kopya bir kez daha gönderilir: copy üzerine yazar, ikinci cevap sonucu kesinleştirir (G66.5). Ham cevap log'a yazılır.
+        /// </summary>
+        private async Task<ShellResponse> ExecCopyAsync(string cmd, int timeoutSec)
+        {
+            ShellResponse resp = await Exec(cmd, timeoutSec);
+            if (resp.ReturnCode.HasValue || resp.Failure != null || resp.TimedOut || resp.UndefinedSymbol != null) return resp;
+            ErrorText.LogDetail("kopya cevabında dönüş değeri okunamadı, yeniden deneniyor: " + cmd, resp.Raw);
+            if (_tp != null && _tp.CancelRequested) return resp;
+            resp = await Exec(cmd, timeoutSec);
+            if (!resp.ReturnCode.HasValue) ErrorText.LogDetail("ikinci denemede de okunamadı: " + cmd, resp.Raw);
+            return resp;
+        }
+
+        /// <summary>
+        /// Kopyalanan dosyaların karttaki boyutunu bilgisayardakiyle karşılaştırır; tutmayanı / bulunmayanı listeye ekler.
+        /// Cevabı okunamayan kopya (<paramref name="unclear"/>) denetlenince oradan çıkar; boyutu tutsa da başarılı sayılmaz
+        /// (aynı boyutta eski bir dosya olabilir), durumu yazılır.
+        /// </summary>
+        private async Task VerifyFolderSizesAsync(string dstRoot, List<KeyValuePair<string, long>> copied, Dictionary<string, string> unclear, List<string> failed, string step, IProgress<string> progress)
         {
             if (copied.Count == 0 || _listCommand != "ll") return;
             Func<string, string> dirOf = rel => { int i = rel.LastIndexOf('/'); return i < 0 ? dstRoot : FsPath.Join(dstRoot, rel.Substring(0, i)); };
@@ -2095,7 +2163,18 @@ namespace Vision
                 {
                     string name = FsPath.LastSegment(c.Key);
                     long? onCard;
-                    if (!sizes.TryGetValue(name, out onCard))
+                    bool found = sizes.TryGetValue(name, out onCard);
+                    string reason;
+                    if (unclear.TryGetValue(c.Key, out reason) && (!found || onCard.HasValue))
+                    {
+                        unclear.Remove(c.Key);
+                        failed.Add(c.Key + " (" + reason + "; " +
+                                   (!found ? "kartta yok"
+                                    : onCard.Value == c.Value ? "dosya kartta ve boyutu doğru, yüklenmiş olabilir"
+                                    : "kartta eksik: " + DeviceSpace.FormatBytes(onCard.Value) + ", bilgisayarda " + DeviceSpace.FormatBytes(c.Value)) + ")");
+                    }
+                    else if (reason != null) continue;               // boyutu okunamadı: neden sonda yazılır
+                    else if (!found)
                         failed.Add(c.Key + " (doğrulama: kopyalandı ama kartta bulunamadı)");
                     else if (onCard.HasValue && onCard.Value != c.Value)
                         failed.Add(c.Key + " (doğrulama: kartta " + DeviceSpace.FormatBytes(onCard.Value) + ", bilgisayarda " +
@@ -2720,7 +2799,49 @@ namespace Vision
 
         // ---------- Ortak çalıştırma ----------
 
-        private async Task<OpResult> RunAsync(string cmd, int timeoutSec, string failPrefix, string successMessage, string failHint = null)
+        /// <summary>Olay günlüğüne ve hata şeridine yazılan kart cevabının en fazla uzunluğu.</summary>
+        private const int MaxAnswerLength = 200;
+
+        /// <summary>Kartın bastığı metin tek satırda (boş satırlar atılır, uzunsa kısaltılır); metin basmadıysa null.</summary>
+        internal static string CardAnswer(ShellResponse resp, int maxLength)
+        {
+            if (resp == null || resp.OutputLines == null) return null;
+            string text = string.Join(" / ", resp.OutputLines.Select(l => l.Trim()).Where(l => l.Length > 0));
+            if (text.Length == 0) return null;
+            return text.Length > maxLength ? text.Substring(0, maxLength).TrimEnd() + "…" : text;
+        }
+
+        /// <summary>Komutun neden başarısız olduğu, kartın kendi cevabıyla: "dönüş değeri -1; kartın cevabı: …".</summary>
+        internal static string FailureReason(ShellResponse resp, int maxLength)
+        {
+            string code = resp.ReturnCode.HasValue ? "dönüş değeri " + resp.ReturnCode.Value
+                        : resp.TimedOut ? "kart zamanında cevap vermedi" : "dönüş değeri gelmedi";
+            string answer = CardAnswer(resp, maxLength);
+            return code + (answer != null ? "; kartın cevabı: " + answer : "");
+        }
+
+        /// <summary>
+        /// Silme cevabının dönüş değeri okunamadığında öğe hâlâ kartta mı (G66.6)? Bulunduğu klasör listelenir; silme komutu
+        /// yeniden gönderilmez. null: denetlenemedi. Gelen çıktının gerçekten liste olduğu denetlenir: silme sürüyorsa
+        /// onun gecikmiş dönüş değeri bu komutun cevabı sanılabilir, boş çıktı "silindi" sayılmaz.
+        /// </summary>
+        private async Task<bool?> StillOnCardAsync(FsEntry entry, string deleteCmd, ShellResponse deleteResp)
+        {
+            ErrorText.LogDetail("silme cevabında dönüş değeri okunamadı, karttan bakılıyor: " + deleteCmd, deleteResp.Raw);
+            string dir = ParentOf(entry);
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                ShellResponse r = await Exec(_listCommand + " " + FsPath.Quote(dir), ShortTimeoutSec);
+                if (r.Failure != null) return null;
+                if (!r.IsSuccess || !LsParser.LooksLikeLongListing(r.OutputLines)) continue;
+                return LsParser.Parse(r.OutputLines, dir).Any(x => string.Equals(x.Name, entry.Name, StringComparison.OrdinalIgnoreCase));
+            }
+            return null;
+        }
+
+        /// <param name="deleted">Silme komutuysa silinen öğe: cevap okunamazsa kartta hâlâ var mı diye bakılır (G66.6).</param>
+        private async Task<OpResult> RunAsync(string cmd, int timeoutSec, string failPrefix, string successMessage, string failHint = null,
+                                              FsEntry deleted = null)
         {
             if (Busy) return Reject("Başka bir işlem sürüyor.");
             BeginWork(cmd);
@@ -2728,7 +2849,28 @@ namespace Vision
             {
                 ShellResponse resp = await Exec(cmd, timeoutSec);
                 OpResult bad = CheckReturn(resp, failPrefix, failHint);
-                if (bad != null) { SetError(bad); LogEvent(CardEventLog.Files, "Başarısız: " + bad.Message + "  (" + cmd + ")"); return bad; }
+                if (bad != null)
+                {
+                    // Kartın bastığı metin de gösterilir: neden yalnız dönüş değerinden anlaşılmıyor (G66.2)
+                    string answer = bad.MissingCommand == null && resp.Failure == null ? CardAnswer(resp, MaxAnswerLength) : null;
+                    if (answer != null) bad.Message += " Kartın cevabı: " + answer;
+                    if (deleted != null && bad.MissingCommand == null && resp.Failure == null && !resp.ReturnCode.HasValue)
+                    {
+                        bool? there = await StillOnCardAsync(deleted, cmd, resp);
+                        if (there == false)
+                        {
+                            LogEvent(CardEventLog.Files, successMessage + "  (" + cmd + "; kartın cevabı okunamadı, silindiği listeden görüldü)");
+                            await RefreshListingQuietly();
+                            Notice = successMessage;
+                            return new OpResult { Ok = true, Message = successMessage, Response = resp };
+                        }
+                        bad.Message += there == true ? " Öğe hâlâ kartta." : " Silinip silinmediği denetlenemedi; F5 ile listeyi yenileyin.";
+                        await RefreshListingQuietly();   // içindekilerin bir kısmı silinmiş olabilir
+                    }
+                    SetError(bad);
+                    LogEvent(CardEventLog.Files, "Başarısız: " + bad.Message + "  (" + cmd + ")");
+                    return bad;
+                }
                 LogEvent(CardEventLog.Files, successMessage + "  (" + cmd + ")");
                 await RefreshListingQuietly();
                 Notice = successMessage;

@@ -60,6 +60,7 @@
     <Compile Include="SettingsTransferTests.cs" />
     <Compile Include="TerminalTests.cs" />
     <Compile Include="LoginTests.cs" />
+    <Compile Include="LibFolderTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Ornekler\**\*.txt">

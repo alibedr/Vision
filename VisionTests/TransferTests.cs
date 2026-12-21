@@ -240,6 +240,34 @@ namespace VisionTests
             Directory.Delete(root, true);
         }
 
+        /// <summary>Geri bildirim 21.12.2026: 937 dosyalık klasörde 1 dosya "yüklenemedi" dendi, dosya karttaydı (G66.5).</summary>
+        [Test]
+        public async Task Klasor_CevabiOkunamayanKopyaYenidenDenenir()
+        {
+            string root = TempDir();
+            try
+            {
+                string dir = Path.Combine(root, "ORTAK");
+                Directory.CreateDirectory(dir);
+                LocalFile(dir, "n21.max", Data(1000, 1));
+                LocalFile(dir, "n22.max", Data(2000, 2));
+                var card = new FakeCard();
+                card.UnreadableCopyOf["/n22.max"] = 1;
+                OpResult r = await new FileBrowser(card).UploadAsync(new[] { dir }, new FakeFtp(card), Settings(), null, "/ata0a", new FtpCopyTracker());
+                Check.True(r.Ok, "ikinci cevap okundu, yükleme başarılı: " + r.Message);
+                Check.Equal(2, card.Commands.Count(c => c.StartsWith("copy ") && c.Contains("/n22.max")), "bir kez yeniden denenmeli");
+                Check.Equal(1, card.Commands.Count(c => c.StartsWith("copy ") && c.Contains("/n21.max")), "okunan cevapta yeniden deneme yok");
+
+                card = new FakeCard();
+                card.UnreadableCopyOf["/n22.max"] = 2;
+                r = await new FileBrowser(card).UploadAsync(new[] { dir }, new FakeFtp(card), Settings(), null, "/ata0a", new FtpCopyTracker());
+                Check.True(!r.Ok, "iki cevap da okunamadı: kesin başarılı denmez");
+                Check.True(r.Message.Contains("n22.max (dönüş değeri gelmedi") && r.Message.Contains("dosya kartta ve boyutu doğru"), "durum yazılmalı: " + r.Message);
+                Check.True(!r.Message.Contains("n21.max"), "diğer dosya listede olmamalı: " + r.Message);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
         // ---------- Aynı dosya / klasör aynı anda birden çok karta (1.10.1) ----------
         // Kartlar aynı FTP sunucusunu kullanır. Bir kartın yüklemesi sürerken (dosyası FTP'ye gitmiş, kartta henüz
         // kopyalanmamışken) başka kartın yüklemesi baştan sona araya girer. Eskiden ikisi de FTP'de aynı adı kullandığı
