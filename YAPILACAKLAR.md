@@ -16,78 +16,61 @@ durur.
 
 ## Hatalar
 
-- [ ] **Kart Dosya Gezgini'nde bazı .txt dosyaları çift tıklayınca açılmıyor**
-  - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Nasıl çalışıyor:* **Çift tık / Enter** dosyayı telnet üzerinden okur (`copy "dosya"`) ve Vision'ın metin penceresinde
-    gösterir. **Birlikte aç (Ctrl+Enter, sağ tık)** ise dosyayı kartta geçici adla (`_tkt_xxxxxxxx_<ad>`) FTP klasörüne
-    kopyalar → indirir → boyutunu doğrular → salt okunur kopyayı Windows uygulamasıyla açar. Kullanıcının hangisini
-    kastettiği ve hangi adımda takıldığı henüz bilinmiyor.
-  - *Muhtemel nedenler:* 1 MB'tan büyük dosyada "yine de görüntülensin mi?" sorusu; telnet okumasında zaman aşımı; ad
-    (Türkçe / özel karakter, boşluk, uzun ad) kartta farklı görünüp `copy`'nin başarısız olması; içerikte çok kontrol
-    karakteri (renk kodlu log, UTF-16 metin) → "İkili dosya" uyarısında İptal; FTP bilgisi alınamaması.
-  - *1.11'de eklenen:* Dosya açılamadığında `logs\hatalar.log`'a "DOSYA AÇILAMADI" kaydı yazılıyor (dosya yolu, boyut,
-    tür, adda ASCII dışı karakter, komut, dönüş değeri, zaman aşımı, kartın cevabının ilk satırları; ikili dosya
-    uyarısında vazgeçme ve FTP bilgisi alınamaması da). `FileBrowser.LogOpenFailure`.
-  - *Gereken bilgi:* Kullanıcı 1.11 ile aynı dosyayı yeniden açmayı denesin; `logs\hatalar.log`'u ve dosyayı nasıl açmaya
-    çalıştığını (çift tık mı, Birlikte aç mı) göndersin.
-  - *Öncelik:* Hata — gruplanmayı beklemeden, bilgi gelince düzeltilir.
+Şu an açık hata yok.
 
 ---
 
 ## Planlanan gruplar
 
-### Telnet girişi: kullanıcı adı / parola (1.15 adayı, 1.14'ten sonra)
+### Telnet girişi: kullanıcı adı / parola (1.15, ilk öncelik)
 
-- [ ] **Kart telnet bağlantısında kullanıcı adı / parola sorduğunda kayıtlı bilgiyle otomatik giriş**
-  - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi; Vision'a entegre edilmesi istendi · 16.12.2026
-  - *Neden öncelikli:* Bugün böyle bir kartta kullanıcı adı / parola komut satırından elle yazılmak zorunda; parola
-    düz metin olarak kalıcı komut geçmişine yazılır, ↑ ve otomatik tamamlamada geri gelir. Vision'ın arka planda
-    açtığı ikinci bağlantı (Boot ayarları, `BootBackground`) girişte takılır ve hata verir.
-  - *Saklama:*
-    - Kart başına kullanıcı adı / parola; grup başına varsayılan, kart kendi bilgisiyle ezebilir.
-    - Ayrı bir dosyada (ör. `kimlik.dat`), Windows'un kullanıcıya özel şifrelemesiyle (DPAPI, `ProtectedData`,
-      CurrentUser): dosyayı başka bilgisayara / Windows kullanıcısına kopyalayan çözemez. `config.xml` /
-      `kartlar.xml`'e düz metin yazılmaz.
-    - Hash kullanılmaz: hash tek yönlüdür, Vision parolanın kendisini karta göndermek zorunda.
-    - Parola alanı yıldızlı; kaydedildikten sonra açık hâli gösterilmez, yalnız değiştirilir.
+- [ ] **Kart telnet bağlantısında kullanıcı adı / şifre sorduğunda kayıtlı hesapla otomatik giriş**
+  - *Kaynak:* Kart tarafına güvenlik için telnet girişi eklendi (Ali ve imajı hazırlayan ekip arkadaşı) · 16–18.12.2026
+  - *Kart tarafı (ekip arkadaşı, 18.12.2026):* İmajı güncellenen kartlar bağlanınca önce `Kullanici:` yazar; kullanıcı
+    adı + Enter'dan sonra alt satırda `Password:`; doğru şifreyle giriş olur. Kullanıcı adı / şifre verilmezse kart
+    bağlanmaz, bekler. 3 yanlış girişte bağlantıyı keser (bu sayı ileride değişebilir). İmajı güncellenmeyen kartlar
+    hiçbir şey sormaz: Vision onlarda bugünkü gibi çalışır.
+  - *Neden öncelikli:* Bugün böyle bir kartta kullanıcı adı / şifre komut satırından elle yazılmak zorunda; şifre
+    kalıcı komut geçmişine yazılır, ↑ ve otomatik tamamlamada geri gelir. Vision'ın arka planda açtığı ikinci bağlantı
+    (Boot ayarları, `BootBackground`) girişte takılır.
+  - *Hesaplar (kararlar, Ali, 18.12.2026):*
+    - Sayı sınırı yok (bugün 3, ileride 5 olabilir). Biri **varsayılan**; Vision kartlara bununla girer, seçim kapanıp
+      açınca hatırlanır.
+    - Kullanıcı adları **şifrelenmez** (ne olduğu görülebilsin); `config.xml`'de, varsayılan seçimiyle birlikte.
+      Şifreler Windows'un kullanıcıya özel şifrelemesiyle (DPAPI, CurrentUser) saklanır; hash değil (Vision şifrenin
+      kendisini göndermek zorunda). Hepsi `%APPDATA%\TelnetCards`'ta; Hangar dokunmaz.
+    - Şifre her yerde, uzunluğundan bağımsız **sabit sayıda** yıldızla gösterilir (`••••••••`); düzenlerken alan boş
+      gelir ("boş bırakılırsa aynı kalır"), kayıtlı şifre açık hâliyle hiçbir yerde gösterilmez.
+    - Giriş metinleri (`Kullanici:`, `Password:`) ayar; aynı pencereden değiştirilir (imaj değişince yazılım
+      değişmeden).
+  - *Arayüz (karar):* Sekme değil, **"Kullanıcı Hesapları" penceresi**. Telnet sekmesinin üst çubuğunda simge + yazılı
+    düğme ("Kullanıcı Hesapları"); kart penceresindeki giriş şeridinde "Hesapları aç…" bağlantısı. Pencerede: liste
+    (varsayılan, kullanıcı adı, şifre ••••••••), Ekle / Düzenle / Sil, katlanır "Kartın giriş metinleri" bölümü.
   - *Giriş akışı:*
-    - Bağlantının ilk saniyelerinde giriş istemi aranır (kullanıcı adı, sonra parola istemi); kayıtlı bilgi
-      gönderilir. Sormayan kartta hiçbir şey yapılmaz (bugünkü kartlar etkilenmez).
-    - Kayıtlı bilgi yoksa küçük bir pencere: kullanıcı adı, parola, "bu kart için kaydet". Parola komut satırından
-      geçmez.
-    - Parola ekrana, komut geçmişine, terminal log dosyasına, olay günlüğüne, `hatalar.log`'a yazılmaz; olay
-      günlüğünde yalnız "giriş yapıldı / reddedildi".
-    - Yanlış parola: istem yeniden gelirse ikinci kez denenmez; bağlantı durur, "parola reddedildi" uyarısı ve
-      pencere. Sürekli parola gönderme / kartta hesap kilitleme olmamalı (AxisView'daki durum).
-    - Kendiliğinden yeniden bağlanmada (reboot sonrası dahil) giriş sessizce, otomatik yapılır.
-    - Bütün telnet bağlantıları aynı giriş kodunu kullanır: `CardSession` ve `BootBackground`.
-  - *Kenar durumları:* Ayar dışa aktarmada (`SettingsTransfer`) parolalar pakete konmaz (başka bilgisayarda
-    çözülemez), kullanıcı adları gider; parola ilk bağlantıda sorulur. Seri kanal kapsam dışı.
-  - *Testler:* Sahte telnet sunucusuna giriş istemi: doğru parolayla giriş, yanlışta tek deneme ve durma, yeniden
-    bağlanmada otomatik giriş, ikinci bağlantıda giriş, parolanın hiçbir çıktıda görünmemesi.
-  - *Önce gereken:* Gerçek kartın giriş ekranı örneği (Ali paylaşacak): istemlerin tam metni, yanlış parolada kartın
-    cevabı, kaç denemeden sonra bağlantıyı kestiği.
-  - *Açık soru:* Bilgiler kart ekle / düzenle ve grup penceresinde mi (önerilen, az düğme), yoksa ayrı bir "Kimlik
-    bilgileri" panelinde mi tutulsun?
-  - *Bilinmesi gereken:* Telnet kullanıcı adı / parolayı ağda şifresiz gönderir; diskteki şifreleme bunu kapatmaz.
-  - *Kapsam dışı:* Boot kayıtlarındaki FTP parolasının şifrelenmesi (Fikirler'de) — ayrı iş, sonra.
-  - *Dipnot:* Taslak madde (16.12.2026). Gerçek kart örneği ve ekipten gelecek geri bildirimlerle üzerinde
-    düzeltmeler ve güncellemeler yapılacak; işe başlamadan önce son hâli birlikte gözden geçirilecek.
+    - Bağlantının başında kullanıcı adı istemi aranır: satır başında, satır bitmemiş (kart imleçle bekliyor), büyük /
+      küçük harf ve sondaki boşluk önemsiz; log satırı içinde geçen kelimeyle karışmaz. İstem gelmezse hiçbir şey
+      yapılmaz.
+    - Varsayılan hesap varsa kullanıcı adı, `Password:` gelince şifre gönderilir; kart penceresinde kısa "Giriş
+      yapılıyor (ad)…".
+    - Kayıtlı hesap yoksa hiçbir şey gönderilmez, kart bekler; sarı şerit: "Kart kullanıcı adı / şifre istiyor; kayıtlı
+      hesap yok — Hesapları aç…".
+    - Yanlış şifre (istem yeniden geldi): Vision her bağlantıda kendiliğinden **en fazla bir** deneme yapar, ikinciyi
+      yalnız kullanıcı başka hesap seçince; kırmızı şerit "Giriş reddedildi (ad) — Başka hesapla dene…". **Kalan
+      deneme hakkı yazılmaz** (kartın sınırı değişebilir).
+    - Şifre ekrana, komut geçmişine, log dosyalarına, olay günlüğüne yazılmaz; olay günlüğünde yalnız "Giriş yapıldı /
+      reddedildi (ad)".
+    - Kopma / reboot sonrası yeniden bağlanmada giriş sessizce otomatik; Boot ayarlarının ikinci bağlantısı da aynı
+      hesapla girer. Seri kanal kapsam dışı.
+    - Ayar dışa aktarmada kullanıcı adları, varsayılan seçimi ve giriş metinleri gider; şifreler gitmez (başka
+      bilgisayarda çözülemez).
+  - *Adımlar:* (1) saklama + pencere, (2) giriş akışı + sahte kartla testler, (3) kart penceresi şeritleri,
+    (4) Boot ayarları bağlantısı, dışa aktarma, belgeler, (5) gerçek kartla deneme.
+  - *Açık sorular:* Kart / grup bazında farklı hesap gerekir mi? Kart şifreyi ekrana geri yazıyor mu? Doğru girişten
+    sonra kart ne yazıyor (istem, karşılama satırı)?
+  - *Bilinmesi gereken:* Telnet kullanıcı adı / şifreyi ağda şifresiz gönderir; diskteki şifreleme bunu kapatmaz.
 
-### Dosya aktarımı (1.12 adayı)
+### Dosya aktarımı
 
-İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
-
-- [ ] **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı**
-  - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
-  - *Karar (Ali, 03.12.2026):* 1.11'e alınmadı. Sürükle-bırak ve "Bilgisayara kaydet" ihtiyacın çoğunu karşılıyor;
-    otomatik güncellemeden sonra kullanıcılara hâlâ gerekli mi diye sorulacak. Konuşulan tasarım: kartta Ctrl+C
-    100 MB altını hemen indirir (üstü sorulur), Vision'da Ctrl+V aynı kartta kartın `copy`'siyle, başka kartta
-    indir + yükle; Ctrl+X yok.
-  - *İstek:* Sürükle-bırak dışında, Windows Gezgini'nde kopyalanan dosya / klasör Vision'da Ctrl+V ile karta yüklensin;
-    kartta seçilen dosyalar Ctrl+C ile kopyalanıp bilgisayarda istenen klasöre Ctrl+V ile alınsın.
-  - *Not:* Karttan alma yönünde dosyanın önce karttan indirilmesi gerekir; Windows ancak ondan sonra yapıştırabilir.
-    Büyük dosyada indirme ilerlemesi gösterilmeli.
 - [ ] **Aynı dosyaları birden çok karta tek seferde yükleme**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
   - *İstek:* 5, 8 … kartı seçip dosya / klasörü bir kez bırakınca hepsine yüklensin; tek tek uğraşılmasın.
@@ -100,13 +83,6 @@ durur.
 
 ### Terminalde kolaylık
 
-- [ ] **Kütüphaneden tamamlama seri komut satırında da olsun mu?**
-  - *Kaynak:* 1.11 çalışması · 01.12.2026
-  - *Not:* Şimdilik yalnız Telnet (kart komut satırı ve genel komut çubuğu). Seri port çoğunlukla BIOS / boot için
-    kullanılıyorsa öneriler yanıltabilir; kart açıldıktan sonra seriden VxWorks komutu yazılıyorsa işe yarar. Karar
-    verilince `SerialHistoryStore.For` içinde `Library` atanır.
-
-
 - [ ] **(Ekibe sorulacak) "Dönüş değerlerini ayır" paneliyle birlikte kaldırılsın mı?**
   - *Kaynak:* Ali · 11.12.2026
   - *Durum:* Ali kapalı kullanıyor, son dönemde ihtiyaç duymadı. Varsayılan açık olduğu için başkaları farkında
@@ -116,16 +92,6 @@ durur.
     `SeparateReturnValues`, G17.8) kaldırılır; `config.xml`'deki değer yok sayılır. Dönüş değerleri terminalde
     komutun altında kalır.
   - *Kullanan çıkarsa:* Özellik kalır, düğme üst çubuktan Dönüş panelinin içine taşınır.
-
-### Kart Dosya Gezgini
-
-- [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
-  - *Kaynak:* Kullanıcı isteği · 03.12.2026 (60 GB'lık diske tarihli adlarla kayıt alan kullanıcı)
-  - *Durum:* Ek istek gelirse ele alınacak (içinde bulunulan klasörde arama zaten var: Ctrl+F).
-  - *Not:* Kartın kabuğunda `find` yok; her klasör ayrı `ll` (klasör başına bir telnet gidiş-dönüşü). Sonuçlar
-    geldikçe listede (Yol sütunuyla), durdurulabilir, taranan klasör sayısı şeritte. Önce sorulacak: kayıtlar tek
-    klasörde mi, gün / ay alt klasörlerinde mi; dosya adı örneği; klasör başına dosya sayısı; tarih aralığıyla arama
-    gerekiyor mu.
 
 ### PDU sekmesi (Şalter'in Vision'a taşınması)
 
@@ -148,6 +114,60 @@ durur.
   - *Açık soru:* PDU işlemleri için olay günlüğü (kim, ne zaman, hangi PDU / prizde ne yaptı) tutulsun mu? Karar
     verilmedi.
   - *Önce gereken:* Şalter'in kaynak kodu ve kullandığı PDU modeli / bağlantı yöntemi (Vision reposunda yok).
+  - *Durum (Ali, 18.12.2026):* Bekliyor. Şalter ayrı uygulama olarak mı kalacak, Vision'a mı alınacak, ileride karar
+    verilecek.
+
+### Güncelleme (1.15, telnet girişinden sonra)
+
+- [ ] **Otomatik güncellemeyi kaldırmak (uygulamalar Hangar'dan dağıtılacak)**
+  - *Kaynak:* Ali · 18.12.2026
+  - *Karar:* Bütün uygulamalar insanlara Hangar üzerinden dağıtılacak; güncellemeyi de Hangar yapacak. Vision'a güncelleme
+    için ek bir şey konmayacak. 1.15'te Hangar 1.0 ile birlikte duyurulacak. **Sıra:** önce telnet girişi, sonra bu.
+  - *Hangar nasıl çalışıyor (Hangar reposu, `ilk-surum` dalı):* ortak klasördeki uygulama klasörünü
+    (`\\18.210.6.81\HangarUygulamalari\Vision`: içinde doğrudan `Vision.exe` ve `lib`) `%LOCALAPPDATA%\Hangar\Uygulamalar\vision`'a
+    kopyalar; güncellemede klasörün **tamamını** yenisiyle değiştirir, eskisini yedeğe alır ("Önceki sürüme dön", bir
+    adım). Uygulama açıkken güncellemez ("önce kapatın"); yeni sürümü bildirimle haber verir, isteyen günceller.
+    Ayarlar `%APPDATA%\TelnetCards`'ta olduğu için etkilenmez.
+  - *Kaldırılacaklar (G61 ve sonrası):*
+    - Açılışta ve günde bir `\\18.210.6.81\HSEIR\Vision\`'da yeni sürüm arama (`AppUpdate.cs`: `AppUpdater`,
+      `UpdateWatcher`).
+    - "Vision 1.x hazır, şimdi güncellensin mi?" sorusu, ilerleme penceresi, dosyaları kopyalayıp değiştirme, `.eski`
+      temizliği, güncellemeden sonra yeniden başlatma (`--bekle=`).
+    - **Yardım → Güncellemeleri denetle**, menüdeki "Yeni sürüm var — Güncelle…" satırı, Yardım düğmesindeki sarı nokta.
+    - `config.xml`'deki `GuncellemeKlasoru` (okunurken yok sayılır, açılışta artık yazılmaz).
+    - `UpdateTests`, kılavuzdaki "Güncelleme" bölümü, turdaki ilgili cümleler.
+  - *Kalacaklar:*
+    - **"Bu sürümde neler yeni" penceresi** ve **Yardım → Sürüm notları** (Ali, 18.12.2026): sürüm notları
+      (`release/SurumNotlari.md`) bugünkü gibi exe'nin içine gömülü; pencere yalnız sürüm numarasının değiştiğine
+      bakıyor, Hangar'la gelen sürümde de açılır.
+    - **Ayarları dışa / içe aktarma** ve içe aktardıktan sonra Vision'ın kendini yeniden başlatması (Ali, 18.12.2026:
+      güncellemeye bağlı olmamalı). Bugün güncelleyicinin yeniden başlatma kodunu (`AppUpdater.RestartAfterExit`,
+      `RestartIfRequested`, `--bekle=`) kullanıyor; bu parça güncelleyiciden ayrılıp ayar aktarmanın içinde tutulur.
+  - *Exe'nin yanından taşınacaklar* (Hangar klasörü her güncellemede değiştirdiği için; Ali, 18.12.2026: onaylandı):
+    - `logs` klasörü: `hatalar.log`, kartların **olay günlükleri** (`logs\olaylar`), terminal kayıtları →
+      `%APPDATA%\TelnetCards\logs`.
+    - Ayar içe aktarmadan önce alınan otomatik yedek (bugün exe'nin yanına yazılıyor) → aynı yere.
+    - İlk açılışta exe'nin yanında eski `logs` varsa içindekiler yeni yere kopyalanır; aynı adlı dosyanın üzerine
+      yazılmaz, eskisi yerinde bırakılır.
+    - **Yardım → Log klasörünü aç / Olay günlükleri klasörünü aç** yeni yeri açar.
+    - Not: kullanıcının eskiden kendi koyduğu ayrı klasördeki Vision'ın logları orada kalır (Hangar'dan kurulan Vision
+      o klasörü bilemez); gerekirse elle kopyalanır — Hangar duyurusunda bir satır.
+  - *Belgeler:* `release-process.md`: zip'in içeriği `\\18.210.6.81\HangarUygulamalari\Vision`'a doğrudan konur
+    (sürüm alt klasörü yok). Gereksinimler'e yeni G bölümü, G61 maddeleri "kaldırıldı". Sürüm notlarına: "Vision artık
+    Hangar üzerinden güncelleniyor."
+  - *Geçiş planı (konuşuldu, 18.12.2026):*
+    - Hangar duyurusundan önce ortak klasöre **1.14.1** konur; ilk kurulum 1.14.1 olur, 1.15 bunun üzerine güncelleme
+      olarak gelir — böylece 1.15'te sorun çıkarsa Hangar'ın "Önceki sürüme dön"ü baştan çalışır (ilk kurulumda yedek
+      yok). 1.14.1'in kendi güncelleyicisi eski klasöre bakar, orada yenisi olmadığı için zararsız.
+    - Eski paylaşılan klasör (`HSEIR\Vision`) 1.14.1'de bırakılır, oraya 1.15 konmaz: eski kopyalar sessizce
+      güncellenmez, kullanıcılar Hangar'a yönelir. Ayarlar `%APPDATA%`'da olduğu için Hangar'dan kurulan Vision onları
+      olduğu gibi görür.
+    - Duyurudan önce 2–3 kişiyle pilot: Hangar'ı kur, Vision'ı aç, ayarlar geldi mi, bir güncelleme ve "önceki sürüme
+      dön".
+    - Telnet girişi gecikirse bu iş tek başına 1.15 olabilir, giriş 1.16'ya kalır (Hangar duyurusu beklemesin).
+  - *Hazırlık:* Vision'ın kendi güncellemesi Hangar dağıtıma hazır olduğunda kaldırılır; önce kaldırılırsa arada kalan
+    kullanıcılar yeni sürüme ulaşamaz, Hangar'dan kurulan bir Vision'ın kendini güncellemeye çalışması da Hangar'ın
+    klasörüyle çakışır.
 
 ### Altyapı
 
@@ -181,6 +201,12 @@ durur.
 
 ## Yapılmayacaklar (karar verildi)
 
+- **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı** — 1.3 kullanıcı isteği; sürükle-bırak ve "Bilgisayara
+  kaydet" yetiyor. (Ali, 18.12.2026)
+- **Kart Dosya Gezgini'nde alt klasörler dahil dosya adıyla arama** — içinde bulunulan klasörde arama (Ctrl+F) yetiyor;
+  kartta `find` olmadığı için her klasör ayrı taranmak zorundaydı. (Ali, 18.12.2026)
+- **Seri komut satırında kütüphaneden tamamlama** — tamamlama yalnız Telnet'te (kart komut satırı, genel komut çubuğu)
+  kalıyor. (Ali, 18.12.2026)
 - **Kart pencerelerini taşıma / boyutlandırma** — 1.9 beta geri bildirimi. Serbest yerleşim düzen saklama, çakışma ve
   çözünürlük sorunları getiriyor; kartlar grup ve IP sırasıyla ızgarada kalıyor, odaklanmak için Büyüt. (G58.5)
 - **Yardım menüsünde ayar klasörü** — ayarlar uygulamadan değiştirilir; elle düzenlenen `config.xml` bozulup kart listesi
