@@ -1,6 +1,6 @@
-# Vision 1.14.1 — Sürüm notları
+# Vision 1.15 — Sürüm notları
 
-**Yayın tarihi:** 18.12.2026
+**Yayın tarihi:** 21.12.2026
 
 Bu klasörde Vision'ın yalnız **güncel sürümü** bulunur. Eski sürümler kullanılmamalıdır: her sürüm, öncekilerin hatalarını
 düzeltip iyileştirmelerini içerir.
@@ -25,14 +25,17 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 ### Değişenler
 
-- Reboot gönderildiğinde kart penceresi bağlantı gerçekten kopana kadar açık kalır; kartın kapanırken bastıkları yine ekranda görünür.
-- Reboot komutu kartta çalışmazsa kart penceresi bağlı kalır ve kartın cevabı görünür.
-- Bağlantı kopunca kopma saati ve kart açılmazsa ne kadar sonra uyarılacağı yazılır.
-- Sentinel sayfası yalnız Sentinel düğmesiyle ya da Başlat ile başlatılınca açılır; komut satırından başlatmak sayfayı açmaz.
+- Silinemeyen dosya ya da klasörde tahmini "boş değil" yerine kartın gerçek cevabı yazılır.
+- Klasör yüklemede başarısız olan her dosyanın yanında nedeni yazılır.
+- Sentinel sayfası Edge ile açılamazsa uyarıda gerçek neden ve ne yapılacağı yazılır.
 
 ### Düzeltilenler
 
-- "Temizleyip yeniden başlat" sonrasında kartın kapanırken bastıkları temiz ekranda görünür.
+- Başka bir bilgisayardan kopyalanan Vision'da Sentinel sayfası yeniden açılır.
+- Kart Dosya Gezgini'nde kartta olmayan dosyalar görünmez.
+- Klasör yüklemede kartın cevabı okunamayan dosya yeniden denenir.
+- Silmede kartın cevabı okunamazsa öğenin silinip silinmediğine karttan bakılır.
+- Sentinel sayfası açılırken kapatılırsa diğer kartların sayfaları eski görüntüleyiciye geçmez.
 
 ## Önemli notlar
 
@@ -51,6 +54,7 @@ günlükleri ise `Vision.exe`'nin yanındaki `logs` klasöründedir; bunları sa
 
 | Sürüm | Değişiklikler |
 |---|---|
+| 1.14.1 | Reboot gönderilince kart penceresi bağlantı gerçekten kopana kadar açık kalır, kartın kapanırken bastıkları görünür; komut kartta çalışmazsa cevabı görünür; kopma saati ve ne kadar sonra uyarılacağı yazılır; Sentinel sayfası yalnız bu Vision'da başlatılınca açılır. |
 | 1.14 | Ctrl+Backspace / Ctrl+Delete ile kelime silme; kart kopunca Sentinel sayfası son hâliyle kalır; okurken ve fareyle seçerken ekran sabit kalır (yanıp sönme ve 100.000 satırda takılma giderildi); Seri Kanal'da Ctrl+X ve diğer Ctrl tuşları karta gider; "Yerel eko" kaldırıldı; Komut Kütüphanesi ve Telnet kart listesinde yanıp sönme giderildi; reboot ekranı değişiklikleri (1.14.1'de kısmen geri alındı). |
 | 1.13 | Güncellemeden sonra "Bu sürümde neler yeni" penceresi (Yardım → Sürüm notları); açık Vision günde bir kez yeni sürüm denetler, Yardım'da sarı nokta; Yardım → Güncellemeleri denetle; Yardım → Ayarları dışa / içe aktar (birleştirerek ya da yerine). |
 | 1.12 | Boot ayarları ikinci (görünmeyen) bağlantıdan: bütün alanlar önce okunur, yerinde düzenlenir, **Karta uygula** değişenleri yazıp doğrular; ardından yeniden başlatma sorusu (reboot / reboot 2). Ayarlar üç dosyada (`config.xml`, `kartlar.xml`, `boot-kayitlari.xml`) ve her birinin önceki hali yedekli. Güncelleme önce sorar; yeni güncelleme klasörü `\\18.210.6.81\HSEIR\Vision\`. Kart Dosya Gezgini'nde erişilemeyen cihazlar listeden kalkar. Kartın işaretsiz yazdığı dönüş değerleri okunur. Sentinel sayfası arka planda açık; kart "Browser bağlandı / kapandı" logu basmaz. |
