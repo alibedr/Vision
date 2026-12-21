@@ -48,6 +48,43 @@ namespace VisionTests
         }
 
         [Test]
+        public async Task CokluSilme_KartinGercekCevabiGosterilir()
+        {
+            var card = new FakeCard();
+            card.RawReplies["rmdir \"/bd0a/RRR\""] = "rmdir: S_dosFsLib_DIR_NOT_EMPTY\nvalue = -1 = 0xffffffff\n-> ";
+            card.RawReplies["rm \"/bd0a/a.txt\""] = "-> ";   // dönüş değeri basılmadı
+            var b = new FileBrowser(card);
+            var file = new FsEntry { Name = "a.txt", FullPath = "/bd0a/a.txt", Kind = FsKind.File };
+            OpResult r = await b.DeleteManyAsync(new[] { Folder("/bd0a/RRR"), file }, false);
+            Check.True(!r.Ok, "silinemedi");
+            Check.True(r.Message.Contains("RRR (dönüş değeri -1; kartın cevabı: rmdir: S_dosFsLib_DIR_NOT_EMPTY)"), "kartın cevabı: " + r.Message);
+            Check.True(r.Message.Contains("a.txt (dönüş değeri gelmedi)"), "dönüş değeri yok: " + r.Message);
+            Check.True(card.Events.Any(e => e.Contains("S_dosFsLib_DIR_NOT_EMPTY")), "olay günlüğünde de olmalı");
+        }
+
+        [Test]
+        public async Task CokluSilme_BosDegilDiyeTahminEdilmez()
+        {
+            var card = new FakeCard();
+            card.RawReplies["rmdir \"/bd0a/x\""] = "value = -1 = 0xffffffff\n-> ";
+            var b = new FileBrowser(card);
+            var unknown = new FsEntry { Name = "x", FullPath = "/bd0a/x", Kind = FsKind.Unknown };
+            OpResult r = await b.DeleteManyAsync(new[] { unknown }, false);
+            Check.Equal("0 öğe silindi; 1 silinemedi: x (dönüş değeri -1).", r.Message, "neden uydurulmamalı");
+        }
+
+        [Test]
+        public async Task Silme_HatadaKartinCevabiGosterilir()
+        {
+            var card = new FakeCard();
+            card.RawReplies["xdelete \"/bd0a/RRR\""] = "Can't remove /bd0a/RRR/dosya\n-> ";
+            var b = new FileBrowser(card);
+            OpResult r = await b.DeleteAsync(Folder("/bd0a/RRR"), true);
+            Check.True(!r.Ok, "silinemedi");
+            Check.True(r.Message.EndsWith("Kartın cevabı: Can't remove /bd0a/RRR/dosya"), "kartın cevabı: " + r.Message);
+        }
+
+        [Test]
         public async Task YenidenAdlandirma_TaramaYok()
         {
             FakeCard card = CardWithTree();

@@ -504,11 +504,12 @@ namespace Vision
         private void ShowLegacyNote(Exception ex)
         {
             _reloadEvery = LegacyReloadSeconds;
-            _engineNote.Text = "⚠  Edge görüntüleyicisi yok — eski görüntüleyici";
+            string details;
+            _engineNote.Text = "⚠  Eski görüntüleyici — " + LibFolder.ExplainEdgeFailure(ex, out details);
             _engineNote.Visible = true;
-            _tips.SetToolTip(_engineNote, "Bu bilgisayarda Microsoft Edge WebView2 Runtime bulunamadı (" + ErrorText.Describe(ex) + ").\n" +
-                                          "Sayfa Windows'un eski görüntüleyicisiyle gösteriliyor; sayfadaki betikler çalışmayabilir, bu yüzden düzenli yeniden yüklenir.\n" +
-                                          "Microsoft'un \"WebView2 Runtime\" kurulumu yapılırsa sayfa tam çalışır.");
+            _tips.SetToolTip(_engineNote, details + "\n" +
+                                          "Şu an sayfa Windows'un eski görüntüleyicisiyle gösteriliyor; sayfadaki betikler çalışmayabilir, bu yüzden düzenli yeniden yüklenir.\n" +
+                                          "Teknik ayrıntı: logs\\hatalar.log (\"Sentinel Edge WebView2\").");
             _barSignature = null;
             LayoutPageBar();
         }
