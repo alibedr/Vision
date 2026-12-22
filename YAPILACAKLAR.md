@@ -76,7 +76,7 @@ durur.
 
 ### Dosya aktarımı (1.12 adayı)
 
-İki istek de Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
+İlk iki istek Kart Dosya Gezgini'ndeki yükleme akışını değiştiriyor; birlikte tasarlanmalı.
 
 - [ ] **Kart Dosya Gezgini'nde Ctrl+C / Ctrl+V ile dosya aktarımı**
   - *Kaynak:* 1.3 kullanıcıları · 19.11.2026
@@ -97,6 +97,21 @@ durur.
   - *Durum:* 1.10.1'den beri aynı dosya / klasör tek tek aynı anda birden çok karta atılabiliyor (FTP'de her yüklemeye
     özel geçici ad, G60). Kalan fayda: büyük dosyanın FTP'ye bir kez gitmesi ve tek bırakma. Kullanıcılara 1.10.1
     verildikten sonra hâlâ istenip istenmediği sorulacak.
+- [ ] **Karttan almada cevabı okunamayan kopya yeniden denensin; çoklu almada hatalı dosya atlanıp devam edilsin**
+  - *Kaynak:* Kod incelemesi (Ali) · 22.12.2026; 1.10.1 kullanan bir kullanıcının çoklu dosya **yükleme** sorununa
+    bakılırken görüldü. Kullanıcının sorunu bu değil: o yükleme yönünde, bu madde karttan bilgisayara alma yönünde.
+  - *Bugün (1.15):*
+    - Yüklemede kartın `copy` cevabında dönüş değeri okunamazsa kopya bir kez daha denenir (`ExecCopyAsync`, G66.5).
+      Karttan almada (`FetchCopyCoreAsync`) bu yok: ilk seferde "FTP konumuna kopyalanamadı: kartın cevabında dönüş
+      değeri bulunamadı" hatası verilir.
+    - Birden çok dosya / klasör alınırken ilk hatada durulur, kalan dosyalar alınmaz (`DownloadManyToAsync`; klasör
+      sürüklemede `FileExplorerView.DragOut.cs`).
+  - *İstek:* Karttan almada da `ExecCopyAsync` kullanılsın. Çoklu almada alınamayan dosya atlansın, kalanlar alınsın;
+    sonunda yüklemedeki gibi alınamayanlar nedenleriyle listelensin.
+  - *Dikkat:* İptal ve bağlantı kopması yine hepsini durdurmalı. Eksik klasör tam alınmış gibi gösterilmemeli.
+    Kopya başarısız olursa FTP'de yarım `_tkt_…` dosyası kalabilir (bugün yalnız başarılı kopyadan sonra siliniyor);
+    o da temizlenmeli.
+  - *Testler:* Sahte kartla: ilk cevapta dönüş değeri yok, ikincide var; üç dosyadan ortadaki alınamıyor.
 
 ### Terminalde kolaylık
 
