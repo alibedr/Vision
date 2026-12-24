@@ -134,6 +134,31 @@ durur.
 
 ### Kart Dosya Gezgini
 
+- [ ] **Dosya Gezgini komutları kendi telnet bağlantısından gitsin**
+  - *Kaynak:* Ali · 24.12.2026
+  - *Sorun:* Kartta bir şey çalışırken Dosya Gezgini'nde işlem yapılınca bazen dönüş değeri gelmiyor. Bugün gezgin
+    terminalle aynı bağlantıyı kullanıyor (`CardSession.ExecuteAsync`). Muhtemel nedenler: kartın logları `value = …`
+    satırına karışıyor; terminaldeki uzun komut yüzünden kabuk meşgul. Hangisi olduğu henüz doğrulanmadı.
+  - *Tasarım:*
+    - Gezginin bütün komutları görünmeyen ayrı bir bağlantıdan gider; terminal ana bağlantıda kalır. Kartın logları
+      ilk oturuma gittiği için gezginin cevaplarına karışmaz (boot ayarlarında gerçek kartta görüldü, G62.1).
+    - Karta bağlanınca, ana bağlantının hemen ardından arka planda kendiliğinden açılır (karar: Ali, 24.12.2026); kart
+      kopana / bağlantı kesilene kadar açık kalır, kapanırken `logout` gönderilir.
+    - Her zaman önce ana bağlantı kurulur. Ana bağlantı kopunca gezgininki de kapatılır; yoksa kartın logları ona
+      gidebilir (G53).
+    - Aktarım sürerken terminal kilidi (`TransferActive`, G42.10) aynen kalır (karar: Ali).
+    - Boot ayarları ve cihaz denetimi (`BackgroundBootConsole`) ayrı bağlantısında kalır; üçüncü oturum açılabilir
+      (karar: Ali). Oturum sayısı sorun değil: aynı karta aynı anda 7–8 oturum açılıp denendi (Ali).
+    - Ayrı bağlantı açılamazsa bugünkü gibi ana bağlantı kullanılır.
+    - Zaman aşımında silme / kopyalama körlemesine yinelenmez; önce kartta sonucu denetlenir (G66.5, G66.6).
+  - *Dikkat:* Yarım kalan aktarımın temizliği (`AddCleanup`, G42.8) gezginin bağlantısı tek başına koparsa da çalışmalı.
+    Telnet girişi (kullanıcı adı / parola) maddesi yapılırsa bu bağlantı da aynı giriş kodunu kullanmalı.
+  - *Önce kartta denenecek:* Terminalde uzun bir komut çalışırken ve yoğun log akarken ikinci oturumdan `ll` cevap
+    veriyor mu, `value = …` satırı temiz geliyor mu? Kartın işlemcisi / diski tamamen meşgulse ayrı bağlantı çözmez.
+  - *Testler:* Sahte kartla: ana oturumda log akarken ve komut sürerken gezgin komutu; ikinci bağlantı reddedilince ana
+    bağlantıya dönüş; ana bağlantı kopunca ikincinin kapanması; yeniden bağlanmada sıra.
+  - *Belgeler:* D1 kararı, `AGENTS.md`'deki tek bağlantı kuralı ve kullanım kılavuzundaki "ayrı bağlantı açmaz" notu
+    güncellenecek.
 - [ ] **(Belki) Alt klasörler dahil dosya adıyla arama**
   - *Kaynak:* Kullanıcı isteği · 03.12.2026 (60 GB'lık diske tarihli adlarla kayıt alan kullanıcı)
   - *Durum:* Ek istek gelirse ele alınacak (içinde bulunulan klasörde arama zaten var: Ctrl+F).
